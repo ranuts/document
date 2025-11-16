@@ -973,6 +973,14 @@ define('spreadsheeteditor/main/locale/zh.json', {
   'SSE.Controllers.Main.errorFrmlWrongReferences': '该功能是指不存在的工作表。<br>请检查数据，然后重试。',
   'SSE.Controllers.Main.errorFTRangeIncludedOtherTables': '所选单元格范围无法完成操作。<br>选择不包括其他表格的范围。',
   'SSE.Controllers.Main.errorInconsistentExt': '在打开文件时发生了错误。<br> 该文件的扩展名不一致：%1。',
+  'SSE.Controllers.Main.errorInconsistentExtDocx':
+    '在打开文件时发生了错误。<br>文件内容对应于文本文档（如 docx），但该文件的扩展名不一致：%1。',
+  'SSE.Controllers.Main.errorInconsistentExtPdf':
+    '在打开文件时发生了错误。<br>文件内容对应于以下格式之一：pdf/djvu/xps/oxps，但该文件的扩展名不一致：%1。',
+  'SSE.Controllers.Main.errorInconsistentExtPptx':
+    '在打开文件时发生了错误。<br>文件内容对应于演示文稿（如 pptx），但该文件的扩展名不一致：%1。',
+  'SSE.Controllers.Main.errorInconsistentExtXlsx':
+    '在打开文件时发生了错误。<br>文件内容对应于电子表格（如 xlsx），但该文件的扩展名不一致：%1。',
   'SSE.Controllers.Main.errorInvalidRef': '输入选择的正确名称或有效参考。',
   'SSE.Controllers.Main.errorKeyEncrypt': '未知密钥描述',
   'SSE.Controllers.Main.errorKeyExpire': '密钥过期',
@@ -5317,10 +5325,14 @@ define('spreadsheeteditor/main/locale/en.json', {
     'The selected cell range cannot complete the operation.<br>Select a range that does not include other tables.',
   'SSE.Controllers.Main.errorInconsistentExt':
     'An error occurred while opening the file.<br>The file extension is inconsistent: %1.',
-  'SSE.Controllers.Main.errorInconsistentExtDocx': '',
-  'SSE.Controllers.Main.errorInconsistentExtPdf': '',
-  'SSE.Controllers.Main.errorInconsistentExtPptx': '',
-  'SSE.Controllers.Main.errorInconsistentExtXlsx': '',
+  'SSE.Controllers.Main.errorInconsistentExtDocx':
+    'An error has occurred while opening the file.<br>The file content corresponds to text documents (e.g. docx), but the file has the inconsistent extension: %1.',
+  'SSE.Controllers.Main.errorInconsistentExtPdf':
+    'An error has occurred while opening the file.<br>The file content corresponds to one of the following formats: pdf/djvu/xps/oxps, but the file has the inconsistent extension: %1.',
+  'SSE.Controllers.Main.errorInconsistentExtPptx':
+    'An error has occurred while opening the file.<br>The file content corresponds to presentations (e.g. pptx), but the file has the inconsistent extension: %1.',
+  'SSE.Controllers.Main.errorInconsistentExtXlsx':
+    'An error has occurred while opening the file.<br>The file content corresponds to spreadsheets (e.g. xlsx), but the file has the inconsistent extension: %1.',
   'SSE.Controllers.Main.errorInvalidRef': 'Enter a valid name or reference for the selection.',
   'SSE.Controllers.Main.errorKeyEncrypt': 'Unknown key description',
   'SSE.Controllers.Main.errorKeyExpire': 'Key expired',
