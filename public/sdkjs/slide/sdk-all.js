@@ -18854,7 +18854,7 @@
         this.uq.load(this.N8);
         if (0 == this.uq.yUc) {
           var K = q[A.Ya ?? 'ASC.ttf'];
-          if (!K) return;
+          if (!K) { this.uq.c2b = !0; this.uq.yUc = 2048; return; }
           this.uq.c2b = !0;
           this.uq.yUc = K.units_per_EM;
           this.uq.oid = K.ascender;

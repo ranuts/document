@@ -18844,7 +18844,7 @@
         this.Up.load(this.M4);
         if (0 == this.Up.vMc) {
           var O = q[A.Za ?? 'ASC.ttf'];
-          if (!O) return;
+          if (!O) { this.Up.FWb = !0; this.Up.vMc = 2048; return; }
           this.Up.FWb = !0;
           this.Up.vMc = O.units_per_EM;
           this.Up.hYb = O.ascender;
