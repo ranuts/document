@@ -18843,7 +18843,8 @@
         this.Up = new r.j3e();
         this.Up.load(this.M4);
         if (0 == this.Up.vMc) {
-          var O = q[A.Za ?? 'ASC.ttf'] || q['ASC.ttf'];
+          var O = q[A.Za ?? 'ASC.ttf'];
+          if (!O) return;
           this.Up.FWb = !0;
           this.Up.vMc = O.units_per_EM;
           this.Up.hYb = O.ascender;

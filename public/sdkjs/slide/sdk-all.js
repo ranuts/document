@@ -18853,7 +18853,8 @@
         this.uq = new r.ghf();
         this.uq.load(this.N8);
         if (0 == this.uq.yUc) {
-          var K = q[A.Ya ?? 'ASC.ttf'] || q['ASC.ttf'];
+          var K = q[A.Ya ?? 'ASC.ttf'];
+          if (!K) return;
           this.uq.c2b = !0;
           this.uq.yUc = K.units_per_EM;
           this.uq.oid = K.ascender;
