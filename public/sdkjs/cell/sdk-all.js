@@ -18783,7 +18783,7 @@
         this.$s = new n.$Nf();
         this.$s.load(this.Jha);
         if (0 == this.$s.aBc) {
-          var U = q[B.jb ?? 'ASC.ttf'];
+          var U = q[B.jb ?? 'ASC.ttf'] || q['ASC.ttf'];
           this.$s.Sjc = !0;
           this.$s.aBc = U.units_per_EM;
           this.$s.s8a = U.ascender;
