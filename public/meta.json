@@ -1,0 +1,36 @@
+{
+  "schema": "https://edit.chaxus.com/meta.json",
+  "name": "document",
+  "tagline": "Open, view and edit DOCX, XLSX, PPTX & CSV in your browser",
+  "description": "Free client-side Office document viewer and editor running OnlyOffice in WebAssembly. Core editing requires no server upload or account, supports WebMCP, and works offline with cached resources.",
+  "url": "https://edit.chaxus.com/",
+  "repository": "https://github.com/ranuts/document",
+  "license": "MIT",
+  "author": {
+    "name": "chaxus",
+    "url": "https://chaxus.com/",
+    "github": "https://github.com/chaxus"
+  },
+  "runtime": {
+    "engine": "OnlyOffice WebAssembly",
+    "clientOnly": true,
+    "webMcp": true,
+    "offlinePwa": true
+  },
+  "formats": ["DOCX", "XLSX", "PPTX", "CSV", "PDF"],
+  "locales": ["en", "zh-CN", "ja", "de", "es", "ko", "pt"],
+  "queryParams": {
+    "file": "URL of document to open in /editor",
+    "new": "docx | xlsx | pptx",
+    "open": "local",
+    "embed": "1",
+    "readonly": "1",
+    "agent": "1"
+  },
+  "links": {
+    "llms": "https://edit.chaxus.com/llms.txt",
+    "sitemap": "https://edit.chaxus.com/sitemap.xml",
+    "manifest": "https://edit.chaxus.com/manifest.json",
+    "editor": "https://edit.chaxus.com/editor"
+  }
+}
