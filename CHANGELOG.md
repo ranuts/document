@@ -9,6 +9,12 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- WebMCP browser-agent tools now cover reading all document families and the
+  current selection: `get_range` (spreadsheets), `get_presentation_text` (slides),
+  `get_pdf_text` (selectable PDF page text), and `get_selection`. `get_document_state`
+  now reports `docType`, `engineReady`, `supportedExportFormats`, and
+  `recommendedReadTool`, read-only tools carry `readOnlyHint: true`, and errors
+  include structured `code` and `suggestedAction` hints.
 - AI assistant settings: when connecting your own AI service, "Fetch models"
   lists the models that service offers in a searchable dropdown, so you no
   longer have to type the exact model name. Typing a name still works.

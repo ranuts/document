@@ -19,13 +19,13 @@ appDescription: 'Browser-Agenten öffnen, lesen, konvertieren und exportieren Do
 3. Bitten Sie den KI-Agenten Ihres Browsers, ein Dokument zu öffnen, zu lesen, umzuwandeln oder zu exportieren.
 4. WebMCP-Werkzeuge bearbeiten und konvertieren lokal. Ein Browser-Agent kann jedoch Dokumenttext oder exportierte Dateien erhalten und an seinen eigenen KI-Dienst senden. Prüfen Sie seine Datenrichtlinie vor der Freigabe vertraulicher Inhalte.
 
-Für einen KI-Agenten sind die meisten Web-Apps undurchsichtig. Er sieht eine Seite voller Schaltflächen, muss raten, welche eine Datei umwandelt, und hoffen, dass der Klick gesessen hat. WebMCP — ein Vorschlag der W3C Web Machine Learning Community Group — erlaubt einer Seite, das komplett zu überspringen: Sie erklärt, was sie kann, als strukturierte, aufrufbare Tools mit typisierten Eingaben. Dieser Editor erklärt sieben davon.
+Für einen KI-Agenten sind die meisten Web-Apps undurchsichtig. Er sieht eine Seite voller Schaltflächen, muss raten, welche eine Datei umwandelt, und hoffen, dass der Klick gesessen hat. WebMCP — ein Vorschlag der W3C Web Machine Learning Community Group — erlaubt einer Seite, das komplett zu überspringen: Sie erklärt, was sie kann, als strukturierte, aufrufbare Tools mit typisierten Eingaben. Dieser Editor erklärt elf davon.
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, set_readonly, get_document_state. WebMCP-Werkzeuge bearbeiten und konvertieren lokal. Ein Browser-Agent kann jedoch Dokumenttext oder exportierte Dateien erhalten und an seinen eigenen KI-Dienst senden. Prüfen Sie seine Datenrichtlinie vor der Freigabe vertraulicher Inhalte.
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. WebMCP-Werkzeuge bearbeiten und konvertieren lokal. Ein Browser-Agent kann jedoch Dokumenttext oder exportierte Dateien erhalten und an seinen eigenen KI-Dienst senden. Prüfen Sie seine Datenrichtlinie vor der Freigabe vertraulicher Inhalte.
 
 Standardmäßig aus · Nur dieser Browser. [Anleitung](/de/ai-document-assistant). Eine einbettende Anwendung kann exportierte Dateien empfangen und nach ihrer eigenen Richtlinie hochladen.
 
-Zwei Grenzen sind Absicht. Tools werden nur registriert, wenn der Editor die oberste Seite ist — ein Cross-Origin-iframe bräuchte vom einbettenden Dokument ein `allow="tools"`, was dem Sinn des Einbettens widerspricht; eingebettete Editoren werden deshalb über die postMessage-API gesteuert. Und das Lesen des Volltexts steht für Textdokumente zur Verfügung; Tabellen und Präsentationen bieten es auf dieser Engine nicht an, also sagt das Tool das ausdrücklich, statt eine leere Antwort zu liefern, die ein Agent für eine leere Datei halten könnte.
+Zwei Grenzen sind Absicht. Tools werden nur registriert, wenn der Editor die oberste Seite ist — ein Cross-Origin-iframe bräuchte vom einbettenden Dokument ein `allow="tools"`, was dem Sinn des Einbettens widerspricht; eingebettete Editoren werden deshalb über die postMessage-API gesteuert. Und jedes Format legt offen, was die Engine unterstützt: `get_document_text` liest Textdokumente, `get_range` liest Tabellenzellen, `get_presentation_text` liest Folientext (keine Diagramme, Bilder oder Sprechernotizen), und `get_pdf_text` liest markierbaren Text einer PDF-Seite (kein OCR für Scans).
 
 ## Häufige Fragen
 
@@ -35,7 +35,7 @@ Ein Vorschlag der W3C Web Machine Learning Community Group, mit dem eine Webseit
 
 ### Welche Tools registriert dieser Editor?
 
-Sieben: open_document_url, open_document_buffer, create_document, save_document, get_document_text, set_readonly, get_document_state. Sie decken das Öffnen aus einer URL oder aus Bytes ab, das Anlegen eines neuen Dokuments, Exportieren und Umwandeln, das Lesen des Texts, das Umschalten auf schreibgeschützt und die Statusmeldung.
+Elf: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. Sie decken das Öffnen aus einer URL oder aus Bytes ab, das Anlegen eines neuen Dokuments, Exportieren und Umwandeln, das Lesen von Word/Excel/PowerPoint/PDF und der aktuellen Auswahl, das Umschalten auf schreibgeschützt und die Statusmeldung.
 
 ### Welche Browser unterstützen es?
 
@@ -47,7 +47,7 @@ WebMCP-Werkzeuge bearbeiten und konvertieren lokal. Ein Browser-Agent kann jedoc
 
 ### Kann ein Agent den Inhalt meines Dokuments lesen?
 
-Bei Textdokumenten gibt get_document_text den Text zurück, sodass der Agent Fragen dazu beantworten kann, ohne etwas zu exportieren. Tabellen und Präsentationen haben auf dieser Engine kein Volltext-Lesen; das Tool meldet das, statt eine leere Antwort zu liefern.
+Ja. Nutzen Sie get_document_text für Textdokumente, get_range für Tabellenbereiche, get_presentation_text für Folientext, get_pdf_text für auswählbaren Text einer PDF-Seite und get_selection für die aktuelle Auswahl — ganz ohne vorherigen Export.
 
 ### Funktioniert es, wenn der Editor in einer anderen Seite eingebettet ist?
 

@@ -16,10 +16,13 @@
  * - registered only in a top-level window (cross-origin iframes need the
  *   parent's `allow`, which collides with the embed use case);
  * - tool results must be JSON-serialisable: save_document returns a blob URL
- *   (+ optional data URL for small files) instead of a File.
+ *   (+ optional data URL for small files) instead of a File;
+ * - agent-plugin/tools.ts is loaded lazily on first read/selection call so the
+ *   editor startup payload stays minimal.
  */
 import { getDocmentObj } from '@ranuts/shared/store';
 import { DOCUMENT_TYPE_MAP, getDocumentType } from '@ranuts/shared/document-utils';
+import { getEditorApi } from './agent-plugin/editor-bridge';
 import { getReadonlyMode, requestSaveDocument, setReadonlyMode } from './onlyoffice-editor';
 import { onCreateNew, openDocumentFromUrl, openLocalFile } from './document';
 
@@ -30,10 +33,17 @@ export interface ModelContextLike {
   provideContext?: (ctx: { tools: WebMcpTool[] }) => unknown;
 }
 
+export interface WebMcpToolAnnotations {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+}
+
 export interface WebMcpTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  annotations?: WebMcpToolAnnotations;
   execute: (input: Record<string, unknown>) => Promise<WebMcpResult>;
 }
 
@@ -66,11 +76,75 @@ export const NEW_DOCUMENT_KINDS: Record<string, string> = {
   presentation: '.pptx',
 };
 
+const EXPORT_FORMATS_BY_KIND: Record<string, readonly string[]> = {
+  word: ['DOCX', 'PDF', 'TXT', 'ODT', 'RTF'],
+  cell: ['XLSX', 'CSV', 'PDF', 'ODS'],
+  slide: ['PPTX', 'PDF', 'ODP'],
+  pdf: ['PDF'],
+};
+
+const READ_TOOL_BY_KIND: Record<string, string> = {
+  word: 'get_document_text',
+  cell: 'get_range',
+  slide: 'get_presentation_text',
+  pdf: 'get_pdf_text',
+};
+
 const ok = (data: unknown): WebMcpResult => ({ content: [{ type: 'text', text: JSON.stringify(data) }] });
-const fail = (message: string): WebMcpResult => ({
-  content: [{ type: 'text', text: JSON.stringify({ ok: false, error: message }) }],
+const fail = (message: string, code?: string, suggestedAction?: string): WebMcpResult => ({
+  content: [
+    {
+      type: 'text',
+      text: JSON.stringify({
+        ok: false,
+        error: message,
+        ...(code ? { code } : {}),
+        ...(suggestedAction ? { suggestedAction } : {}),
+      }),
+    },
+  ],
   isError: true,
 });
+
+function classifyError(message: string): { code: string; suggestedAction?: string } {
+  if (/not ready|still loading/i.test(message)) {
+    return {
+      code: 'EDITOR_NOT_READY',
+      suggestedAction: 'Call get_document_state and wait until engineReady is true before retrying.',
+    };
+  }
+  if (/officeInvalidRange/i.test(message)) {
+    return {
+      code: 'INVALID_RANGE',
+      suggestedAction: 'Pass an A1-style range such as "A1:D20" (maximum 5000 cells).',
+    };
+  }
+  if (/officeSpreadsheetOnly|officePresentationOnly|only available in the presentation|PDF is not ready/i.test(message)) {
+    return {
+      code: 'UNSUPPORTED_DOC_TYPE',
+      suggestedAction: 'Call get_document_state to check docType and recommendedReadTool.',
+    };
+  }
+  if (/officeRangeReadTooLarge/i.test(message)) {
+    return {
+      code: 'RANGE_TOO_LARGE',
+      suggestedAction: 'Read a smaller cell range (for example, 50-100 rows at a time).',
+    };
+  }
+  if (/url must be an absolute/i.test(message)) {
+    return {
+      code: 'INVALID_URL',
+      suggestedAction: 'Provide an absolute http:// or https:// URL.',
+    };
+  }
+  if (/fetch|cors|network|download failed/i.test(message)) {
+    return {
+      code: 'FETCH_FAILED',
+      suggestedAction: 'Ensure the URL allows CORS or load the file bytes with open_document_buffer.',
+    };
+  }
+  return { code: 'TOOL_ERROR' };
+}
 
 /** Locate the WebMCP surface (new location first), or null. */
 export function findModelContext(win: Window = window): ModelContextLike | null {
@@ -92,6 +166,13 @@ function decodeBase64(base64: string): Uint8Array<ArrayBuffer> {
 
 const LEGACY_TARGET: Record<string, string> = { XLS: 'XLSX', DOC: 'DOCX', PPT: 'PPTX' };
 
+function currentDocKind(): string | null {
+  const fileName = getDocmentObj()?.fileName || '';
+  const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
+  if (!ext) return null;
+  return getDocumentType(ext) || null;
+}
+
 function defaultSaveExt(): string {
   const currentExt = (getDocmentObj()?.fileName || '').split('.').pop()?.toUpperCase() || '';
   return LEGACY_TARGET[currentExt] || currentExt || 'XLSX';
@@ -105,7 +186,7 @@ async function fileToDataUrl(file: File): Promise<string> {
   return `data:${file.type || 'application/octet-stream'};base64,${btoa(bin)}`;
 }
 
-/** The tool set. Same verbs as embed-api.ts, same internal functions. */
+/** The tool set. Same verbs as embed-api.ts + read/selection tools from agent-plugin. */
 export function buildTools(): WebMcpTool[] {
   return [
     {
@@ -125,7 +206,13 @@ export function buildTools(): WebMcpTool[] {
       },
       async execute(input) {
         const url = String(input.url || '');
-        if (!/^https?:\/\//i.test(url)) return fail('url must be an absolute http(s) URL');
+        if (!/^https?:\/\//i.test(url)) {
+          return fail(
+            'url must be an absolute http(s) URL',
+            'INVALID_URL',
+            'Provide an absolute http:// or https:// URL.',
+          );
+        }
         await openDocumentFromUrl(url, typeof input.fileName === 'string' ? input.fileName : undefined, {
           readonly: Boolean(input.readonly),
         });
@@ -147,9 +234,17 @@ export function buildTools(): WebMcpTool[] {
       },
       async execute(input) {
         const fileName = String(input.fileName || '');
-        if (!fileName.includes('.')) return fail('fileName must include an extension');
+        if (!fileName.includes('.')) {
+          return fail(
+            'fileName must include an extension',
+            'INVALID_FILE_NAME',
+            'Include a supported extension such as report.docx or data.xlsx.',
+          );
+        }
         const bytes = decodeBase64(String(input.base64 || ''));
-        if (!bytes.byteLength) return fail('base64 decoded to zero bytes');
+        if (!bytes.byteLength) {
+          return fail('base64 decoded to zero bytes', 'EMPTY_BUFFER', 'Provide non-empty base64-encoded file bytes.');
+        }
         await openLocalFile(new File([bytes], fileName), { readonly: Boolean(input.readonly) });
         return ok({ ok: true, fileName, size: bytes.byteLength, readonly: getReadonlyMode() });
       },
@@ -159,6 +254,7 @@ export function buildTools(): WebMcpTool[] {
       description:
         'Create a new empty document, spreadsheet or presentation in the on-device editor. ' +
         'Replaces whatever is currently open.',
+      annotations: { destructiveHint: true },
       inputSchema: {
         type: 'object',
         properties: {
@@ -174,7 +270,13 @@ export function buildTools(): WebMcpTool[] {
       async execute(input) {
         const kind = String(input.kind || '');
         const ext = NEW_DOCUMENT_KINDS[kind];
-        if (!ext) return fail(`kind must be one of: ${Object.keys(NEW_DOCUMENT_KINDS).join(', ')}`);
+        if (!ext) {
+          return fail(
+            `kind must be one of: ${Object.keys(NEW_DOCUMENT_KINDS).join(', ')}`,
+            'INVALID_KIND',
+            'Use document, spreadsheet, or presentation.',
+          );
+        }
         await onCreateNew(ext);
         return ok({ ok: true, kind, fileName: getDocmentObj()?.fileName || null });
       },
@@ -187,7 +289,11 @@ export function buildTools(): WebMcpTool[] {
       inputSchema: {
         type: 'object',
         properties: {
-          targetExt: { type: 'string', description: 'Target format; defaults to the format of the open document.' },
+          targetExt: {
+            type: 'string',
+            enum: [...SAVE_EXTENSIONS],
+            description: 'Target format; defaults to the format of the open document.',
+          },
         },
         additionalProperties: false,
       },
@@ -208,31 +314,36 @@ export function buildTools(): WebMcpTool[] {
     {
       name: 'get_document_text',
       description:
-        'Read the plain text of the open document, so the content can be answered about without exporting it. ' +
-        'Word-processing documents return their full text; spreadsheets and presentations do not expose one on ' +
-        'this engine -- use save_document for those. Reading does not move the caret or selection.',
+        'Read the plain text of the open Word document without exporting it. ' +
+        'For spreadsheets use get_range, for presentations use get_presentation_text, ' +
+        'and for PDFs use get_pdf_text. Reading does not move the caret or selection.',
+      annotations: { readOnlyHint: true },
       inputSchema: {
         type: 'object',
         properties: {
-          maxChars: { type: 'number', description: 'Maximum characters to return (default 8000).' },
+          maxChars: { type: 'number', description: 'Maximum characters to return (default 8000, max 32000).' },
         },
         additionalProperties: false,
       },
       async execute(input) {
         const maxChars = typeof input.maxChars === 'number' && input.maxChars > 0 ? input.maxChars : undefined;
-        const fileName = getDocmentObj()?.fileName || '';
-        const kind = getDocumentType(fileName.split('.').pop() || '');
+        const kind = currentDocKind();
         // An empty answer is ambiguous -- an empty document and an editor that
         // has no full-text read look identical from here. Only the word editor
-        // implements one (verified against v9 for docx/xlsx/pptx), so say which
-        // case this is instead of letting an agent conclude "the file is empty".
+        // implements get_document_text, so point to the dedicated read tool (or
+        // save_document) for other formats instead of letting an agent assume empty.
         if (kind !== 'word') {
+          const readTool = kind ? READ_TOOL_BY_KIND[kind] : undefined;
+          const hint = readTool
+            ? `Use ${readTool} for this ${kind} document, or save_document (targetExt TXT, CSV or PDF) to export.`
+            : 'Use save_document (targetExt TXT, CSV or PDF) and read the exported file instead.';
           return ok({
             ok: true,
             text: '',
             truncated: false,
             supported: false,
-            note: `Full text is only available for word-processing documents; this is a ${kind || 'non-word'} document. Use save_document (targetExt TXT, CSV or PDF) and read the exported file instead.`,
+            ...(readTool ? { recommendedReadTool: readTool } : {}),
+            note: `get_document_text is only available for word-processing documents; this is a ${kind || 'non-word'} document. ${hint}`,
           });
         }
         // Reuse the panel's transport-agnostic tool so the two cannot drift, but
@@ -244,8 +355,93 @@ export function buildTools(): WebMcpTool[] {
       },
     },
     {
+      name: 'get_range',
+      description:
+        'Spreadsheet (Excel / CSV / ODS) only. Read cells in an explicit A1 range (e.g. "A1:D20", max 5000 cells) ' +
+        'without changing the selection or modifying cells.',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          range: { type: 'string', description: 'A1 range to read, e.g. "A1:D20" or "B2".' },
+        },
+        required: ['range'],
+        additionalProperties: false,
+      },
+      async execute(input) {
+        const range = String(input.range || '').trim();
+        if (!range) {
+          return fail(
+            'range is required',
+            'INVALID_RANGE',
+            'Pass an A1-style range such as "A1:D20".',
+          );
+        }
+        const { getRangeTool } = await import('./agent-plugin/tools');
+        const result = await getRangeTool.execute({ range });
+        return ok({ ok: true, ...result });
+      },
+    },
+    {
+      name: 'get_presentation_text',
+      description:
+        'Presentation (PPTX / PPT / ODP) only. Read plain text from slide shapes and groups without moving ' +
+        'the selection. Does not read images, charts, or speaker notes.',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          maxChars: { type: 'number', description: 'Maximum characters to return (default 8000, max 32000).' },
+        },
+        additionalProperties: false,
+      },
+      async execute(input) {
+        const maxChars = typeof input.maxChars === 'number' && input.maxChars > 0 ? input.maxChars : undefined;
+        const { getPresentationTextTool } = await import('./agent-plugin/tools');
+        const result = await getPresentationTextTool.execute(maxChars ? { maxChars } : {});
+        return ok({ ok: true, ...result });
+      },
+    },
+    {
+      name: 'get_pdf_text',
+      description:
+        'PDF only. Read selectable text on one loaded PDF page (defaults to the current page) without changing ' +
+        'selection. Does not OCR scanned images.',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          page: { type: 'integer', minimum: 1, description: '1-based page number; defaults to the current page.' },
+          maxChars: { type: 'integer', minimum: 1, maximum: 8000, description: 'Maximum characters to return (default 8000).' },
+        },
+        additionalProperties: false,
+      },
+      async execute(input) {
+        const { getPdfTextTool } = await import('./agent-plugin/tools');
+        const args: Record<string, unknown> = {};
+        if (input.page !== undefined) args.page = input.page;
+        if (input.maxChars !== undefined) args.maxChars = input.maxChars;
+        const result = await getPdfTextTool.execute(args);
+        return ok({ ok: true, ...result });
+      },
+    },
+    {
+      name: 'get_selection',
+      description:
+        'Read the current user selection in the open document. Returns the selection type ("none" when nothing ' +
+        'is selected) and the selected plain text.',
+      annotations: { readOnlyHint: true },
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      async execute() {
+        const { getSelectionTool } = await import('./agent-plugin/tools');
+        const result = await getSelectionTool.execute({});
+        return ok({ ok: true, ...result });
+      },
+    },
+    {
       name: 'set_readonly',
       description: 'Switch the open document between read-only preview and editing without reloading it.',
+      annotations: { idempotentHint: true },
       inputSchema: {
         type: 'object',
         properties: { readonly: { type: 'boolean' } },
@@ -259,20 +455,32 @@ export function buildTools(): WebMcpTool[] {
     },
     {
       name: 'get_document_state',
-      description: 'Report whether a document is open, its file name, and whether it is read-only.',
+      description:
+        'Report whether a document is open, its file name, document type, engine readiness, read-only status, ' +
+        'supported export formats, and recommended read tool.',
+      annotations: { readOnlyHint: true },
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       async execute() {
+        const fileName = getDocmentObj()?.fileName || null;
+        const docType = currentDocKind();
+        const api = getEditorApi();
+        const hasDocument = Boolean(api || (typeof window !== 'undefined' && (window as { editor?: unknown }).editor));
+        const engineReady = Boolean(api?.isDocumentLoadComplete && api?.isLoadFullApi);
         return ok({
-          hasDocument: Boolean(window.editor),
-          fileName: getDocmentObj()?.fileName || null,
+          hasDocument,
+          engineReady,
+          fileName,
+          docType,
           readonly: getReadonlyMode(),
+          supportedExportFormats: docType ? EXPORT_FORMATS_BY_KIND[docType] ?? [...SAVE_EXTENSIONS] : [...SAVE_EXTENSIONS],
+          recommendedReadTool: docType ? READ_TOOL_BY_KIND[docType] ?? null : null,
         });
       },
     },
   ];
 }
 
-/** Wrap execute so a thrown error becomes an isError result instead of an unhandled rejection. */
+/** Wrap execute so a thrown error becomes a structured isError result instead of an unhandled rejection. */
 function guarded(tool: WebMcpTool): WebMcpTool {
   return {
     ...tool,
@@ -280,7 +488,9 @@ function guarded(tool: WebMcpTool): WebMcpTool {
       try {
         return await tool.execute(input || {});
       } catch (error) {
-        return fail(error instanceof Error ? error.message : String(error));
+        const message = error instanceof Error ? error.message : String(error);
+        const { code, suggestedAction } = classifyError(message);
+        return fail(message, code, suggestedAction);
       }
     },
   };

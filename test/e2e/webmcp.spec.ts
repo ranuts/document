@@ -62,6 +62,10 @@ test.describe('WebMCP tools (real editor)', () => {
       'create_document',
       'save_document',
       'get_document_text',
+      'get_range',
+      'get_presentation_text',
+      'get_pdf_text',
+      'get_selection',
       'set_readonly',
       'get_document_state',
     ]);
@@ -78,6 +82,15 @@ test.describe('WebMCP tools (real editor)', () => {
       expect(s.type, `${s.name} needs an object schema`).toBe('object');
       expect(s.described, `${s.name} needs a description`).toBe(true);
     }
+
+    await waitForEditorReady(page);
+    const state = await callTool(page, 'get_document_state');
+    expect(state.data).toMatchObject({
+      hasDocument: true,
+      engineReady: true,
+      docType: 'word',
+      recommendedReadTool: 'get_document_text',
+    });
   });
 
   test('open a buffer, read its text, export it — through the tools only', async ({ page }) => {

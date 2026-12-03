@@ -155,14 +155,29 @@ worth a look before changing the editor integration.
 
 ## WebMCP agent tools
 
-Where the browser supports it, the page registers tools an in-browser agent can
-call directly instead of driving the UI: `open_document_url`,
-`open_document_buffer`, `create_document`, `save_document`, `get_document_text`,
-`set_readonly`, `get_document_state`. The browser fetches and converts files
-locally; an external agent controls how it handles returned content. Where
-the API is absent, this is a no-op.
+Where the browser supports it, the page registers eleven structured tools an
+in-browser agent can call directly instead of driving the UI:
 
-Tools are available on top-level editor pages when the browser provides the WebMCP API. Direct full-text reading currently supports word-processing documents; other document types can be exported with `save_document` for the agent to read.
+- **Open / Create / Export**: `open_document_url`, `open_document_buffer`,
+  `create_document`, `save_document`
+- **Read & Selection**: `get_document_text` (Word), `get_range` (Excel / CSV / ODS),
+  `get_presentation_text` (PowerPoint / ODP), `get_pdf_text` (PDF page),
+  `get_selection`
+- **Mode & State**: `set_readonly`, `get_document_state` (includes `docType`,
+  `engineReady`, `supportedExportFormats`, and `recommendedReadTool`)
+
+Read-only tools carry `annotations.readOnlyHint: true`, and failures return
+structured error codes (`EDITOR_NOT_READY`, `UNSUPPORTED_DOC_TYPE`,
+`INVALID_RANGE`, `FETCH_FAILED`, etc.) with `suggestedAction` recovery hints.
+The browser fetches, reads, and converts files locally; an external agent
+controls how it handles returned content. Where the API is absent, this is a
+no-op.
+
+Tools are available on top-level editor pages when the browser provides the
+WebMCP API. `get_presentation_text` reads slide text shapes (not charts, images,
+or speaker notes), and `get_pdf_text` reads selectable text on a single page
+(not scanned-image OCR). Other formats or full exports can also be obtained
+with `save_document`.
 
 ### Read-only document references
 

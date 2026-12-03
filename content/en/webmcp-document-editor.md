@@ -19,13 +19,13 @@ appDescription: 'WebMCP tools let browser agents open, read, convert and export 
 3. Ask your browser's AI agent to open, read, convert or export a document.
 4. WebMCP tools perform editing and conversion locally, but a browser agent can receive document text or exported files and may send them to its own AI service. Check the agent’s data policy before sharing confidential content.
 
-Most web apps are opaque to an AI agent. It sees a page of buttons and has to guess which one converts a file, then hope the click landed. WebMCP — a proposal from the W3C Web Machine Learning Community Group — lets a page skip that entirely by declaring what it can do as structured, callable tools with typed inputs. This editor declares seven of them.
+Most web apps are opaque to an AI agent. It sees a page of buttons and has to guess which one converts a file, then hope the click landed. WebMCP — a proposal from the W3C Web Machine Learning Community Group — lets a page skip that entirely by declaring what it can do as structured, callable tools with typed inputs. This editor declares eleven of them.
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, set_readonly, get_document_state. WebMCP tools perform editing and conversion locally, but a browser agent can receive document text or exported files and may send them to its own AI service. Check the agent’s data policy before sharing confidential content.
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. WebMCP tools perform editing and conversion locally, but a browser agent can receive document text or exported files and may send them to its own AI service. Check the agent’s data policy before sharing confidential content.
 
 Off by default · This browser only. [How to use it](/ai-document-assistant). An embedding host can receive exported files and upload them according to its own policy.
 
-Two limits are deliberate. Tools register only when the editor is the top-level page — a cross-origin iframe would need the embedding page to grant `allow="tools"`, which conflicts with how embedding is meant to work, so embedded editors are driven with the postMessage API instead. And full-text reading is available for word-processing documents; spreadsheets and presentations do not expose one on this engine, so the tool says so rather than returning an empty answer an agent might mistake for an empty file.
+Two limits are deliberate. Tools register only when the editor is the top-level page — a cross-origin iframe would need the embedding page to grant `allow="tools"`, which conflicts with how embedding is meant to work, so embedded editors are driven with the postMessage API instead. And each format exposes what the underlying engine supports: `get_document_text` reads Word documents, `get_range` reads spreadsheet cells, `get_presentation_text` reads slide text shapes (not charts, images or speaker notes), and `get_pdf_text` reads selectable text on one PDF page (not scanned-image OCR).
 
 ## Frequently asked questions
 
@@ -35,7 +35,7 @@ A proposal from the W3C Web Machine Learning Community Group that lets a web pag
 
 ### Which tools does this editor register?
 
-Seven: open_document_url, open_document_buffer, create_document, save_document, get_document_text, set_readonly, get_document_state. They cover opening from a URL or from bytes, creating a new document, exporting or converting, reading the text, toggling read-only, and reporting the current state.
+Eleven: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. They cover opening from a URL or from bytes, creating a new document, exporting or converting, reading content across Word/Excel/PowerPoint/PDF and the current selection, toggling read-only, and reporting the current state.
 
 ### Which browsers support it?
 
@@ -47,7 +47,7 @@ WebMCP tools perform editing and conversion locally, but a browser agent can rec
 
 ### Can an agent read the contents of my document?
 
-For word-processing documents, get_document_text returns the text so the agent can answer questions without exporting anything. Spreadsheets and presentations have no full-text read on this engine, and the tool reports that instead of returning an empty answer.
+Yes. Use get_document_text for word-processing documents, get_range for spreadsheet cell ranges, get_presentation_text for slide text shapes, get_pdf_text for selectable PDF page text, and get_selection for the currently selected text — all without exporting first.
 
 ### Does it work when the editor is embedded in another site?
 

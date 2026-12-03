@@ -8,6 +8,9 @@ const editor = vi.hoisted(() => ({
   }),
   getReadonlyMode: vi.fn(() => editor.readonly),
 }));
+const bridge = vi.hoisted(() => ({
+  api: null as { isDocumentLoadComplete?: boolean; isLoadFullApi?: boolean } | null,
+}));
 const documentApi = vi.hoisted(() => ({
   openDocumentFromUrl: vi.fn(async (_url: string, _name?: string, _opts?: { readonly?: boolean }) => {}),
   openLocalFile: vi.fn(async (_file: File) => {}),
@@ -17,6 +20,11 @@ const agentTools = vi.hoisted(() => ({
   text: '' as string,
   truncated: false,
   error: false,
+  rangeText: 'A1: "Name"\nB1: "Amount"',
+  rangeError: '' as string,
+  presentationText: 'Slide 1:\nQuarterly Review',
+  pdfResult: { page: 1, pages: 3, text: 'Page 1 content', truncated: false, scope: 'pdf-page' } as Record<string, unknown>,
+  selection: { type: 'text', text: 'selected phrase' },
 }));
 const store = vi.hoisted(() => ({ doc: { fileName: '' } as { fileName: string } }));
 
@@ -24,6 +32,9 @@ vi.mock('../../lib/onlyoffice-editor', () => ({
   requestSaveDocument: editor.requestSaveDocument,
   setReadonlyMode: editor.setReadonlyMode,
   getReadonlyMode: editor.getReadonlyMode,
+}));
+vi.mock('../../lib/agent-plugin/editor-bridge', () => ({
+  getEditorApi: () => bridge.api,
 }));
 vi.mock('../../lib/document', () => documentApi);
 vi.mock('@ranuts/shared/store', () => ({ getDocmentObj: () => store.doc }));
@@ -35,6 +46,30 @@ vi.mock('../../lib/agent-plugin/tools', () => ({
       return { text: agentTools.text, truncated: agentTools.truncated };
     },
   },
+  getRangeTool: {
+    name: 'get_range',
+    execute: async ({ range }: { range: string }) => {
+      if (agentTools.rangeError) throw new Error(agentTools.rangeError);
+      return { range: range.toUpperCase(), text: agentTools.rangeText };
+    },
+  },
+  getPresentationTextTool: {
+    name: 'get_presentation_text',
+    execute: async () => ({
+      text: agentTools.presentationText,
+      truncated: false,
+      slidesRead: 1,
+      totalSlides: 1,
+    }),
+  },
+  getPdfTextTool: {
+    name: 'get_pdf_text',
+    execute: async () => agentTools.pdfResult,
+  },
+  getSelectionTool: {
+    name: 'get_selection',
+    execute: async () => agentTools.selection,
+  },
 }));
 
 import {
@@ -44,6 +79,7 @@ import {
   initWebMcp,
   NEW_DOCUMENT_KINDS,
   OPENABLE_EXTENSIONS,
+  SAVE_EXTENSIONS,
 } from '../../lib/web-mcp';
 import { DOCUMENT_TYPE_MAP } from '@ranuts/shared/document-utils';
 
@@ -67,10 +103,12 @@ const parse = (r: { content: Array<{ text: string }> }) => JSON.parse(r.content[
 describe('WebMCP adapter', () => {
   beforeEach(() => {
     editor.readonly = false;
+    bridge.api = null;
     store.doc = { fileName: '' };
     agentTools.text = '';
     agentTools.truncated = false;
     agentTools.error = false;
+    agentTools.rangeError = '';
     delete (document as any).modelContext;
     delete (navigator as any).modelContext;
   });
@@ -92,7 +130,7 @@ describe('WebMCP adapter', () => {
     expect(findModelContext()).toBe(onDoc);
   });
 
-  it('registers the tool set, once', () => {
+  it('registers the tool set with schemas and annotations, once', () => {
     const s = fakeSurface();
     (document as any).modelContext = s;
     const names = initWebMcp();
@@ -102,6 +140,10 @@ describe('WebMCP adapter', () => {
       'create_document',
       'save_document',
       'get_document_text',
+      'get_range',
+      'get_presentation_text',
+      'get_pdf_text',
+      'get_selection',
       'set_readonly',
       'get_document_state',
     ]);
@@ -112,6 +154,18 @@ describe('WebMCP adapter', () => {
       expect(t.inputSchema.type).toBe('object');
       expect(typeof t.description).toBe('string');
     }
+    for (const ro of [
+      'get_document_text',
+      'get_range',
+      'get_presentation_text',
+      'get_pdf_text',
+      'get_selection',
+      'get_document_state',
+    ]) {
+      expect(s.tools.get(ro).annotations?.readOnlyHint).toBe(true);
+    }
+    expect(s.tools.get('create_document').annotations?.destructiveHint).toBe(true);
+    expect(s.tools.get('set_readonly').annotations?.idempotentHint).toBe(true);
     disposeWebMcp();
     expect(s.unregisterTool).toHaveBeenCalledTimes(names.length);
   });
@@ -119,7 +173,7 @@ describe('WebMCP adapter', () => {
   it('falls back to provideContext when registerTool is absent', () => {
     const provideContext = vi.fn();
     (navigator as any).modelContext = { provideContext };
-    expect(initWebMcp()).toHaveLength(7);
+    expect(initWebMcp()).toHaveLength(11);
     expect(provideContext).toHaveBeenCalledWith({ tools: expect.any(Array) });
   });
 
@@ -129,14 +183,39 @@ describe('WebMCP adapter', () => {
     expect(initWebMcp(fakeWin)).toEqual([]);
   });
 
-  it('get_document_state / set_readonly mirror the editor state', async () => {
+  it('get_document_state / set_readonly mirror the editor state and expose doc metadata', async () => {
     const tools = Object.fromEntries(buildTools().map((t) => [t.name, t]));
     store.doc = { fileName: 'a.docx' };
+    bridge.api = { isDocumentLoadComplete: true, isLoadFullApi: true };
+    expect(parse(await tools.get_document_state.execute({}))).toEqual({
+      hasDocument: true,
+      engineReady: true,
+      fileName: 'a.docx',
+      docType: 'word',
+      readonly: false,
+      supportedExportFormats: ['DOCX', 'PDF', 'TXT', 'ODT', 'RTF'],
+      recommendedReadTool: 'get_document_text',
+    });
+
+    store.doc = { fileName: 'budget.xlsx' };
+    expect(parse(await tools.get_document_state.execute({}))).toMatchObject({
+      docType: 'cell',
+      recommendedReadTool: 'get_range',
+      supportedExportFormats: ['XLSX', 'CSV', 'PDF', 'ODS'],
+    });
+
+    store.doc = { fileName: '' };
+    bridge.api = null;
     expect(parse(await tools.get_document_state.execute({}))).toEqual({
       hasDocument: false,
-      fileName: 'a.docx',
+      engineReady: false,
+      fileName: null,
+      docType: null,
       readonly: false,
+      supportedExportFormats: [...SAVE_EXTENSIONS],
+      recommendedReadTool: null,
     });
+
     expect(parse(await tools.set_readonly.execute({ readonly: true }))).toEqual({ ok: true, readonly: true });
     expect(editor.setReadonlyMode).toHaveBeenCalledWith(true);
   });
@@ -145,6 +224,7 @@ describe('WebMCP adapter', () => {
     const tools = Object.fromEntries(buildTools().map((t) => [t.name, t]));
     const bad = await tools.open_document_url.execute({ url: 'file:///etc/passwd' });
     expect(bad.isError).toBe(true);
+    expect(parse(bad)).toMatchObject({ ok: false, code: 'INVALID_URL' });
     store.doc = { fileName: 'x.xlsx' };
     const good = await tools.open_document_url.execute({ url: 'https://example.com/x.xlsx', readonly: true });
     expect(documentApi.openDocumentFromUrl).toHaveBeenCalledWith('https://example.com/x.xlsx', undefined, {
@@ -160,7 +240,8 @@ describe('WebMCP adapter', () => {
     const file = documentApi.openLocalFile.mock.calls[0][0] as File;
     expect(file.name).toBe('n.csv');
     expect(await file.text()).toBe('a,b\n1,2');
-    expect(parse(await tools.open_document_buffer.execute({ fileName: 'noext', base64: 'QQ==' })).ok).toBe(false);
+    const bad = parse(await tools.open_document_buffer.execute({ fileName: 'noext', base64: 'QQ==' }));
+    expect(bad).toMatchObject({ ok: false, code: 'INVALID_FILE_NAME' });
   });
 
   it('save_document returns JSON-serialisable handles, defaulting to the open format', async () => {
@@ -176,14 +257,45 @@ describe('WebMCP adapter', () => {
     expect(editor.requestSaveDocument).toHaveBeenLastCalledWith('PDF');
   });
 
-  it('a throwing handler surfaces as an isError result through the registered wrapper', async () => {
+  it('surfaces structured error codes and recovery hints through the registered wrapper', async () => {
     const s = fakeSurface();
     (document as any).modelContext = s;
     initWebMcp();
-    editor.requestSaveDocument.mockRejectedValue(new Error('no editor'));
-    const r = await s.tools.get('save_document').execute({});
-    expect(r.isError).toBe(true);
-    expect(parse(r)).toEqual({ ok: false, error: 'no editor' });
+
+    editor.requestSaveDocument.mockRejectedValueOnce(new Error('Editor is still loading'));
+    const loading = await s.tools.get('save_document').execute({});
+    expect(loading.isError).toBe(true);
+    expect(parse(loading)).toMatchObject({
+      ok: false,
+      error: 'Editor is still loading',
+      code: 'EDITOR_NOT_READY',
+      suggestedAction: expect.stringContaining('engineReady'),
+    });
+
+    agentTools.rangeError = 'officeInvalidRange';
+    const badRange = await s.tools.get('get_range').execute({ range: 'bad' });
+    expect(badRange.isError).toBe(true);
+    expect(parse(badRange)).toMatchObject({
+      ok: false,
+      code: 'INVALID_RANGE',
+      suggestedAction: expect.stringContaining('A1:D20'),
+    });
+  });
+
+  it('exposes get_range, get_presentation_text, get_pdf_text and get_selection', async () => {
+    const tools = Object.fromEntries(buildTools().map((t) => [t.name, t]));
+
+    const range = parse(await tools.get_range.execute({ range: 'a1:b1' }));
+    expect(range).toMatchObject({ ok: true, range: 'A1:B1', text: agentTools.rangeText });
+
+    const ppt = parse(await tools.get_presentation_text.execute({}));
+    expect(ppt).toMatchObject({ ok: true, text: 'Slide 1:\nQuarterly Review', slidesRead: 1, totalSlides: 1 });
+
+    const pdf = parse(await tools.get_pdf_text.execute({ page: 1 }));
+    expect(pdf).toMatchObject({ ok: true, page: 1, pages: 3, text: 'Page 1 content', scope: 'pdf-page' });
+
+    const sel = parse(await tools.get_selection.execute({}));
+    expect(sel).toMatchObject({ ok: true, type: 'text', text: 'selected phrase' });
   });
 
   /**
@@ -210,14 +322,15 @@ describe('WebMCP adapter', () => {
     }
     const bad = await create.execute({ kind: 'novel' });
     expect(bad.isError).toBe(true);
+    expect(parse(bad)).toMatchObject({ ok: false, code: 'INVALID_KIND' });
     expect(parse(bad).error).toMatch(/kind must be one of/);
   });
 
   /**
    * An empty answer is ambiguous: an empty document and an editor with no
    * full-text read look identical to a caller. Only the word editor implements
-   * one, so the non-word case has to say so rather than let an agent conclude
-   * the file is empty.
+   * get_document_text, so the non-word case points to the right read tool
+   * rather than letting an agent conclude the file is empty.
    */
   it('get_document_text distinguishes an empty document from an unsupported one', async () => {
     const tool = buildTools().find((t) => t.name === 'get_document_text')!;
@@ -233,12 +346,22 @@ describe('WebMCP adapter', () => {
     expect(emptyWord).toMatchObject({ ok: true, text: '', supported: true });
     expect(emptyWord.note).toBeUndefined();
 
-    // Spreadsheet: the engine exposes no full text, and the answer says so.
+    // Non-word formats point to their dedicated read tool and save_document.
     agentTools.error = true;
-    for (const fileName of ['budget.xlsx', 'slides.pptx']) {
+    for (const [fileName, expectedTool] of [
+      ['budget.xlsx', 'get_range'],
+      ['slides.pptx', 'get_presentation_text'],
+      ['manual.pdf', 'get_pdf_text'],
+    ] as const) {
       store.doc = { fileName };
       const unsupported = parse(await tool.execute({}));
-      expect(unsupported).toMatchObject({ ok: true, text: '', supported: false });
+      expect(unsupported).toMatchObject({
+        ok: true,
+        text: '',
+        supported: false,
+        recommendedReadTool: expectedTool,
+      });
+      expect(unsupported.note).toContain(expectedTool);
       expect(unsupported.note).toMatch(/save_document/);
     }
     store.doc = { fileName: 'report.docx' };
@@ -247,7 +370,7 @@ describe('WebMCP adapter', () => {
 });
 
 describe('URL open failure contract', () => {
-  it('returns an error result from the registered tool when URL opening rejects', async () => {
+  it('returns an error result with FETCH_FAILED from the registered tool when URL opening rejects', async () => {
     disposeWebMcp();
     const surface = fakeSurface();
     (document as any).modelContext = surface;
@@ -255,7 +378,11 @@ describe('URL open failure contract', () => {
     initWebMcp();
     const result = await surface.tools.get('open_document_url').execute({ url: 'https://example.com/bad.docx' });
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('download failed');
+    expect(parse(result)).toMatchObject({
+      ok: false,
+      error: 'download failed',
+      code: 'FETCH_FAILED',
+    });
     disposeWebMcp();
     delete (document as any).modelContext;
   });
