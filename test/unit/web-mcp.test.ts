@@ -23,7 +23,13 @@ const agentTools = vi.hoisted(() => ({
   rangeText: 'A1: "Name"\nB1: "Amount"',
   rangeError: '' as string,
   presentationText: 'Slide 1:\nQuarterly Review',
-  pdfResult: { page: 1, pages: 3, text: 'Page 1 content', truncated: false, scope: 'pdf-page' } as Record<string, unknown>,
+  pdfResult: {
+    page: 1,
+    pages: 3,
+    text: 'Page 1 content',
+    truncated: false,
+    scope: 'pdf-page',
+  } as Record<string, unknown>,
   selection: { type: 'text', text: 'selected phrase' },
 }));
 const store = vi.hoisted(() => ({ doc: { fileName: '' } as { fileName: string } }));
