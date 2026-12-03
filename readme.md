@@ -41,7 +41,7 @@ Use optional AI assistance (Experimental Beta), let browser agents call document
 - **Edit locally.** Open, edit and convert documents on your device, without a required document upload.
 - **Save your way.** Write back to your chosen file where supported, or download an export. Reopen recent work from this browser.
 - **Work with AI (Experimental Beta).** Draft and refine text, work with spreadsheet data, create slides or ask about the current PDF page. Review changes before applying them.
-- **Let agents handle documents.** In [WebMCP](docs/reference.md#webmcp-agent-tools)-compatible browsers, AI agents can open, convert and export files, and read text from word-processing documents.
+- **Let agents handle documents.** In [WebMCP](docs/reference.md#webmcp-agent-tools)-compatible browsers, AI agents can open, convert and export files, and read content across Word, Excel, PowerPoint and PDF (including the current selection).
 - **Install as a PWA.** Use it as an app; cached editor resources can work offline.
 - **Host or embed it.** Self-host a static site or add the editor to your app through its iframe API.
 
