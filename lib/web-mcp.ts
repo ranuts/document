@@ -119,7 +119,11 @@ function classifyError(message: string): { code: string; suggestedAction?: strin
       suggestedAction: 'Pass an A1-style range such as "A1:D20" (maximum 5000 cells).',
     };
   }
-  if (/officeSpreadsheetOnly|officePresentationOnly|only available in the presentation|PDF is not ready/i.test(message)) {
+  if (
+    /officeSpreadsheetOnly|officePresentationOnly|only available in the presentation|PDF is not ready/i.test(
+      message,
+    )
+  ) {
     return {
       code: 'UNSUPPORTED_DOC_TYPE',
       suggestedAction: 'Call get_document_state to check docType and recommendedReadTool.',
@@ -221,7 +225,8 @@ export function buildTools(): WebMcpTool[] {
     },
     {
       name: 'open_document_buffer',
-      description: `Open a document from base64-encoded bytes in the on-device editor (${OPENABLE_EXTENSIONS.join(', ')}).`,
+      description:
+        `Open a document from base64-encoded bytes in the on-device editor (${OPENABLE_EXTENSIONS.join(', ')}).`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -343,7 +348,9 @@ export function buildTools(): WebMcpTool[] {
             truncated: false,
             supported: false,
             ...(readTool ? { recommendedReadTool: readTool } : {}),
-            note: `get_document_text is only available for word-processing documents; this is a ${kind || 'non-word'} document. ${hint}`,
+            note:
+              `get_document_text is only available for word-processing documents; ` +
+              `this is a ${kind || 'non-word'} document. ${hint}`,
           });
         }
         // Reuse the panel's transport-agnostic tool so the two cannot drift, but
@@ -412,7 +419,12 @@ export function buildTools(): WebMcpTool[] {
         type: 'object',
         properties: {
           page: { type: 'integer', minimum: 1, description: '1-based page number; defaults to the current page.' },
-          maxChars: { type: 'integer', minimum: 1, maximum: 8000, description: 'Maximum characters to return (default 8000).' },
+          maxChars: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 8000,
+            description: 'Maximum characters to return (default 8000).',
+          },
         },
         additionalProperties: false,
       },
@@ -421,7 +433,7 @@ export function buildTools(): WebMcpTool[] {
         const args: Record<string, unknown> = {};
         if (input.page !== undefined) args.page = input.page;
         if (input.maxChars !== undefined) args.maxChars = input.maxChars;
-        const result = await getPdfTextTool.execute(args);
+        const result = (await getPdfTextTool.execute(args)) as Record<string, unknown>;
         return ok({ ok: true, ...result });
       },
     },
@@ -472,7 +484,9 @@ export function buildTools(): WebMcpTool[] {
           fileName,
           docType,
           readonly: getReadonlyMode(),
-          supportedExportFormats: docType ? EXPORT_FORMATS_BY_KIND[docType] ?? [...SAVE_EXTENSIONS] : [...SAVE_EXTENSIONS],
+          supportedExportFormats: docType
+            ? (EXPORT_FORMATS_BY_KIND[docType] ?? [...SAVE_EXTENSIONS])
+            : [...SAVE_EXTENSIONS],
           recommendedReadTool: docType ? READ_TOOL_BY_KIND[docType] ?? null : null,
         });
       },
