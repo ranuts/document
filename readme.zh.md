@@ -41,7 +41,7 @@
 - **本地编辑与转换。** 文档处理在你的设备上完成，无需上传文档即可编辑和转换。
 - **自由保存，继续工作。** 浏览器支持时可存回选定文件，也可下载导出；从当前浏览器恢复最近的编辑。
 - **与 AI 协作（Experimental Beta）。** 起草和润色文字、处理表格数据、创建幻灯片，或询问当前 PDF 页面的内容；审阅后再应用修改。
-- **让 Agent 调用文档工具。** 支持 [WebMCP](docs/reference.md#webmcp-agent-tools) 的浏览器中，AI Agent 可打开、转换、导出文档，读取文字文档正文。
+- **让 Agent 调用文档工具。** 支持 [WebMCP](docs/reference.md#webmcp-agent-tools) 的浏览器中，AI Agent 可打开、转换、导出文档，并直接读取 Word、Excel、PowerPoint、PDF 内容与当前选区。
 - **安装为 PWA。** 像应用一样使用，已缓存的编辑器资源可离线复用。
 - **自行部署与集成。** 可作为静态站点部署，也可通过 iframe API 嵌入你的应用。
 

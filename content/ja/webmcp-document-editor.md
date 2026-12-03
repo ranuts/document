@@ -19,13 +19,13 @@ appDescription: 'ブラウザエージェントは WebMCP で文書をローカ�
 3. ブラウザの AI エージェントに、ドキュメントを開く・読む・変換する・書き出すよう依頼します。
 4. WebMCP ツールの編集と変換はローカルですが、ブラウザエージェントは文書のテキストや書き出したファイルを取得し、自身の AI サービスに送信する可能性があります。機密情報を渡す前にエージェントのデータ方針を確認してください。
 
-多くのウェブアプリは、AI エージェントから見ると不透明です。ボタンの並んだページが見えるだけで、どれがファイルを変換するのかを推測し、クリックが当たったことを祈るしかありません。WebMCP——W3C Web Machine Learning Community Group の提案——は、ページが自分にできることを型付きの入力を持つ構造化されたツールとして宣言できるようにし、その推測をまるごと省きます。このエディタは 7 つのツールを宣言します。
+多くのウェブアプリは、AI エージェントから見ると不透明です。ボタンの並んだページが見えるだけで、どれがファイルを変換するのかを推測し、クリックが当たったことを祈るしかありません。WebMCP——W3C Web Machine Learning Community Group の提案——は、ページが自分にできることを型付きの入力を持つ構造化されたツールとして宣言できるようにし、その推測をまるごと省きます。このエディタは 11 個のツールを宣言します。
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, set_readonly, get_document_state. WebMCP ツールの編集と変換はローカルですが、ブラウザエージェントは文書のテキストや書き出したファイルを取得し、自身の AI サービスに送信する可能性があります。機密情報を渡す前にエージェントのデータ方針を確認してください。
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. WebMCP ツールの編集と変換はローカルですが、ブラウザエージェントは文書のテキストや書き出したファイルを取得し、自身の AI サービスに送信する可能性があります。機密情報を渡す前にエージェントのデータ方針を確認してください。
 
 初期設定はオフ · このブラウザのみ. [使い方](/ja/ai-document-assistant). 埋め込み先のアプリは書き出したファイルを受け取り、独自の方針でアップロードできます。
 
-意図した制約が 2 つあります。ツールはエディタがトップレベルのページであるときにのみ登録されます——クロスオリジンの iframe では埋め込み側ページが `allow="tools"` を付与する必要があり、それは埋め込みの本来の使い方と衝突するため、埋め込まれたエディタは代わりに postMessage API で操作します。もう 1 つ、全文の読み取りはワープロ文書で利用できます。表計算とプレゼンテーションはこのエンジンでは全文を公開していないため、エージェントが「空のファイル」と誤解しかねない空の答えを返す代わりに、その旨を明示します。
+意図した制約が 2 つあります。ツールはエディタがトップレベルのページであるときにのみ登録されます——クロスオリジンの iframe では埋め込み側ページが `allow="tools"` を付与する必要があり、それは埋め込みの本来の使い方と衝突するため、埋め込まれたエディタは代わりに postMessage API で操作します。また各形式の読み取りはエンジンの対応範囲に従います：`get_document_text` はワープロ文書、`get_range` は表計算セル範囲、`get_presentation_text` はスライド内のテキスト（図表・画像・発表者ノートは対象外）、`get_pdf_text` は PDF 1 ページの選択可能テキスト（スキャン画像の OCR は非対応）を読み取ります。
 
 ## よくある質問
 
@@ -35,7 +35,7 @@ W3C Web Machine Learning Community Group の提案で、ウェブページが構
 
 ### このエディタはどのツールを登録しますか？
 
-7 つです: open_document_url、open_document_buffer、create_document、save_document、get_document_text、set_readonly、get_document_state。URL からもバイト列からも開ける、新規作成、書き出しや変換、本文の読み取り、読み取り専用の切り替え、現在の状態の報告をカバーします。
+11 個です: open_document_url、open_document_buffer、create_document、save_document、get_document_text、get_range、get_presentation_text、get_pdf_text、get_selection、set_readonly、get_document_state。URL からもバイト列からも開ける、新規作成、書き出しや変換、Word/Excel/PowerPoint/PDF の内容と現在の選択範囲の読み取り、読み取り専用の切り替え、現在の状態の報告をカバーします。
 
 ### どのブラウザが対応していますか？
 
@@ -47,7 +47,7 @@ WebMCP ツールの編集と変換はローカルですが、ブラウザエー�
 
 ### エージェントはドキュメントの内容を読めますか？
 
-ワープロ文書については、get_document_text が本文を返すため、エージェントは何も書き出さずに質問へ答えられます。表計算とプレゼンテーションはこのエンジンでは全文を読めないため、空の答えを返す代わりにその旨を報告します。
+はい。ワープロ文書は get_document_text、表計算は get_range、プレゼンテーションは get_presentation_text、PDF の選択可能テキストは get_pdf_text、現在の選択範囲は get_selection を使って、書き出さずに直接読み取れます。
 
 ### 他のサイトに埋め込まれている場合も動きますか？
 
