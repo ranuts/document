@@ -106,48 +106,39 @@ const fail = (message: string, code?: string, suggestedAction?: string): WebMcpR
   isError: true,
 });
 
-function classifyError(message: string): { code: string; suggestedAction?: string } {
-  if (/not ready|still loading/i.test(message)) {
-    return {
-      code: 'EDITOR_NOT_READY',
-      suggestedAction: 'Call get_document_state and wait until engineReady is true before retrying.',
-    };
+function isEngineReady(): boolean {
+  const api = getEditorApi();
+  return Boolean(api?.isDocumentLoadComplete && api?.isLoadFullApi);
+}
+
+function checkReady(expectedKind?: 'word' | 'cell' | 'slide' | 'pdf'): WebMcpResult | null {
+  if (!isEngineReady()) {
+    return fail(
+      'Editor is not ready',
+      'EDITOR_NOT_READY',
+      'Call get_document_state and wait until engineReady is true before retrying.',
+    );
   }
-  if (/officeInvalidRange/i.test(message)) {
-    return {
-      code: 'INVALID_RANGE',
-      suggestedAction: 'Pass an A1-style range such as "A1:D20" (maximum 5000 cells).',
-    };
+  if (expectedKind) {
+    const kind = currentDocKind();
+    if (kind !== expectedKind) {
+      return fail(
+        `This tool requires a ${expectedKind} document, but the open document is ${kind || 'none'}`,
+        'UNSUPPORTED_DOC_TYPE',
+        'Call get_document_state to check docType and recommendedReadTool.',
+      );
+    }
   }
-  if (
-    /officeSpreadsheetOnly|officePresentationOnly|only available in the presentation|PDF is not ready/i.test(
-      message,
-    )
-  ) {
-    return {
-      code: 'UNSUPPORTED_DOC_TYPE',
-      suggestedAction: 'Call get_document_state to check docType and recommendedReadTool.',
-    };
+  return null;
+}
+
+function isHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
   }
-  if (/officeRangeReadTooLarge/i.test(message)) {
-    return {
-      code: 'RANGE_TOO_LARGE',
-      suggestedAction: 'Read a smaller cell range (for example, 50-100 rows at a time).',
-    };
-  }
-  if (/url must be an absolute/i.test(message)) {
-    return {
-      code: 'INVALID_URL',
-      suggestedAction: 'Provide an absolute http:// or https:// URL.',
-    };
-  }
-  if (/fetch|cors|network|download failed/i.test(message)) {
-    return {
-      code: 'FETCH_FAILED',
-      suggestedAction: 'Ensure the URL allows CORS or load the file bytes with open_document_buffer.',
-    };
-  }
-  return { code: 'TOOL_ERROR' };
 }
 
 /** Locate the WebMCP surface (new location first), or null. */
@@ -210,23 +201,31 @@ export function buildTools(): WebMcpTool[] {
       },
       async execute(input) {
         const url = String(input.url || '');
-        if (!/^https?:\/\//i.test(url)) {
+        if (!isHttpUrl(url)) {
           return fail(
             'url must be an absolute http(s) URL',
             'INVALID_URL',
             'Provide an absolute http:// or https:// URL.',
           );
         }
-        await openDocumentFromUrl(url, typeof input.fileName === 'string' ? input.fileName : undefined, {
-          readonly: Boolean(input.readonly),
-        });
+        try {
+          await openDocumentFromUrl(url, typeof input.fileName === 'string' ? input.fileName : undefined, {
+            readonly: Boolean(input.readonly),
+          });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          return fail(
+            message,
+            'FETCH_FAILED',
+            'Ensure the URL allows CORS or load the file bytes with open_document_buffer.',
+          );
+        }
         return ok({ ok: true, fileName: getDocmentObj()?.fileName || null, readonly: getReadonlyMode() });
       },
     },
     {
       name: 'open_document_buffer',
-      description:
-        `Open a document from base64-encoded bytes in the on-device editor (${OPENABLE_EXTENSIONS.join(', ')}).`,
+      description: `Open a document from base64-encoded bytes in the on-device editor (${OPENABLE_EXTENSIONS.join(', ')}).`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -303,6 +302,8 @@ export function buildTools(): WebMcpTool[] {
         additionalProperties: false,
       },
       async execute(input) {
+        const notReady = checkReady();
+        if (notReady) return notReady;
         const targetExt = typeof input.targetExt === 'string' && input.targetExt ? input.targetExt : defaultSaveExt();
         const file = await requestSaveDocument(targetExt.toUpperCase());
         const result: Record<string, unknown> = {
@@ -326,7 +327,12 @@ export function buildTools(): WebMcpTool[] {
       inputSchema: {
         type: 'object',
         properties: {
-          maxChars: { type: 'number', description: 'Maximum characters to return (default 8000, max 32000).' },
+          maxChars: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 32000,
+            description: 'Maximum characters to return (default 8000, max 32000).',
+          },
         },
         additionalProperties: false,
       },
@@ -353,6 +359,8 @@ export function buildTools(): WebMcpTool[] {
               `this is a ${kind || 'non-word'} document. ${hint}`,
           });
         }
+        const notReady = checkReady();
+        if (notReady) return notReady;
         // Reuse the panel's transport-agnostic tool so the two cannot drift, but
         // load it here: tools.ts pulls the whole agent tool layer (and marked),
         // which a static import put on every editor load for one optional call.
@@ -378,14 +386,12 @@ export function buildTools(): WebMcpTool[] {
       async execute(input) {
         const range = String(input.range || '').trim();
         if (!range) {
-          return fail(
-            'range is required',
-            'INVALID_RANGE',
-            'Pass an A1-style range such as "A1:D20".',
-          );
+          return fail('range is required', 'INVALID_RANGE', 'Pass an A1-style range such as "A1:D20".');
         }
-        const { getRangeTool } = await import('./agent-plugin/tools');
-        const result = await getRangeTool.execute({ range });
+        const notReady = checkReady('cell');
+        if (notReady) return notReady;
+        const { getRangeTool } = await import('./agent-plugin/office-tools');
+        const result = (await getRangeTool.execute({ range })) as Record<string, unknown>;
         return ok({ ok: true, ...result });
       },
     },
@@ -398,14 +404,21 @@ export function buildTools(): WebMcpTool[] {
       inputSchema: {
         type: 'object',
         properties: {
-          maxChars: { type: 'number', description: 'Maximum characters to return (default 8000, max 32000).' },
+          maxChars: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 32000,
+            description: 'Maximum characters to return (default 8000, max 32000).',
+          },
         },
         additionalProperties: false,
       },
       async execute(input) {
+        const notReady = checkReady('slide');
+        if (notReady) return notReady;
         const maxChars = typeof input.maxChars === 'number' && input.maxChars > 0 ? input.maxChars : undefined;
         const { getPresentationTextTool } = await import('./agent-plugin/tools');
-        const result = await getPresentationTextTool.execute(maxChars ? { maxChars } : {});
+        const result = (await getPresentationTextTool.execute(maxChars ? { maxChars } : {})) as Record<string, unknown>;
         return ok({ ok: true, ...result });
       },
     },
@@ -429,7 +442,9 @@ export function buildTools(): WebMcpTool[] {
         additionalProperties: false,
       },
       async execute(input) {
-        const { getPdfTextTool } = await import('./agent-plugin/tools');
+        const notReady = checkReady('pdf');
+        if (notReady) return notReady;
+        const { getPdfTextTool } = await import('./agent-plugin/pdf-tools');
         const args: Record<string, unknown> = {};
         if (input.page !== undefined) args.page = input.page;
         if (input.maxChars !== undefined) args.maxChars = input.maxChars;
@@ -445,8 +460,10 @@ export function buildTools(): WebMcpTool[] {
       annotations: { readOnlyHint: true },
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       async execute() {
+        const notReady = checkReady();
+        if (notReady) return notReady;
         const { getSelectionTool } = await import('./agent-plugin/tools');
-        const result = await getSelectionTool.execute({});
+        const result = (await getSelectionTool.execute({})) as Record<string, unknown>;
         return ok({ ok: true, ...result });
       },
     },
@@ -487,7 +504,7 @@ export function buildTools(): WebMcpTool[] {
           supportedExportFormats: docType
             ? (EXPORT_FORMATS_BY_KIND[docType] ?? [...SAVE_EXTENSIONS])
             : [...SAVE_EXTENSIONS],
-          recommendedReadTool: docType ? READ_TOOL_BY_KIND[docType] ?? null : null,
+          recommendedReadTool: docType ? (READ_TOOL_BY_KIND[docType] ?? null) : null,
         });
       },
     },
@@ -503,8 +520,7 @@ function guarded(tool: WebMcpTool): WebMcpTool {
         return await tool.execute(input || {});
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        const { code, suggestedAction } = classifyError(message);
-        return fail(message, code, suggestedAction);
+        return fail(message, 'TOOL_ERROR');
       }
     },
   };

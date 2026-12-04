@@ -52,13 +52,6 @@ vi.mock('../../lib/agent-plugin/tools', () => ({
       return { text: agentTools.text, truncated: agentTools.truncated };
     },
   },
-  getRangeTool: {
-    name: 'get_range',
-    execute: async ({ range }: { range: string }) => {
-      if (agentTools.rangeError) throw new Error(agentTools.rangeError);
-      return { range: range.toUpperCase(), text: agentTools.rangeText };
-    },
-  },
   getPresentationTextTool: {
     name: 'get_presentation_text',
     execute: async () => ({
@@ -68,13 +61,24 @@ vi.mock('../../lib/agent-plugin/tools', () => ({
       totalSlides: 1,
     }),
   },
-  getPdfTextTool: {
-    name: 'get_pdf_text',
-    execute: async () => agentTools.pdfResult,
-  },
   getSelectionTool: {
     name: 'get_selection',
     execute: async () => agentTools.selection,
+  },
+}));
+vi.mock('../../lib/agent-plugin/office-tools', () => ({
+  getRangeTool: {
+    name: 'get_range',
+    execute: async ({ range }: { range: string }) => {
+      if (agentTools.rangeError) throw new Error(agentTools.rangeError);
+      return { range: range.toUpperCase(), text: agentTools.rangeText };
+    },
+  },
+}));
+vi.mock('../../lib/agent-plugin/pdf-tools', () => ({
+  getPdfTextTool: {
+    name: 'get_pdf_text',
+    execute: async () => agentTools.pdfResult,
   },
 }));
 
@@ -252,6 +256,7 @@ describe('WebMCP adapter', () => {
 
   it('save_document returns JSON-serialisable handles, defaulting to the open format', async () => {
     const tools = Object.fromEntries(buildTools().map((t) => [t.name, t]));
+    bridge.api = { isDocumentLoadComplete: true, isLoadFullApi: true };
     store.doc = { fileName: 'legacy.doc' };
     editor.requestSaveDocument.mockResolvedValue(new File(['hello'], 'legacy.docx', { type: 'application/x' }));
     const r = parse(await tools.save_document.execute({}));
@@ -263,40 +268,62 @@ describe('WebMCP adapter', () => {
     expect(editor.requestSaveDocument).toHaveBeenLastCalledWith('PDF');
   });
 
-  it('surfaces structured error codes and recovery hints through the registered wrapper', async () => {
+  it('surfaces explicit readiness and format errors without guessing from error strings', async () => {
     const s = fakeSurface();
     (document as any).modelContext = s;
     initWebMcp();
 
-    editor.requestSaveDocument.mockRejectedValueOnce(new Error('Editor is still loading'));
-    const loading = await s.tools.get('save_document').execute({});
-    expect(loading.isError).toBe(true);
-    expect(parse(loading)).toMatchObject({
+    // Engine not ready yet -> EDITOR_NOT_READY across save and read tools.
+    bridge.api = { isDocumentLoadComplete: true, isLoadFullApi: false };
+    store.doc = { fileName: 'manual.pdf' };
+    const loadingSave = await s.tools.get('save_document').execute({});
+    expect(loadingSave.isError).toBe(true);
+    expect(parse(loadingSave)).toMatchObject({
       ok: false,
-      error: 'Editor is still loading',
       code: 'EDITOR_NOT_READY',
       suggestedAction: expect.stringContaining('engineReady'),
     });
 
-    agentTools.rangeError = 'officeInvalidRange';
+    const loadingSel = await s.tools.get('get_selection').execute({});
+    expect(loadingSel.isError).toBe(true);
+    expect(parse(loadingSel)).toMatchObject({ ok: false, code: 'EDITOR_NOT_READY' });
+
+    // Engine ready, wrong document kind -> UNSUPPORTED_DOC_TYPE (including get_pdf_text on a Word doc).
+    bridge.api = { isDocumentLoadComplete: true, isLoadFullApi: true };
+    store.doc = { fileName: 'report.docx' };
+    const wrongPdf = await s.tools.get('get_pdf_text').execute({ page: 1 });
+    expect(wrongPdf.isError).toBe(true);
+    expect(parse(wrongPdf)).toMatchObject({
+      ok: false,
+      code: 'UNSUPPORTED_DOC_TYPE',
+      suggestedAction: expect.stringContaining('recommendedReadTool'),
+    });
+
+    const wrongRange = await s.tools.get('get_range').execute({ range: 'A1:B2' });
+    expect(wrongRange.isError).toBe(true);
+    expect(parse(wrongRange)).toMatchObject({ ok: false, code: 'UNSUPPORTED_DOC_TYPE' });
+
+    // Unexpected underlying tool failure -> TOOL_ERROR.
+    store.doc = { fileName: 'sheet.xlsx' };
+    agentTools.rangeError = 'unexpected range failure';
     const badRange = await s.tools.get('get_range').execute({ range: 'bad' });
     expect(badRange.isError).toBe(true);
-    expect(parse(badRange)).toMatchObject({
-      ok: false,
-      code: 'INVALID_RANGE',
-      suggestedAction: expect.stringContaining('A1:D20'),
-    });
+    expect(parse(badRange)).toMatchObject({ ok: false, code: 'TOOL_ERROR', error: 'unexpected range failure' });
   });
 
   it('exposes get_range, get_presentation_text, get_pdf_text and get_selection', async () => {
     const tools = Object.fromEntries(buildTools().map((t) => [t.name, t]));
+    bridge.api = { isDocumentLoadComplete: true, isLoadFullApi: true };
 
+    store.doc = { fileName: 'budget.xlsx' };
     const range = parse(await tools.get_range.execute({ range: 'a1:b1' }));
     expect(range).toMatchObject({ ok: true, range: 'A1:B1', text: agentTools.rangeText });
 
+    store.doc = { fileName: 'deck.pptx' };
     const ppt = parse(await tools.get_presentation_text.execute({}));
     expect(ppt).toMatchObject({ ok: true, text: 'Slide 1:\nQuarterly Review', slidesRead: 1, totalSlides: 1 });
 
+    store.doc = { fileName: 'manual.pdf' };
     const pdf = parse(await tools.get_pdf_text.execute({ page: 1 }));
     expect(pdf).toMatchObject({ ok: true, page: 1, pages: 3, text: 'Page 1 content', scope: 'pdf-page' });
 
@@ -340,6 +367,7 @@ describe('WebMCP adapter', () => {
    */
   it('get_document_text distinguishes an empty document from an unsupported one', async () => {
     const tool = buildTools().find((t) => t.name === 'get_document_text')!;
+    bridge.api = { isDocumentLoadComplete: true, isLoadFullApi: true };
 
     store.doc = { fileName: 'report.docx' };
     agentTools.text = 'hello from the document';
