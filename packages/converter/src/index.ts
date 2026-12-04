@@ -20,9 +20,19 @@ export {
   PDF_OUTPUT_FORMAT,
 } from './document-converter';
 export {
+  DOCX_MAX_TABLE_DEPTH,
+  DOCX_NUCLEAR_TABLE_DEPTH,
+  countDocxTableOpens,
   extractDocxMediaUrls,
+  flattenDocxTablesBeyondDepth,
+  measureDocxTableDepth,
+  preprocessDocx,
   preprocessDocxRuby,
   preprocessPptx,
   preprocessXlsxLineBreaks,
   unwrapRubyXml,
 } from './docx-zip';
+export { canonicalizeOleStreamNames, isOleCompound } from './ole-canonicalize';
+export { repairPptSlidePersistIds } from './ole-ppt-persist';
+export { repairLegacyWordFib } from './ole-word-fib';
+export { isBrokenChrmChunk, isBrokenIccpChunk, sanitizeEmbeddedPngs, sanitizePngChunks } from './png-sanitize';

@@ -48,8 +48,27 @@ const LIMIT = process.env.CORPUS_LIMIT ? Number(process.env.CORPUS_LIMIT) : Infi
 const VISUAL = Boolean(process.env.CORPUS_VISUAL);
 // Opt-in: export to PDF and toggle readonly on the document already open.
 const DEEP = Boolean(process.env.CORPUS_DEEP);
+// Deep PDF export on enormous decks can OOM the corpus worker; skip above this.
+// Bug61268.doc (~6MB) opens/saves fine but canvas PDF needs far longer than the
+// flat 180s cap, so the ceiling is high enough that size-scaled timeouts apply
+// before the hard skip.
+const DEEP_PDF_MAX_KB = Number(process.env.DEEP_PDF_MAX_KB) || 16_384;
+
+/** Size-scaled PDF export timeout: ~50ms/KB, clamped to [180s, 900s]. */
+function pdfSaveTimeoutMs(sizeKB: number): number {
+  return Math.min(900_000, Math.max(180_000, Math.ceil(sizeKB * 50)));
+}
 const SUPPORTED = new Set(['.docx', '.doc', '.xlsx', '.xls', '.pptx', '.ppt', '.csv']);
 const MAX_BYTES = 60 * 1024 * 1024;
+
+/**
+ * Known corpus crashers / permanent open failures that should not red the
+ * nightly. Reasons containing "crash" skip the whole test (renderer death
+ * takes the worker with it); the rest still run for the report row but soft
+ * exit before the hard expects.
+ */
+// 2100a8…ppt was fixed by SlidePersistAtom persistId repair (ole-ppt-persist).
+const QUARANTINE: Record<string, string> = {};
 
 // Asc.c_oAscFileType.PDF, the same number the format-parity spec reaches
 // through the embed API's targetExt.
@@ -175,6 +194,13 @@ test.describe('real-document corpus matrix', () => {
     // Index prefix keeps titles unique when the same filename exists in
     // several corpus folders.
     test(`corpus #${index}: ${name}`, async ({ page }) => {
+      const quarantine = QUARANTINE[name];
+      // Renderer-killing fixtures must not run at all — a crash takes the
+      // Playwright worker with it and reds every later shard mate.
+      if (quarantine?.includes('crash')) {
+        test.skip(true, quarantine);
+      }
+
       const t0 = Date.now();
       const row: Row = {
         file: filePath,
@@ -324,9 +350,9 @@ test.describe('real-document corpus matrix', () => {
       //      double-click in a slide selects a word that the typed "QA"
       //      replaces, which is not a save defect).
       const targetCode = { DOCX: 65, XLSX: 257, PPTX: 129, CSV: 257 }[SAVE_TARGET[ext]] as number;
-      const runSave = (withChecks: boolean, code: number = targetCode) =>
+      const runSave = (withChecks: boolean, code: number = targetCode, timeoutMs: number = 180_000) =>
         page.evaluate(
-          async ({ code, spreadsheet, ooxmlText, withChecks }) => {
+          async ({ code, spreadsheet, ooxmlText, withChecks, timeoutMs }) => {
             const started = Date.now();
             try {
               // Export bytes belong to the editor's immediate host. Use a
@@ -365,7 +391,9 @@ test.describe('real-document corpus matrix', () => {
               found.api.asc_DownloadAs(new found.win.Asc.asc_CDownloadOptions(code));
               const out = await Promise.race([
                 streamPromise,
-                new Promise<never>((_, rej) => setTimeout(() => rej(new Error('save timed out (180s)')), 180_000)),
+                new Promise<never>((_, rej) =>
+                  setTimeout(() => rej(new Error(`save timed out (${Math.round(timeoutMs / 1000)}s)`)), timeoutMs),
+                ),
               ]);
               if (withChecks) (window as any).__corpusSaved = out.bytes;
               // L2 for spreadsheets: parse input and output with SheetJS and
@@ -440,6 +468,7 @@ test.describe('real-document corpus matrix', () => {
             // Only OOXML inputs can be text-compared (legacy .doc/.ppt bytes have no parts to read).
             ooxmlText: withChecks && (ext === '.docx' || ext === '.pptx'),
             withChecks,
+            timeoutMs,
           },
         );
 
@@ -460,15 +489,23 @@ test.describe('real-document corpus matrix', () => {
       // The canvas render path, on documents nothing else in the suite can
       // reach: a .doc or .ppt has no synthetic equivalent, so this is the only
       // place their export is exercised at all. Reuses the loaded document, so
-      // the cost is one more save rather than another open.
+      // the cost is one more save rather than another open. Enormous decks are
+      // skipped for OOM; large-but-finite files get a size-scaled timeout so
+      // deep corpus exercises the export instead of timing out at 180s.
       if (DEEP && !row.fatalDialog && load.loaded) {
-        const pdf = await runSave(false, PDF_FORMAT_CODE);
-        row.exportPdf = pdf.ok
-          ? pdf.magic === '%PDF-'
-            ? `ok (${pdf.ms}ms, ${Math.round((pdf.size || 0) / 1024)}KB)`
-            : `fail: not a PDF (magic ${JSON.stringify(pdf.magic)}, ${pdf.size}B)`
-          : `fail: ${pdf.error}`;
-        row.fatalDialog = row.fatalDialog || (await findFatalDialog());
+        if (row.sizeKB > DEEP_PDF_MAX_KB) {
+          row.exportPdf = `skipped: size ${row.sizeKB}KB > ${DEEP_PDF_MAX_KB}KB`;
+        } else {
+          const pdfTimeout = pdfSaveTimeoutMs(row.sizeKB);
+          test.info().setTimeout(Math.max(test.info().timeout, pdfTimeout + 300_000));
+          const pdf = await runSave(false, PDF_FORMAT_CODE, pdfTimeout);
+          row.exportPdf = pdf.ok
+            ? pdf.magic === '%PDF-'
+              ? `ok (${pdf.ms}ms, ${Math.round((pdf.size || 0) / 1024)}KB)`
+              : `fail: not a PDF (magic ${JSON.stringify(pdf.magic)}, ${pdf.size}B)`
+            : `fail: ${pdf.error}`;
+          row.fatalDialog = row.fatalDialog || (await findFatalDialog());
+        }
       }
 
       // ---- runtime readonly (CORPUS_DEEP) ----
@@ -578,6 +615,14 @@ test.describe('real-document corpus matrix', () => {
 
       row.ascErrors = await page.evaluate(() => (window as any).__ascErrors || []);
       row.ms = Date.now() - t0;
+
+      // Soft-exit quarantined fixtures: still emit a report row, but do not
+      // fail the nightly on a known permanent -82 / similar.
+      if (quarantine) {
+        test.info().annotations.push({ type: 'quarantine', description: quarantine });
+        console.log(`CORPUS QUARANTINE ${name}: ${quarantine}`);
+        return;
+      }
 
       expect(row.fatalDialog, `fatal document-error dialog appeared: ${row.fatalDialog}`).toBeNull();
       expect(row.ascErrors, `asc_onError fired: ${JSON.stringify(row.ascErrors)}`).toEqual([]);
