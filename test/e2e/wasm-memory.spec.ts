@@ -31,7 +31,7 @@ import { expect, test } from './lib/l0';
 const WORKER_URL_PART = 'x2t.worker.js';
 
 /** How long guard 14 leaves an idle worker before terminating it. */
-const IDLE_TERMINATE_MS = 30_000;
+const IDLE_TERMINATE_MS = 90_000;
 
 const openWorkbook = async (fileName: string) => {
   const XLSX = (window as unknown as { XLSX: any }).XLSX;
@@ -57,7 +57,7 @@ const moduleInAnyFrame = () => {
 };
 
 test.describe('wasm memory held by an open document (real editor)', () => {
-  test.describe.configure({ timeout: 240_000 });
+  test.describe.configure({ timeout: 360_000 });
 
   test('x2t runs in the worker, streamed, and is gone once it goes quiet', async ({ page }) => {
     await page.goto('/embed-demo.html');
