@@ -31,6 +31,12 @@ gh pr merge --auto --rebase      # 检查全绿后自动 rebase 合并（约 15 
 第二个及以后的会话用独立 worktree：`git worktree add .claude/worktrees/<name> -b <topic>`
 （`.claude/` 已在 .gitignore），各自 `pnpm install`、各占一个 `E2E_PORT`；PR 流程不变。
 
+## 过程日志与 Changelog 规范
+
+- 每次功能开发、重要缺陷修复、性能优化或 CI/依赖加固落地后，均须按 [`docs/changelogs/README.md`](docs/changelogs/README.md) 规范在 `docs/changelogs/` 新增 `YYYY-MM-DD-<short-english-slug>.md` 过程日志，并更新 `docs/changelogs/README.md` 索引表。
+- 每篇过程日志必须包含完整 6 个章节（**Context / Thinking and evaluation 方案对比表 / Approach / Problems and fixes / Verification / Leftovers**），严禁只写一行摘要，严禁写入任何 token、密钥、个人邮箱、账号 ID 或原始 Cookie。
+- 若改动对用户可见，同步在根目录 `CHANGELOG.md` 的 `## [Unreleased]` 补充简洁条目。
+
 ## 开发命令
 
 ```bash
