@@ -345,11 +345,12 @@
     });
   }
 
-  var idle =
-    window.requestIdleCallback ||
-    function (fn) {
-      return setTimeout(fn, 1500);
-    };
+  function idle(fn) {
+    if (typeof window.requestIdleCallback === 'function') {
+      return window.requestIdleCallback(fn);
+    }
+    return setTimeout(fn, 1500);
+  }
 
   // Every editor, warmed after the shared core. Ordered by how often each is
   // opened, so a visitor who clicks mid-warm-up is most likely to find theirs
