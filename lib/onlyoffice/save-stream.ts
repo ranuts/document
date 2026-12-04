@@ -93,6 +93,21 @@ function installNativeExportOwnership(win: Window): void {
 export const SAVE_READY_WAIT_MS = 150_000;
 export const SAVE_RETRY_WINDOW_MS = 25_000;
 export const SAVE_REQUEST_TIMEOUT_MS = 180_000;
+/** Hard ceiling for PDF/PDFA exports (size-scaled up from SAVE_REQUEST_TIMEOUT_MS). */
+export const SAVE_PDF_TIMEOUT_MS = 900_000;
+
+/**
+ * Product timeout for a save request. Ordinary formats keep the 180 s budget;
+ * PDF/PDFA scale with source document size (50 ms per KB) so large canvas
+ * exports (Bug61268-scale) can finish without raising every other save.
+ */
+export function saveRequestTimeoutMs(targetExt: string, sourceBytes = 0): number {
+  const ext = targetExt.toUpperCase();
+  if (ext !== 'PDF' && ext !== 'PDFA') return SAVE_REQUEST_TIMEOUT_MS;
+  const safeBytes = Number.isFinite(sourceBytes) ? sourceBytes : 0;
+  const sizeKB = Math.max(0, Math.ceil(safeBytes / 1024));
+  return Math.min(SAVE_PDF_TIMEOUT_MS, Math.max(SAVE_REQUEST_TIMEOUT_MS, Math.ceil(sizeKB * 50)));
+}
 
 function resolveEmbeddedSaveRequest(request: EmbeddedSaveRequest, file: File): void {
   if (request.settled) {
@@ -453,14 +468,18 @@ export function requestSaveDocument(
     // requested right after open) also pays for the ~10 MB x2t.wasm fetch
     // and the document import; measured 26-50 s from a mainland connection to
     // the CDN edge, which used to trip the old 60 s cap while the stream was
-    // still on its way. Failures no longer need the timeout to surface: an
+    // still on its way. PDF/PDFA get a size-scaled budget so large canvas
+    // exports can finish. Failures no longer need the timeout to surface: an
     // open-conversion failure rejects the request immediately
     // (installOpenFailureGuard).
-    const timeoutId = window.setTimeout(() => {
-      if (!ensureCurrentSaveRequest(request)) return;
-      cleanupEmbeddedSaveRequest(request);
-      rejectEmbeddedSaveRequest(request, new Error('Save request timed out before receiving edited file data'));
-    }, SAVE_REQUEST_TIMEOUT_MS);
+    const timeoutId = window.setTimeout(
+      () => {
+        if (!ensureCurrentSaveRequest(request)) return;
+        cleanupEmbeddedSaveRequest(request);
+        rejectEmbeddedSaveRequest(request, new Error('Save request timed out before receiving edited file data'));
+      },
+      saveRequestTimeoutMs(normalizedTargetExt, source.file?.size ?? 0),
+    );
 
     const request: EmbeddedSaveRequest = {
       targetExt: normalizedTargetExt,

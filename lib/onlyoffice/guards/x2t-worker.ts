@@ -41,8 +41,13 @@
 
 import { waitForFontSystem, type FontSystemWindow } from '../font-system';
 
-/** How long an idle worker is kept before its heap is handed back. */
-const IDLE_TERMINATE_MS = 30_000;
+/**
+ * How long an idle worker is kept before its heap is handed back.
+ * 90 s covers the open → Save-as-PDF warm window: the open conversion loads
+ * fonts into the worker FS, and a PDF export shortly after reuses them
+ * instead of re-fetching ~4–25 MB of faces.
+ */
+export const IDLE_TERMINATE_MS = 90_000;
 
 const WORKER_URL = '/sdkjs/common/wasm/x2t/x2t.worker.js';
 
