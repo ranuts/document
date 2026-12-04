@@ -1,5 +1,13 @@
 import { t } from '@ranuts/shared/i18n';
-import { X2TConverter, isHtmlDocument, preprocessDocxRuby } from '@ranuts/converter';
+import {
+  X2TConverter,
+  canonicalizeOleStreamNames,
+  isHtmlDocument,
+  preprocessDocx,
+  repairLegacyWordFib,
+  repairPptSlidePersistIds,
+  sanitizeEmbeddedPngs,
+} from '@ranuts/converter';
 import { createEditorInstance, loadEditorApi } from './onlyoffice-editor';
 import { getDocumentExtension, getDocumentType } from '@ranuts/shared/document-utils';
 
@@ -69,13 +77,27 @@ export async function handleDocumentOperation(options: {
           binData = await xlsxFile.arrayBuffer();
           openFileType = 'xlsx';
         } else {
-          binData = raw.buffer as ArrayBuffer;
+          // Legacy .xls is an OLE compound file; x2t looks up Workbook/Book
+          // by exact case (POI fixtures sometimes store the wrong case).
+          binData =
+            lowerType === 'xls' ? (canonicalizeOleStreamNames(raw).buffer as ArrayBuffer) : (raw.buffer as ArrayBuffer);
         }
+      } else if (lowerType === 'doc' || lowerType === 'ppt') {
+        // Same OLE directory-name case fold as .xls: WordDocument / 1Table /
+        // PowerPoint Document must match exactly or x2t returns -82. Word 95
+        // East-Asian fixtures may need FibBase.wIdent repaired; some PPT
+        // fixtures store absurd SlidePersistAtom persistIdRef values; strip
+        // broken PNG cHRM/iCCP so Chromium libpng stays quiet (L0).
+        let raw = canonicalizeOleStreamNames(new Uint8Array(await file.arrayBuffer()));
+        if (lowerType === 'doc') raw = repairLegacyWordFib(raw);
+        if (lowerType === 'ppt') raw = repairPptSlidePersistIds(raw);
+        binData = sanitizeEmbeddedPngs(raw).buffer as ArrayBuffer;
       } else if (lowerType === 'docx') {
         // Phonetic guides (<w:ruby>) are dropped whole by the vendor importer,
-        // base word included; unwrap them to their base text first (see
-        // packages/converter docx-zip.ts). No-op for documents without any.
-        binData = (await preprocessDocxRuby(new Uint8Array(await file.arrayBuffer()))).buffer as ArrayBuffer;
+        // base word included; unwrap them to their base text first. Pathological
+        // nested tables (POI deep-table-cell) are capped so Chromium layout
+        // does not take down the tab (see packages/converter docx-zip.ts).
+        binData = (await preprocessDocx(new Uint8Array(await file.arrayBuffer()))).buffer as ArrayBuffer;
       } else if (lowerType === 'csv') {
         // The vendor editor's internal x2t cannot ingest raw CSV (its import
         // needs delimiter/encoding parameters the bundled helper never

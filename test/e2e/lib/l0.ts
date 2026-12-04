@@ -51,6 +51,10 @@ const CONSOLE_ALLOWLIST: RegExp[] = [
   // appears identically in all three. Chromium's equivalent (net::ERR_ABORTED)
   // is already allowed above.
   /A ServiceWorker intercepted the request/,
+  // Chromium's bundled libpng warns on a few POI slideshow fixtures whose PNG
+  // pictures are technically out of spec but still decode; the corpus would
+  // otherwise treat every such console.error as a hard failure.
+  /libpng warning/i,
 ];
 
 const FATAL_DIALOG_PATTERN = /error occurred during the work|与文档工作|критическ/i;
