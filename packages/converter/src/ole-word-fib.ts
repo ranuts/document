@@ -7,7 +7,7 @@
  * the rest of the stream intact.
  */
 
-import { listDirectoryEntries, openCfb, readCfbStream, readU16 } from './ole-cfb';
+import { listCfbEntries, openCfb, readCfbStream } from 'ranuts/utils';
 
 /** Documented Word FIB magic (FibBase.wIdent). */
 const WORD_FIB_IDENT = 0xa5dc;
@@ -25,7 +25,7 @@ export function repairLegacyWordFib(input: Uint8Array): Uint8Array {
   const layout = openCfb(input);
   if (!layout) return input;
 
-  const entry = listDirectoryEntries(layout).find((e) => e.objectType === 2 && e.name.toLowerCase() === 'worddocument');
+  const entry = listCfbEntries(layout).find((e) => e.objectType === 2 && e.name.toLowerCase() === 'worddocument');
   if (!entry || entry.size < 4) return input;
 
   // Read via readCfbStream so both regular FAT streams and Mini Streams
@@ -35,8 +35,8 @@ export function repairLegacyWordFib(input: Uint8Array): Uint8Array {
   if (!stream) return input;
 
   const streamView = new DataView(stream.bytes.buffer, stream.bytes.byteOffset, stream.bytes.byteLength);
-  const wIdent = readU16(streamView, 0);
-  const nFib = readU16(streamView, 2);
+  const wIdent = streamView.getUint16(0, true);
+  const nFib = streamView.getUint16(2, true);
   if (nFib < LEGACY_NFIB_MIN || nFib > LEGACY_NFIB_MAX) return input;
   if (wIdent === WORD_FIB_IDENT) return input;
 

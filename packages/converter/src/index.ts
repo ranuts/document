@@ -35,4 +35,4 @@ export {
 export { canonicalizeOleStreamNames, isOleCompound } from './ole-canonicalize';
 export { repairPptSlidePersistIds } from './ole-ppt-persist';
 export { repairLegacyWordFib } from './ole-word-fib';
-export { isBrokenChrmChunk, isBrokenIccpChunk, sanitizeEmbeddedPngs, sanitizePngChunks } from './png-sanitize';
+export { isBrokenChrmChunk, isBrokenIccpChunk, sanitizeEmbeddedPngs, sanitizePngChunks } from 'ranuts/utils';

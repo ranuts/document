@@ -9,7 +9,10 @@
  * real id, rewrite that uint32 in place and leave every other byte alone.
  */
 
-import { listDirectoryEntries, openCfb, readCfbStream, readU16, readU32 } from './ole-cfb';
+import { listCfbEntries, openCfb, readCfbStream } from 'ranuts/utils';
+
+const readU16 = (view: DataView, offset: number): number => view.getUint16(offset, true);
+const readU32 = (view: DataView, offset: number): number => view.getUint32(offset, true);
 
 /** MS-PPT PersistDirectoryAtom. */
 const RT_PERSIST_DIRECTORY_ATOM = 0x1772;
@@ -122,7 +125,7 @@ export function repairPptSlidePersistIds(input: Uint8Array): Uint8Array {
   const layout = openCfb(input);
   if (!layout) return input;
 
-  const entry = listDirectoryEntries(layout).find(
+  const entry = listCfbEntries(layout).find(
     (e) => e.objectType === 2 && e.name.toLowerCase() === 'powerpoint document',
   );
   if (!entry || entry.size < 8) return input;
