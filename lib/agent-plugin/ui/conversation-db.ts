@@ -187,12 +187,37 @@ export function createConversationRepository(): ConversationRepository {
   // They are usable only after comparing the cached global revision in the transaction.
   let cachedRevision: number | undefined;
   let cachedSessions = new Map<string, string>();
+  let dbPromise: Promise<IDBDatabase> | null = null;
+
+  function getDatabase(): Promise<IDBDatabase> {
+    if (!dbPromise) {
+      dbPromise = openDatabase().then(
+        (db) => {
+          const reset = () => {
+            dbPromise = null;
+          };
+          db.onversionchange = () => {
+            db.close();
+            reset();
+          };
+          db.onclose = reset;
+          return db;
+        },
+        (error) => {
+          dbPromise = null;
+          throw error;
+        },
+      );
+    }
+    return dbPromise;
+  }
+
   async function transact(
     data?: ConversationData,
     expectedRevision?: number,
     clear = false,
   ): Promise<StoredConversations | null> {
-    const db = await openDatabase();
+    const db = await getDatabase();
     return new Promise((resolve, reject) => {
       let result: StoredConversations | null = null;
       let failure: unknown;
@@ -201,7 +226,7 @@ export function createConversationRepository(): ConversationRepository {
       try {
         transaction = db.transaction(['conversations', 'sessions'], data || clear ? 'readwrite' : 'readonly');
       } catch (error) {
-        db.close();
+        dbPromise = null;
         reject(error);
         return;
       }
@@ -210,13 +235,11 @@ export function createConversationRepository(): ConversationRepository {
         transaction.abort();
       };
       transaction.oncomplete = () => {
-        db.close();
         cachedRevision = result?.revision ?? 0;
         cachedSessions = serialized;
         resolve(result);
       };
       transaction.onabort = () => {
-        db.close();
         reject(failure ?? transaction.error ?? new Error('Conversation storage transaction aborted'));
       };
       const store = transaction.objectStore('conversations');

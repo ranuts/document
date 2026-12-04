@@ -109,6 +109,15 @@ export function saveRequestTimeoutMs(targetExt: string, sourceBytes = 0): number
   return Math.min(SAVE_PDF_TIMEOUT_MS, Math.max(SAVE_REQUEST_TIMEOUT_MS, Math.ceil(sizeKB * 50)));
 }
 
+/** Thrown when a save request is started while another save already owns the stream. */
+export class SaveInProgressError extends Error {
+  readonly code = 'SAVE_IN_PROGRESS';
+  constructor() {
+    super('A save request is already in progress');
+    this.name = 'SaveInProgressError';
+  }
+}
+
 function resolveEmbeddedSaveRequest(request: EmbeddedSaveRequest, file: File): void {
   if (request.settled) {
     return;
@@ -441,7 +450,7 @@ export function requestSaveDocument(
   }
 
   if (embeddedSaveRequest) {
-    return Promise.reject(new Error('A save request is already in progress'));
+    return Promise.reject(new SaveInProgressError());
   }
 
   const source = getDocmentObj();

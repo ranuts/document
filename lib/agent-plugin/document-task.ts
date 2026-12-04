@@ -1,4 +1,5 @@
 import { JsonTextStream } from '@ranuts/agent-core/llm/json-text-stream';
+import { stripThinkingPrefix } from '@ranuts/agent-core/llm/thinking';
 import type { LLMMessage, LLMProvider, LLMToolDef, LLMResponse } from '@ranuts/agent-core/llm/types';
 import type { AgentTool } from '@ranuts/agent-core/types';
 import type { DocumentContext } from './document-context';
@@ -44,7 +45,7 @@ async function pdfEffect(provider: LLMProvider, request: string, signal?: AbortS
   signal?.throwIfAborted();
   if (response.toolCalls.length || incompleteResponseReason(response) || response.text.length > 1000)
     throw new Error('Incomplete document task response');
-  const value = JSON.parse(response.text.replace(/^\s*<think>\s*<\/think>\s*/, '').trim());
+  const value = JSON.parse(stripThinkingPrefix(response.text).trim());
   if (
     !value ||
     typeof value !== 'object' ||
@@ -233,7 +234,7 @@ export function createSchemaTaskProvider(provider: LLMProvider, context: () => D
       };
     }
     if (response.toolCalls.length || response.text.length > 20000) throw new Error('Incomplete document task response');
-    const output: unknown = JSON.parse(response.text.trim().replace(/^\s*<think>\s*<\/think>\s*/, ''));
+    const output: unknown = JSON.parse(stripThinkingPrefix(response.text).trim());
     if (!output || typeof output !== 'object' || Array.isArray(output))
       throw new Error('Invalid document task response');
     const value = output as Record<string, unknown>;

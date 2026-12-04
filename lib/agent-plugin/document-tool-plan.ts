@@ -1,4 +1,5 @@
 import { incompleteResponseReason } from '@ranuts/agent-core/llm/completion';
+import { stripThinkingPrefix } from '@ranuts/agent-core/llm/thinking';
 import { validateToolInput } from '@ranuts/agent-core/runtime';
 import type { LLMProvider } from '@ranuts/agent-core/llm/types';
 import type { AgentTool } from '@ranuts/agent-core/types';
@@ -95,7 +96,7 @@ function validate(tool: AgentTool, input: Record<string, unknown>): void {
 /** Parsing creates an immutable proposal; it never invokes an editor API. */
 export function parseDocumentToolPlan(text: string, context: DocumentContext): DocumentToolPlan {
   if (text.length > 20000) throw new Error('Document tool response is too large');
-  const output: unknown = JSON.parse(text.replace(/^\s*<think>\s*<\/think>\s*/, '').trim());
+  const output: unknown = JSON.parse(stripThinkingPrefix(text).trim());
   if (
     !object(output) ||
     Object.keys(output).length !== 2 ||

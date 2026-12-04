@@ -1,4 +1,5 @@
 import { incompleteResponseReason } from '@ranuts/agent-core/llm/completion';
+import { stripThinkingPrefix } from '@ranuts/agent-core/llm/thinking';
 import type { WritingLanguage } from '@ranuts/agent-core/llm/writing-task';
 import { WRITING_LANGUAGES } from '@ranuts/agent-core/llm/writing-task';
 import type { LLMProvider } from '@ranuts/agent-core/llm/types';
@@ -117,7 +118,7 @@ export async function resolveRequestIntent(
   signal.throwIfAborted();
   if (response.toolCalls.length || incompleteResponseReason(response) || response.text.length > 1000)
     throw new Error('Incomplete task routing response');
-  const output: unknown = JSON.parse(response.text.replace(/^\s*<think>\s*<\/think>\s*/, '').trim());
+  const output: unknown = JSON.parse(stripThinkingPrefix(response.text).trim());
   if (
     !output ||
     typeof output !== 'object' ||

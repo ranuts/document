@@ -1,4 +1,5 @@
 import { incompleteResponseReason } from './completion';
+import { stripThinkingPrefix } from './thinking';
 import { validateWritingCurrency } from './writing-currency';
 import type { LLMMessage, LLMProvider, LLMResponse } from './types';
 
@@ -63,7 +64,7 @@ export function buildWritingMessages(request: WritingRequest): LLMMessage[] {
 function parseWritingBody(response: LLMResponse): { text: string } {
   if (response.toolCalls.length || incompleteResponseReason(response)) throw new Error('Incomplete writing response');
   if (response.text.length > 20000) throw new Error('Writing response is too large');
-  const output: unknown = JSON.parse(response.text.replace(/^\s*<think>\s*<\/think>\s*/, '').trim());
+  const output: unknown = JSON.parse(stripThinkingPrefix(response.text).trim());
   if (
     !output ||
     typeof output !== 'object' ||

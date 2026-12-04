@@ -132,11 +132,15 @@ export class StreamingMarkdown {
   }
 
   private split(source: string, tokens: TokensList): Block[] {
-    const normalized = source.replace(/\r\n|\r/g, '\n');
-    const offsets = [0];
-    for (let index = 0; index < source.length; index++) {
-      if (source[index] === '\r' && source[index + 1] === '\n') index++;
-      offsets.push(index + 1);
+    const hasCR = source.includes('\r');
+    const normalized = hasCR ? source.replace(/\r\n|\r/g, '\n') : source;
+    let offsets: number[] | null = null;
+    if (hasCR) {
+      offsets = [0];
+      for (let index = 0; index < source.length; index++) {
+        if (source[index] === '\r' && source[index + 1] === '\n') index++;
+        offsets.push(index + 1);
+      }
     }
     const groups: Block[] = [];
     for (const token of tokens) {
@@ -147,7 +151,7 @@ export class StreamingMarkdown {
     for (const block of groups) {
       if (!normalized.startsWith(block.raw, offset)) return [{ raw: source, tokens }];
       const end = offset + block.raw.length;
-      block.raw = source.slice(offsets[offset], offsets[end]);
+      if (offsets) block.raw = source.slice(offsets[offset], offsets[end]);
       offset = end;
     }
     if (offset !== normalized.length) return [{ raw: source, tokens }];
@@ -159,10 +163,19 @@ export class StreamingMarkdown {
     for (let index = 0; index < blocks.length; index++) {
       const block = blocks[index];
       const old = previous[index];
-      const key = block.tokens ? JSON.stringify(block.tokens) : undefined;
-      if (old?.nodes && old.raw === block.raw && old.key === key && old.provisional === provisional) {
-        block.nodes = old.nodes;
-      } else if (!block.tokens && !old?.tokens && old?.nodes && block.raw.startsWith(old.raw)) {
+      const maybeCacheHit = Boolean(old?.nodes && old.raw === block.raw && old.provisional === provisional);
+      let key: string | undefined;
+      if (maybeCacheHit) {
+        const oldKey = old!.key ?? (old!.tokens ? (old!.key = JSON.stringify(old!.tokens)) : undefined);
+        key = block.tokens ? JSON.stringify(block.tokens) : undefined;
+        if (oldKey === key) {
+          block.nodes = old!.nodes;
+          block.key = key;
+          block.provisional = provisional;
+          continue;
+        }
+      }
+      if (!block.tokens && !old?.tokens && old?.nodes && block.raw.startsWith(old.raw)) {
         const text = old.nodes[0].firstChild as Text;
         text.appendData(block.raw.slice(old.raw.length));
         block.nodes = old.nodes;
