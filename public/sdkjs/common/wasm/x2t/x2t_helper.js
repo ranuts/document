@@ -402,7 +402,6 @@
             rtf: 'word',
             txt: 'word',
             pdf: 'pdf',
-            pdfa: 'pdf',
             xlsx: 'cell',
             xls: 'cell',
             ods: 'cell',
@@ -737,7 +736,8 @@
         if (extension.indexOf('.') !== -1) {
             extension = extension.replace('.', '');
         }
-        var docType = this.DOCUMENT_TYPE_MAP[extension.toLowerCase()];
+        var normalized = extension.toLowerCase();
+        var docType = normalized === 'pdfa' ? 'pdf' : this.DOCUMENT_TYPE_MAP[normalized];
         if (!docType) {
             throw new Error('Unsupported file format: ' + extension);
         }
