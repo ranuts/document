@@ -1,4 +1,5 @@
 import { requestErrorKey } from './request-error';
+import { stripThinkingPrefix } from '@ranuts/agent-core/llm/thinking';
 import { isDocumentToolName } from '../document-tool-plan';
 import { t, getLanguage, i18n, loadLocale, SHELL_LOCALES } from '@ranuts/shared/i18n';
 import type { AgentEvent, AgentRunResult } from '@ranuts/agent-core/runtime';
@@ -70,14 +71,14 @@ export function documentToolTurnStatus(event: AgentEvent): 'success' | 'stopped'
 }
 
 function withoutReasoning(text: string): string {
-  return text.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, '');
+  return stripThinkingPrefix(text);
 }
 
 /** Presentation only: never change the messages supplied to the model. */
 export function assistantPresentation(text: string): string {
   // Reasoning is a leading protocol region, not arbitrary text inside code/examples.
   const body = withoutReasoning(text);
-  if (/^\s*<think>/.test(body)) return '';
+  if (body.trimStart().startsWith('<think>')) return '';
   try {
     const value = JSON.parse(body);
     const calls = Array.isArray(value) ? value : [value];

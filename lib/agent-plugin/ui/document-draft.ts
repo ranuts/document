@@ -1,4 +1,5 @@
 import { incompleteResponseReason } from '@ranuts/agent-core/llm/completion';
+import { stripThinkingPrefix } from '@ranuts/agent-core/llm/thinking';
 import { JsonTextStream } from '@ranuts/agent-core/llm/json-text-stream';
 import type { LLMProvider } from '@ranuts/agent-core/llm/types';
 
@@ -52,7 +53,7 @@ export async function generateDocumentDraft(
   signal.throwIfAborted();
   if (response.toolCalls.length || incompleteResponseReason(response) || response.text.length > 20000)
     throw new Error('Incomplete writing response');
-  const result: unknown = JSON.parse(response.text.replace(/^\s*<think>\s*<\/think>\s*/, '').trim());
+  const result: unknown = JSON.parse(stripThinkingPrefix(response.text).trim());
   if (
     !result ||
     typeof result !== 'object' ||

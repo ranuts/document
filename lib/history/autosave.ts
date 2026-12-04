@@ -19,7 +19,7 @@
  * never clear the unsaved-changes warning, and never touch the user's file.
  */
 import { t } from '@ranuts/shared/i18n';
-import { requestSaveDocument } from '../onlyoffice/save-stream';
+import { requestSaveDocument, SaveInProgressError } from '../onlyoffice/save-stream';
 import { getReadonlyMode } from '../onlyoffice/readonly';
 import { getLastEditAt, hasUnsavedChanges } from '../unsaved-guard';
 import { isEmbedMode } from '../embed-mode';
@@ -243,7 +243,7 @@ export async function takeSnapshot(): Promise<HistoryDoc | null> {
     if (session !== active || active.stopped || storageAbort.signal.aborted) return null;
     const message = error instanceof Error ? error.message : String(error);
     // A save the user asked for owns the channel; this tick simply waits.
-    if (!message.includes('already in progress')) {
+    if (!(error instanceof SaveInProgressError)) {
       active.failures += 1;
       if (active.failures >= MAX_CONSECUTIVE_FAILURES) {
         console.warn('[history] autosave stopped after repeated export failures:', message);

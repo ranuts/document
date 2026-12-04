@@ -391,7 +391,7 @@ describe('.github/workflows/nightly-corpus.yml', () => {
     expect(normal).toContain('fail-fast: false');
     expect(serial).toContain('browser: [webkit, firefox]');
     expect(serial).not.toMatch(/E2E_SHARD|shard: \[/);
-    expect(serial).toContain('needs: [gate, browsers-shard]');
+    expect(serial).toContain('needs: [gate]');
     expect(serial).toContain("if: ${{ !cancelled() && needs.gate.outputs.browsers == 'true' }}");
     expect(normal).toContain('name: playwright-report-browsers-${{ matrix.browser }}-shard-${{ matrix.shard }}-normal');
     expect(serial).toContain('name: playwright-report-browsers-${{ matrix.browser }}-serial');

@@ -94,6 +94,15 @@ export const SAVE_READY_WAIT_MS = 150_000;
 export const SAVE_RETRY_WINDOW_MS = 25_000;
 export const SAVE_REQUEST_TIMEOUT_MS = 180_000;
 
+/** Thrown when a save request is started while another save already owns the stream. */
+export class SaveInProgressError extends Error {
+  readonly code = 'SAVE_IN_PROGRESS';
+  constructor() {
+    super('A save request is already in progress');
+    this.name = 'SaveInProgressError';
+  }
+}
+
 function resolveEmbeddedSaveRequest(request: EmbeddedSaveRequest, file: File): void {
   if (request.settled) {
     return;
@@ -426,7 +435,7 @@ export function requestSaveDocument(
   }
 
   if (embeddedSaveRequest) {
-    return Promise.reject(new Error('A save request is already in progress'));
+    return Promise.reject(new SaveInProgressError());
   }
 
   const source = getDocmentObj();

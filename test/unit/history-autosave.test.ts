@@ -8,8 +8,13 @@ const { requestSaveDocument, getReadonlyMode } = vi.hoisted(() => ({
   getReadonlyMode: vi.fn(() => false),
 }));
 
-vi.mock('../../lib/onlyoffice/save-stream', () => ({ requestSaveDocument }));
+vi.mock('../../lib/onlyoffice/save-stream', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/onlyoffice/save-stream')>();
+  return { ...actual, requestSaveDocument };
+});
 vi.mock('../../lib/onlyoffice/readonly', () => ({ getReadonlyMode }));
+
+import { SaveInProgressError } from '../../lib/onlyoffice/save-stream';
 
 import {
   EXPORT_DUTY_CYCLE,
@@ -291,7 +296,7 @@ describe('autosave session', () => {
   });
 
   it('waits its turn while a user-initiated save owns the channel', async () => {
-    requestSaveDocument.mockRejectedValue(new Error('A save request is already in progress'));
+    requestSaveDocument.mockRejectedValue(new SaveInProgressError());
     await beginAutosaveSession({ docId: 'busy', title: 'Busy.docx', origin: 'local' });
 
     await takeSnapshot();
