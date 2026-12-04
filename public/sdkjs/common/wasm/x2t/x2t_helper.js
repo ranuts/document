@@ -402,6 +402,7 @@
             rtf: 'word',
             txt: 'word',
             pdf: 'pdf',
+            pdfa: 'pdf',
             xlsx: 'cell',
             xls: 'cell',
             ods: 'cell',
@@ -1055,7 +1056,20 @@
      * export 16 files and 25.4 MB, per conversion. The host sends the list
      * (`setFontSources`, a few KB) and the worker fetches the same URLs off the
      * same HTTP and Service Worker cache the frame would have hit.
+     *
+     * When the worker is still warm from a prior conversion, those files are
+     * already in `/working/fonts/` -- skip the fetch/write for any name that
+     * is already present with a non-zero size.
      */
+    X2TConverter.prototype._fontAlreadyInFs = function (fileName) {
+        try {
+            var st = this.x2tModule.FS.stat('/working/fonts/' + fileName);
+            return !!(st && st.size > 0);
+        } catch (e) {
+            return false;
+        }
+    };
+
     X2TConverter.prototype.fetchFonts = async function () {
         var that = this;
         var vendorFetchFonts = globalScope.AscCommon && globalScope.AscCommon['fetchFonts'];
@@ -1065,6 +1079,7 @@
                     try {
                         if (data && data.length > 0) {
                             data.forEach(function (obj) {
+                                if (that._fontAlreadyInFs(obj['fileName'])) return;
                                 that.x2tModule.FS.writeFile('/working/fonts/' + obj['fileName'], obj['binary']);
                             })
                         }
@@ -1080,6 +1095,7 @@
         if (!sources.length) return;
         return Promise.all(
             sources.map(function (source) {
+                if (that._fontAlreadyInFs(source.fileName)) return Promise.resolve();
                 // The host can provide the small built-in symbol font from
                 // its decoded SDK stream. It is already raw TTF, not the
                 // XOR-obfuscated catalog wire format fetched below.
@@ -1271,11 +1287,17 @@
 
                     self.x2tModule.FS.writeFile(inputPath, uint8Array);
                     var pdfData = '';
-                    if (targetExt.toLowerCase() === '.pdf') {
+                    // Regular Save-as-PDF must not force PDFA: the A path runs
+                    // extra layout/validation work that dominates canvas PDF
+                    // export time. Only `.pdfa` asks for format 521 + m_bIsPDFA.
+                    var targetLower = targetExt.toLowerCase();
+                    if (targetLower === '.pdf' || targetLower === '.pdfa') {
+                        var formatTo = targetLower === '.pdfa' ? 521 : PDF_OUTPUT_FORMAT;
                         pdfData = "<m_sFontDir>/working/fonts/</m_sFontDir>\n" +
-                            '<m_nFormatTo>' + PDF_OUTPUT_FORMAT + '</m_nFormatTo>\n' +
-                            '<m_bIsPDFA>true</m_bIsPDFA>\n';
-                        // Add conversion rules for PDF with enhanced configuration
+                            '<m_nFormatTo>' + formatTo + '</m_nFormatTo>\n';
+                        if (formatTo === 521) {
+                            pdfData += '<m_bIsPDFA>true</m_bIsPDFA>\n';
+                        }
                     }
                     if (formatFrom) {
                         pdfData += '<m_nFormatFrom>' + formatFrom + '</m_nFormatFrom>\n';
