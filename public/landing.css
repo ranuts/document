@@ -240,6 +240,10 @@ header.bar nav a:hover {
   header.bar nav a {
     padding-inline: var(--ran-space-2);
   }
+  header.bar r-theme-switch.theme-switch {
+    --ran-theme-switch-width: 6rem;
+    --ran-theme-switch-min-width: 5.5rem;
+  }
 }
 
 /* ---------- article column ---------- */
@@ -526,6 +530,9 @@ footer a:hover {
    exact footprint (3×28px buttons + gaps + padding + border) — no shift. */
 r-theme-switch.theme-switch {
   vertical-align: middle;
+}
+header.bar r-theme-switch.theme-switch {
+  --ran-theme-switch-trigger-min-height: 38px;
 }
 r-theme-switch.theme-switch:not(:defined) {
   display: inline-block;
