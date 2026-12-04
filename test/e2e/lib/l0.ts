@@ -338,9 +338,11 @@ export const test = base.extend<{ l0: L0Collector; serverUp: void }, { projectNa
     async ({ context, page }, use, testInfo) => {
       // Drop third-party analytics beacons so local, preview, and production
       // smoke runs do not pollute GA4 or Cloudflare Web Analytics.
-      await context.route(
-        /^https?:\/\/([^/]+\.)?(googletagmanager\.com|google-analytics\.com|cloudflareinsights\.com)\//,
-        (route) => route.fulfill({ status: 204, body: '' }),
+      // Cloudflare Pages injects beacon.min.js with an SRI integrity hash, so
+      // abort it before a body is read (fulfilling 204 fails SRI validation).
+      await context.route(/^https?:\/\/([^/]+\.)?cloudflareinsights\.com\//, (route) => route.abort('blockedbyclient'));
+      await context.route(/^https?:\/\/([^/]+\.)?(googletagmanager\.com|google-analytics\.com)\//, (route) =>
+        route.fulfill({ status: 204, body: '' }),
       );
       const collector = new L0Collector(page);
       await collector.attach();
