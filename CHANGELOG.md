@@ -28,6 +28,9 @@ notes. Entries describe what users experience, not internal refactors.
   so language, GitHub and brand links remain reachable past the first screen.
 - Nightly CI now runs the API surface, keyboard shortcut, and seeded monkey
   sweeps (previously documented as nightly but never scheduled).
+- Canvas PDF exports skip unnecessary PDF/A conversion for ordinary `.pdf`
+  downloads, reuse warm x2t worker fonts, and scale export timeouts by file size
+  ([#317](https://github.com/ranuts/document/pull/317)).
 
 ### Removed
 
@@ -43,6 +46,17 @@ notes. Entries describe what users experience, not internal refactors.
 - Read-only documents now look read-only: the toolbar keeps only the File and View tabs, editing buttons such as paste and macros are hidden, and the side panels are locked, while search, zoom and navigation stay available. Switching read-only off restores the full toolbar.
 - Exporting a PDF or another format keeps unsaved changes in the editable original visible until the original is saved.
 - Failed file opens restore usable file controls, including keyboard access.
+- Legacy Office files with non-canonical OLE stream casing, East-Asian Word 95
+  FIB headers, malformed PPT slide persist IDs, broken embedded PNG color chunks,
+  or deeply nested DOCX tables now open instead of failing with `-82` or crashing
+  the renderer ([#313](https://github.com/ranuts/document/pull/313)).
+- Window-level editor iframe guards now install synchronously before OnlyOffice
+  scripts execute, preventing spurious `-82` errors during recoverable open
+  retries ([#322](https://github.com/ranuts/document/pull/322),
+  [#323](https://github.com/ranuts/document/pull/323)).
+- Landing-page idle prefetch preserves the `window` receiver when calling
+  `requestIdleCallback`, avoiding strict-mode `Illegal invocation` errors
+  ([#321](https://github.com/ranuts/document/pull/321)).
 - Document history search keeps focus and ignores outdated results while typing.
 - Chat history conflicts offer an explicit way to keep local copies and restore saved conversations.
 - Dictation reaching its time limit finishes normally and preserves the final recognized words.

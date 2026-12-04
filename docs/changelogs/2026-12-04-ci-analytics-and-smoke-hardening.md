@@ -2,40 +2,58 @@
 
 Date: 2026-12-04 · PRs: [#316](https://github.com/ranuts/document/pull/316), [#319](https://github.com/ranuts/document/pull/319) · Upstream: [chaxus/ran#567](https://github.com/chaxus/ran/pull/567)
 
-## Background
+## 1. Context
 
-1. **Analytics spike**: Cloudflare analytics showed a recurring ~2.51k request spike at
-   04:00 CST caused by `Production smoke` running daily on a cron schedule against the live
-   site while executing real browser loads that fired GA4 and Cloudflare Web Analytics.
-2. **Beacon SRI failure**: Fulfilling `cloudflareinsights.com` with an empty HTTP `204`
-   inside Playwright caused Chromium's Subresource Integrity check on `beacon.min.js` to
-   log `Failed to find a valid digest in the 'integrity' attribute`, turning
-   `Production smoke` red under L0 console checks.
-3. **Semantic Pull Request `startup_failure`**: `.github/workflows/semantic-pull-request.yml`
-   triggered on `pull_request_target`, which failed before job startup on PRs in both
-   `ranuts/document` and `chaxus/ran`.
+1. Cloudflare Web Analytics showed a recurring ~2.51k request spike at 04:00 CST with no
+   corresponding organic user surge. Investigation traced it to
+   `.github/workflows/prod-smoke.yml`, which ran on a daily cron schedule against live
+   production while firing GA4 and Cloudflare analytics requests.
+2. After `#316` intercepted analytics requests with HTTP `204`, `Production smoke` turned
+   red on `main` (run `#47254625679`) due to Chromium SRI verification failing on the
+   empty Cloudflare beacon script.
+3. `.github/workflows/semantic-pull-request.yml` in both `ranuts/document` and
+   `chaxus/ran` was failing with `startup_failure` on every PR.
 
-## Commits
+## 2. Thinking and evaluation
 
-| SHA        | PR   | Summary                                                                           |
-| ---------- | ---- | --------------------------------------------------------------------------------- |
-| `3966698c` | #316 | Remove daily `prod-smoke` schedule and exclude E2E traffic from analytics         |
-| `af1d815b` | #319 | Abort Cloudflare beacon before SRI check and switch Semantic PR to `pull_request` |
+| Option                                                                                                                    | Decision     | Reason                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep daily `prod-smoke.yml` cron and filter analytics only in Cloudflare dashboard                                        | **Rejected** | Still wastes CI minutes and pollutes edge request counts every morning                                                                |
+| Remove daily `schedule` from `prod-smoke.yml` (keep push-to-main + `workflow_dispatch`) and block analytics in Playwright | **Chosen**   | Eliminates recurring fake traffic while preserving post-deploy verification                                                           |
+| Fulfill `cloudflareinsights.com` with HTTP `204`                                                                          | **Rejected** | Cloudflare injects `<script integrity="sha512-...">` for `beacon.min.js`; empty `204` fails Chromium SRI and trips L0 `console.error` |
+| Abort `cloudflareinsights.com` with `route.abort('blockedbyclient')` and keep HTTP `204` for GA4                          | **Chosen**   | Cleanly prevents SRI check without tripping L0 console error assertions                                                               |
+| Keep `pull_request_target` on `semantic-pull-request.yml`                                                                 | **Rejected** | Caused `startup_failure` on PRs in both repos; title linting does not need base-branch secrets                                        |
+| Switch `semantic-pull-request.yml` trigger to `pull_request`                                                              | **Chosen**   | Standard read-only trigger; works reliably on all PRs                                                                                 |
 
-## Key Changes
+## 3. Approach
 
-- **`.github/workflows/prod-smoke.yml`**: removed the daily `schedule` trigger (smoke now
-  runs on push to `main` and manual dispatch only).
-- **`test/e2e/lib/l0.ts`**:
+- `.github/workflows/prod-smoke.yml` (`3966698c`): removed daily `schedule` trigger.
+- `test/e2e/lib/l0.ts` (`3966698c`, `af1d815b`):
   - Tagged smoke browser `userAgent` with `RanutsProdSmoke/1.0`.
-  - Kept HTTP `204` interception for `googletagmanager.com` / `google-analytics.com`.
-  - Switched `cloudflareinsights.com` interception to `route.abort('blockedbyclient')` so
-    Chromium never runs SRI verification against an empty response body.
-- **`.github/workflows/semantic-pull-request.yml`**: changed trigger from
-  `pull_request_target` to `pull_request` (mirrored in `chaxus/ran#567`, plus updating
-  `bin/test/workflows.test.ts`).
+  - Fulfilled `googletagmanager.com` and `google-analytics.com` with HTTP `204`.
+  - Aborted `cloudflareinsights.com` with `route.abort('blockedbyclient')`.
+- `.github/workflows/semantic-pull-request.yml` (`af1d815b`): switched `on: pull_request_target`
+  to `on: pull_request`.
 
-## Verification
+## 4. Problems and fixes
 
-- `Production smoke` on `main` turned green (`success`) immediately after `#319` merged.
-- `Semantic Pull Request` passed normally on subsequent PRs in both repositories.
+1. **Cloudflare beacon SRI failure after `#316`**: fulfilling `cloudflareinsights.com`
+   with HTTP `204` triggered `Failed to find a valid digest in the 'integrity' attribute`
+   in Chromium, failing L0 on `Production smoke`. **Fix (`#319`, `test/e2e/lib/l0.ts`)**:
+   switched `cloudflareinsights.com` to `route.abort('blockedbyclient')`.
+2. **Workflow contract test in `chaxus/ran`** (`bin/test/workflows.test.ts`): removing the
+   last `pull_request_target` workflow tripped `assert.ok(targets.length > 0)`. **Fix
+   (`chaxus/ran#567`)**: asserted `workflows.length > 0` while preserving the concurrency
+   guard for any future `pull_request_target` workflow.
+
+## 5. Verification
+
+- Local: `vitest run test/unit/workflow-contract.test.ts` (71/71 passed),
+  `oxlint --deny-warnings`, `prettier --check`.
+- Remote CI: `#316` (18/18) and `#319` (19/19) passed and rebased onto `main`.
+- Post-merge: `Production smoke` on `main` succeeded consecutively after `#319`;
+  `Semantic Pull Request` passed on `#319` and all subsequent PRs.
+
+## 6. Leftovers
+
+- None.
