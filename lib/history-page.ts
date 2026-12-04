@@ -17,7 +17,7 @@ import 'ranui/icon';
 import 'ranui/message';
 import { ButtonBuilder, Div, View } from 'ranui/builder';
 import '../styles/history.css';
-import { saveFileToDisk } from 'ranuts/utils';
+import { formatBytes, saveFileToDisk } from 'ranuts/utils';
 import { applyDocumentLanguage, getLanguage, localeHomePath, t, withLocale } from '@ranuts/shared/i18n';
 import { getDocumentMimeType } from '@ranuts/shared/document-utils';
 import { formatRelativeTime } from './history/relative-time';
@@ -43,17 +43,7 @@ function root(): HTMLElement {
   return document.getElementById('history-root') as HTMLElement;
 }
 
-export function formatBytes(size: number): string {
-  if (size < 1024) return `${size} B`;
-  const units = ['KB', 'MB', 'GB'];
-  let value = size / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
-}
+export { formatBytes };
 
 /** Keep the view in the URL so a search or a page survives a reload and can be shared. */
 function syncUrl(): void {

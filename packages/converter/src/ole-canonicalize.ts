@@ -9,7 +9,7 @@
  * Uint8Array reference.
  */
 
-import { isOleCompound, listDirectoryEntries, openCfb, writeEntryName } from './ole-cfb';
+import { isOleCompound, listCfbEntries, openCfb, writeCfbEntryName } from 'ranuts/utils';
 
 export { isOleCompound };
 
@@ -51,7 +51,7 @@ export function canonicalizeOleStreamNames(input: Uint8Array): Uint8Array {
   if (!layout) return input;
 
   const rewrites: Array<{ absoluteOffset: number; canonical: string }> = [];
-  for (const entry of listDirectoryEntries(layout)) {
+  for (const entry of listCfbEntries(layout)) {
     const canonical = CANONICAL_BY_LOWER.get(entry.name.toLowerCase());
     if (!canonical || canonical === entry.name) continue;
     // Only rewrite when lengths match (pure case fold); never resize entries.
@@ -64,7 +64,7 @@ export function canonicalizeOleStreamNames(input: Uint8Array): Uint8Array {
   const output = input.slice();
   const outView = new DataView(output.buffer);
   for (const { absoluteOffset, canonical } of rewrites) {
-    writeEntryName(outView, absoluteOffset, canonical);
+    writeCfbEntryName(outView, absoluteOffset, canonical);
   }
   return output;
 }

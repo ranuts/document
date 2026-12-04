@@ -1,3 +1,4 @@
+import { base64ToBytes, isInIframe, queryFlag } from 'ranuts/utils';
 import { clearActiveSource } from './active-document-source';
 import { clearDocumentSession } from './history/autosave';
 import { beginDocumentOpen, commitDocumentOpen, isMountedDocumentOpen } from './document-open';
@@ -37,14 +38,7 @@ function getQueryValue(key: string): string | null {
 }
 
 function detectEmbedMode(): boolean {
-  if (window.parent !== window) {
-    return true;
-  }
-
-  return EMBED_QUERY_KEYS.some((key) => {
-    const value = getQueryValue(key);
-    return value === '' || value === '1' || value === 'true';
-  });
+  return isInIframe() || EMBED_QUERY_KEYS.some((key) => queryFlag(key));
 }
 
 function normalizeTargetOrigin(origin: string): string {
@@ -71,23 +65,6 @@ function postToParent(type: string, payload: EmbedResponsePayload = {}, id?: str
     },
     parentOrigin,
   );
-}
-
-// Some hosts (e.g. a Qt WebEngine app driving the page via
-// QWebEngineView.page().runJavaScript()) can only inject JSON-serializable
-// literals -- there is no way to hand over a real ArrayBuffer from the host
-// language. Base64-encoding the file content is the standard workaround, so
-// accept a base64 string alongside the binary forms below. Strips an optional
-// data-URL prefix ("data:...;base64,") for convenience.
-function decodeBase64ToUint8Array(base64: string): Uint8Array {
-  const commaIndex = base64.indexOf(',');
-  const raw = base64.startsWith('data:') && commaIndex !== -1 ? base64.slice(commaIndex + 1) : base64;
-  const binaryString = atob(raw);
-  const bytes = new Uint8Array(binaryString.length);
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
-  return bytes;
 }
 
 function makeFileFromPayload(payload: Record<string, any>): File {
@@ -118,7 +95,7 @@ function makeFileFromPayload(payload: Record<string, any>): File {
   }
 
   if (typeof buffer === 'string') {
-    const bytes = decodeBase64ToUint8Array(buffer);
+    const bytes = base64ToBytes(buffer);
     return new File([bytes.buffer as ArrayBuffer], fileName, {
       type: payload.mimeType || 'application/octet-stream',
     });

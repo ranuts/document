@@ -1,5 +1,5 @@
-import { readZipEntries, readZipEntry, rewriteZip, zipHasEntry } from 'ranuts/utils';
-import type { ZipEntry } from 'ranuts/utils';
+import { nextXmlTag, readZipEntries, readZipEntry, rewriteZip, zipHasEntry } from 'ranuts/utils';
+import type { XmlTagMatch, ZipEntry } from 'ranuts/utils';
 
 // OOXML (DOCX / XLSX / PPTX) files are ZIP archives. The ZIP plumbing itself —
 // central-directory parsing, DEFLATE inflation, CRC, archive rebuilding — comes
@@ -255,63 +255,6 @@ export const DOCX_NUCLEAR_TABLE_DEPTH = 256;
  * take the nuclear path (deep-table-cell has both ~20k opens and ~20k depth).
  */
 const DOCX_NUCLEAR_TABLE_OPENS = 256;
-
-interface XmlTagMatch {
-  start: number;
-  end: number;
-  isClose: boolean;
-  isSelfClosing: boolean;
-}
-
-function isTagNameBoundary(ch: number): boolean {
-  // ' ', '\t', '\n', '\r', '>', '/'
-  return ch === 0x20 || ch === 0x09 || ch === 0x0a || ch === 0x0d || ch === 0x3e || ch === 0x2f;
-}
-
-/**
- * Find the next opening, closing, or self-closing XML tag for `tagName`
- * starting at `from`, skipping `>` characters inside quoted attribute values.
- */
-function nextXmlTag(xml: string, from: number, tagName: string): XmlTagMatch | null {
-  const nameLen = tagName.length;
-  let pos = from;
-  while (pos < xml.length) {
-    const lt = xml.indexOf('<', pos);
-    if (lt < 0) return null;
-
-    let idx = lt + 1;
-    let isClose = false;
-    if (xml.charCodeAt(idx) === 0x2f /* '/' */) {
-      isClose = true;
-      idx += 1;
-    }
-
-    if (
-      idx + nameLen <= xml.length &&
-      xml.startsWith(tagName, idx) &&
-      idx + nameLen < xml.length &&
-      isTagNameBoundary(xml.charCodeAt(idx + nameLen))
-    ) {
-      let quote = 0;
-      let cursor = idx + nameLen;
-      while (cursor < xml.length) {
-        const ch = xml.charCodeAt(cursor);
-        if (quote !== 0) {
-          if (ch === quote) quote = 0;
-        } else if (ch === 0x22 /* '"' */ || ch === 0x27 /* "'" */) {
-          quote = ch;
-        } else if (ch === 0x3e /* '>' */) {
-          const isSelfClosing = !isClose && xml.charCodeAt(cursor - 1) === 0x2f; /* '/' */
-          return { start: lt, end: cursor + 1, isClose, isSelfClosing };
-        }
-        cursor += 1;
-      }
-      return null;
-    }
-    pos = lt + 1;
-  }
-  return null;
-}
 
 /** Count non-self-closing `<w:tbl` openings in a document XML fragment. */
 export function countDocxTableOpens(xml: string): number {
