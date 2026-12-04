@@ -232,8 +232,7 @@ export function installOpenFailureGuard(win: Window): void {
       }
       // We own this open failure: retry or the final SDK error below is the
       // complete response. Letting the vendor handle the same rejection emits
-      // a misleading -82 even when our retry succeeds. Capture runs before its
-      // property listener regardless of which handler was installed first.
+      // a misleading -82 even when our retry succeeds.
       consume();
       // The vendor's async loadDocument leaves both the inner conversion
       // promise and its own promise unhandled, so this fires twice per failure;
@@ -266,6 +265,16 @@ export function installOpenFailureGuard(win: Window): void {
     },
     { capture: true },
   );
+  // WHATWG DOM runs AT_TARGET listeners on `window` strictly in registration
+  // order regardless of `capture`. If the vendor SDK assigned
+  // `win.onunhandledrejection` before our iframe poll attached this guard,
+  // re-seating the property moves the vendor handler behind ours so
+  // `stopImmediatePropagation()` actually suppresses its duplicate -82.
+  const existingOnUnhandled = win.onunhandledrejection;
+  if (typeof existingOnUnhandled === 'function') {
+    win.onunhandledrejection = null;
+    win.onunhandledrejection = existingOnUnhandled;
+  }
 }
 
 /**
