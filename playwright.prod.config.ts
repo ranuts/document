@@ -35,6 +35,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     ...devices['Desktop Chrome'],
+    // Tag smoke traffic so Cloudflare edge analytics can filter it out.
+    userAgent: `${devices['Desktop Chrome'].userAgent} RanutsProdSmoke/1.0`,
     viewport: { width: 1280, height: 900 },
   },
 });

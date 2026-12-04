@@ -1,7 +1,7 @@
 # Smoke the DEPLOYED site (edit.chaxus.com): the same core E2E suites the PR
 # gate runs against a local build, pointed at production. Catches what only
 # the real deployment can break -- CDN headers, gzip wasm delivery, service
-# worker rollout, stale assets. Manual + daily; red is a page.
+# worker rollout, stale assets. Push to main + manual; red is a page.
 name: Production smoke
 
 on:
@@ -15,8 +15,6 @@ on:
       url:
         description: "Site to smoke"
         default: "https://edit.chaxus.com"
-  schedule:
-    - cron: "47 20 * * *" # 04:47 Asia/Shanghai, after the nightly corpus
 
 concurrency:
   group: prod-smoke

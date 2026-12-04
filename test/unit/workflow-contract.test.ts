@@ -310,6 +310,11 @@ describe('.github/workflows/prod-smoke.yml', () => {
       'BUILD_REVISION=${{ github.sha }}',
     );
   });
+
+  it('runs on main push and manual dispatch without a daily schedule that inflates production analytics', () => {
+    expect(src).not.toMatch(/^\s*schedule:/m);
+    expect(src).toContain('workflow_dispatch:');
+  });
 });
 
 /**
