@@ -4,7 +4,7 @@ import 'ranui/message';
 import { waitForAppWorkerControl } from './offline-worker-control';
 import { getOnlyOfficeLang, t } from '@ranuts/shared/i18n';
 import { DOCUMENT_TYPE_MAP } from '@ranuts/shared/document-utils';
-import { prepareEditorIframe } from './onlyoffice/iframe-guards';
+import { prepareEditorIframe, registerEditorFrameBootstrapHost } from './onlyoffice/iframe-guards';
 import { markEditorFrameReady, watchEditorFrame } from './onlyoffice/frame-watchdog';
 import {
   describeOpenFailure,
@@ -420,6 +420,7 @@ export function createEditorInstance(config: {
     // With no editor to replace, obsolete work can still be skipped safely.
     if (!hasExistingEditor) assertCurrent();
     assertNotClosed();
+    registerEditorFrameBootstrapHost();
     createPersonalEditorInstance({ fileName, fileType, binData, editorLang });
   });
 }

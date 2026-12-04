@@ -36,6 +36,26 @@ import { installAssistantFocusGuard } from './guards/assistant-focus';
  * once it has released -- x2t can load long after this timer is gone (see
  * ./guards/wasm-binary-release).
  */
+/**
+ * Pre-vendor synchronous bootstrap invoked from `<head>` of each editor iframe
+ * (`public/web-apps/apps/common/editor-frame-bootstrap.js`) before any
+ * OnlyOffice script executes. Installing window-level guards here guarantees
+ * our listeners and property hooks sit ahead of vendor code without racing a
+ * parent-frame polling timer.
+ */
+export function bootstrapEditorFrame(win: Window): void {
+  installOpenFailureGuard(win);
+  shadowSharedWorker(win);
+  installUnloadPagehide(win);
+  if (win.document) injectLocalChromeCss(win.document);
+}
+
+/** Expose the pre-vendor bootstrap bridge on the host window before mounting an editor iframe. */
+export function registerEditorFrameBootstrapHost(host: Window = window): void {
+  (host as Window & { __ooBootstrapEditorFrame?: (frame: Window) => void }).__ooBootstrapEditorFrame =
+    bootstrapEditorFrame;
+}
+
 export function prepareEditorIframe(): boolean {
   let fullyApplied = false;
   for (let i = 0; i < window.frames.length; i++) {

@@ -226,4 +226,18 @@ describe('vendor contract sentinel', () => {
       expect(existsSync(resolve(ROOT, `public/sdkjs/${editor}/${bundle}`)), `${editor}/${bundle}`).toBe(true);
     }
   });
+
+  it.each(['documenteditor', 'spreadsheeteditor', 'presentationeditor', 'pdfeditor'])(
+    'web-apps %s loads the pre-vendor editor-frame-bootstrap script before any other script',
+    (app) => {
+      const bootstrapRel = 'public/web-apps/apps/common/editor-frame-bootstrap.js';
+      expect(existsSync(resolve(ROOT, bootstrapRel)), bootstrapRel).toBe(true);
+      const html = read(`public/web-apps/apps/${app}/main/index.html`);
+      const firstScriptIndex = html.toLowerCase().indexOf('<script');
+      const bootstrapTag = '<script src="../../common/editor-frame-bootstrap.js"></script>';
+      const bootstrapIndex = html.indexOf(bootstrapTag);
+      expect(bootstrapIndex, `${app}: missing ${bootstrapTag}`).toBeGreaterThan(-1);
+      expect(bootstrapIndex, `${app}: bootstrap must precede all vendor scripts`).toBe(firstScriptIndex);
+    },
+  );
 });
