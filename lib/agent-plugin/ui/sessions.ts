@@ -1,4 +1,5 @@
 import { localStorageGetItem } from 'ranuts/utils';
+import { stripThinkingPrefix } from '@ranuts/agent-core/llm/thinking';
 import type { LLMMessage } from '@ranuts/agent-core/llm/types';
 import { createHistoryStorage, type HistoryStorage } from './storage';
 import {
@@ -411,7 +412,7 @@ export function createConversationStore(onChange?: () => void, options: Conversa
     exportJSON: (): string => {
       const exported = snapshot();
       // Clean an empty model protocol prefix only in this detached download.
-      const clean = (text: string) => text.replace(/^\s*<think>\s*<\/think>\s*/, '');
+      const clean = (text: string) => stripThinkingPrefix(text);
       for (const session of exported.sessions) {
         for (const message of session.messages) {
           if (message.role !== 'assistant') continue;

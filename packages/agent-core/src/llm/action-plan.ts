@@ -1,4 +1,5 @@
 import { incompleteResponseReason } from './completion';
+import { stripThinkingPrefix } from './thinking';
 import type { LLMProvider } from './types';
 
 export type ActionEditor = 'word' | 'cell';
@@ -20,7 +21,7 @@ function exactKeys(value: unknown, keys: string[]): value is Record<string, unkn
 /** One bounded edit proposal. Parsing never executes a tool. */
 export function parseActionPlan(output: string, editor: ActionEditor): Readonly<ActionPlan> {
   if (output.length > 20000) throw new Error('Action plan is too large');
-  let text = output.replace(/^\s*<think>\s*<\/think>\s*/, '').trim();
+  let text = stripThinkingPrefix(output).trim();
   const fence = /^```(?:json)?\s*\n([\s\S]*?)\n```$/.exec(text);
   if (fence) text = fence[1];
   const plan: unknown = JSON.parse(text);
@@ -121,7 +122,7 @@ export async function generateActionPlan(
   signal.throwIfAborted();
   if (response.toolCalls?.length || incompleteResponseReason(response))
     throw new Error('Incomplete or unexpected action response');
-  const output: unknown = JSON.parse(response.text.replace(/^\s*<think>\s*<\/think>\s*/, '').trim());
+  const output: unknown = JSON.parse(stripThinkingPrefix(response.text).trim());
   if (!exactKeys(output, ['status', 'content']) || typeof output.content !== 'string')
     throw new Error('Invalid proposal response');
   if (output.status !== 'ready') throw new Error('This request is unsupported or needs clarification');

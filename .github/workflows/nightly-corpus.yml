@@ -204,7 +204,7 @@ jobs:
     name: Cross-browser (${{ matrix.browser }}, serial)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [gate, browsers-shard]
+    needs: [gate]
     if: ${{ !cancelled() && needs.gate.outputs.browsers == 'true' }}
     strategy:
       fail-fast: false
