@@ -296,4 +296,37 @@ describe('landing warm-up during a worker upgrade', () => {
     win.dispatchEvent(restored);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
+
+  it('invokes window.requestIdleCallback with window as receiver during warmEverything', async () => {
+    const src = readFileSync(resolve(__dirname, '../../public/landing-prefetch.js'), 'utf8');
+    let idleCalls = 0;
+    const win: EventTarget & {
+      requestIdleCallback: (callback: () => void) => number;
+      __landingPrefetch?: Prefetch & { warmEverything: () => Promise<unknown> };
+    } = Object.assign(new EventTarget(), {
+      requestIdleCallback(this: unknown, callback: () => void) {
+        if (this !== win) throw new TypeError('Illegal invocation');
+        idleCalls += 1;
+        callback();
+        return idleCalls;
+      },
+      __landingPrefetch: undefined as (Prefetch & { warmEverything: () => Promise<unknown> }) | undefined,
+    });
+    const doc = Object.assign(new EventTarget(), { getElementById: () => null, querySelectorAll: () => [] });
+    const workers = Object.assign(new EventTarget(), {
+      ready: Promise.resolve(Object.assign(new EventTarget(), { waiting: null, installing: null })),
+      controller: {},
+    });
+    const fetchMock = vi.fn(() => Promise.resolve(okResponse()));
+    new Function('window', 'document', 'navigator', 'fetch', 'AbortController', src)(
+      win,
+      doc,
+      { serviceWorker: workers, connection: { effectiveType: '4g' } },
+      fetchMock,
+      AbortController,
+    );
+    await win.__landingPrefetch!.warmEverything();
+    expect(idleCalls).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalled();
+  });
 });
