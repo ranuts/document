@@ -281,4 +281,37 @@ describe('conversion rejection ownership precedes vendor reporting', () => {
     expect(frame.vendor).toHaveBeenCalledOnce();
     expect(frame.event.defaultPrevented).toBe(false);
   });
+
+  it('re-seats a pre-existing onunhandledrejection handler behind the guard under spec AT_TARGET ordering', () => {
+    registerOpenAttempt({ fileName: 'retry.xlsx', fileType: 'xlsx' });
+    const target = new EventTarget();
+    const sendEvent = vi.fn();
+    let currentHandler: ((event: Event) => void) | null = null;
+    const win = Object.assign(target, { Asc: { editor: { sendEvent } } }) as unknown as Window;
+    Object.defineProperty(win, 'onunhandledrejection', {
+      configurable: true,
+      get: () => currentHandler,
+      set: (fn: ((event: Event) => void) | null) => {
+        if (currentHandler) target.removeEventListener('unhandledrejection', currentHandler);
+        currentHandler = typeof fn === 'function' ? fn : null;
+        if (currentHandler) target.addEventListener('unhandledrejection', currentHandler);
+      },
+    });
+    const vendor = vi.fn(() => sendEvent('asc_onError', -82, -1));
+    // Vendor installs its property listener BEFORE installOpenFailureGuard polls.
+    win.onunhandledrejection = vendor;
+    installOpenFailureGuard(win);
+
+    const event = new Event('unhandledrejection', { cancelable: true });
+    Object.defineProperty(event, 'reason', {
+      value: new Error("Document conversion failed: Cannot read properties of undefined (reading 'Id')"),
+    });
+    target.dispatchEvent(event);
+
+    expect(isOpenRetryInFlight()).toBe(true);
+    expect(vendor).not.toHaveBeenCalled();
+    expect(sendEvent).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+    expect(win.onunhandledrejection).toBe(vendor);
+  });
 });
