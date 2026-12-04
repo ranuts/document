@@ -17,17 +17,11 @@
 export const canStreamWasm = (): boolean =>
   typeof WebAssembly !== 'undefined' && typeof WebAssembly.instantiateStreaming === 'function';
 
+import { fetchWithRetry } from 'ranuts/utils';
+
 /** Total tries for the x2t WASM fetch, and the step of the linear backoff. */
 const WASM_FETCH_ATTEMPTS = 3;
 const WASM_FETCH_BACKOFF_MS = 500;
-
-/**
- * Whether a status means "the server failed", as opposed to "the file is not
- * there". Only the first is worth asking again.
- */
-const isTransientStatus = (status: number): boolean => status >= 500 || status === 408 || status === 429;
-
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Fetch the x2t WASM, asking again when the answer was transient.
@@ -49,21 +43,20 @@ const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(
  * (public/sdkjs/common/wasm/x2t/x2t_helper.js).
  */
 export async function fetchWasmResponse(wasmPath: string): Promise<Response> {
-  for (let attempt = 1; ; attempt += 1) {
-    let response: Response;
-    try {
-      response = await fetch(wasmPath);
-    } catch (error) {
-      if (attempt >= WASM_FETCH_ATTEMPTS) throw error;
-      console.warn('[x2t] retrying the WASM fetch after', error);
-      await wait(WASM_FETCH_BACKOFF_MS * attempt);
-      continue;
+  try {
+    return await fetchWithRetry(wasmPath, {
+      attempts: WASM_FETCH_ATTEMPTS,
+      backoffMs: WASM_FETCH_BACKOFF_MS,
+      fetchImpl: (url) => fetch(url),
+      onRetry: (_attempt, error) => {
+        console.warn('[x2t] retrying the WASM fetch after', error instanceof Error ? error.message : error);
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error && 'status' in error && typeof (error as { status?: unknown }).status === 'number') {
+      throw new Error(`Failed to fetch x2t WASM at '${wasmPath}' (${(error as { status: number }).status})`);
     }
-    if (response.ok) return response;
-    const failure = new Error(`Failed to fetch x2t WASM at '${wasmPath}' (${response.status})`);
-    if (attempt >= WASM_FETCH_ATTEMPTS || !isTransientStatus(response.status)) throw failure;
-    console.warn('[x2t] retrying the WASM fetch after', failure.message);
-    await wait(WASM_FETCH_BACKOFF_MS * attempt);
+    throw error;
   }
 }
 

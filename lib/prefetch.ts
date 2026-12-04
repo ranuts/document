@@ -15,6 +15,8 @@
  * Skipped when the visitor asked for data saving or is on a 2G-class link.
  */
 
+import { networkAllowsDownload } from 'ranuts/utils';
+
 export type EditorKind = 'docx' | 'xlsx' | 'pptx';
 
 const APP_DIR: Record<EditorKind, string> = {
@@ -27,13 +29,6 @@ const SDK_DIR: Record<EditorKind, string> = { docx: 'word', xlsx: 'cell', pptx: 
 const API_LOADER = 'web-apps/apps/api/documents/api.js';
 
 const requested = new Set<string>();
-
-function connectionAllowsPrefetch(): boolean {
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (!conn) return true;
-  if (conn.saveData) return false;
-  return !(conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g');
-}
 
 /**
  * URLs (relative to the app root) that a given kind of open will need first.
@@ -71,7 +66,7 @@ export function editorKindForFile(nameOrExt: string): EditorKind | undefined {
  * requested or the connection vetoed it).
  */
 export function prefetchEditorAssets(kind?: EditorKind): string[] {
-  if (typeof document === 'undefined' || !connectionAllowsPrefetch()) return [];
+  if (typeof document === 'undefined' || !networkAllowsDownload()) return [];
   const added: string[] = [];
   for (const url of editorAssetUrls(kind)) {
     if (requested.has(url)) continue;

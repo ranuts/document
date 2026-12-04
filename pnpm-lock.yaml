@@ -40,8 +40,8 @@ importers:
         specifier: 0.5.2
         version: 0.5.2
       ranuts:
-        specifier: 0.5.2
-        version: 0.5.2
+        specifier: 0.5.7
+        version: 0.5.7
     devDependencies:
       '@playwright/test':
         specifier: ^1.64.0
@@ -54,7 +54,7 @@ importers:
         version: 5.0.5(vitest@5.0.5)
       fake-indexeddb:
         specifier: ^6.2.5
-        version: 6.2.5
+        version: 6.2.8
       jsdom:
         specifier: ^30.1.2
         version: 30.1.2
@@ -84,7 +84,7 @@ importers:
         version: 0.106.0
       '@cfworker/json-schema':
         specifier: ^4.1.1
-        version: 4.1.1
+        version: 4.1.7
       '@mlc-ai/web-llm':
         specifier: 0.2.85
         version: 0.2.85(patch_hash=ab39c67b61b734014dc299766a9bffabb2e077b70bed48c7c4dec0af56af0599)
@@ -111,8 +111,8 @@ importers:
         specifier: 0.5.2
         version: 0.5.2
       ranuts:
-        specifier: 0.5.2
-        version: 0.5.2
+        specifier: 0.5.7
+        version: 0.5.7
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -127,8 +127,8 @@ importers:
         specifier: 0.5.2
         version: 0.5.2
       ranuts:
-        specifier: 0.5.2
-        version: 0.5.2
+        specifier: 0.5.7
+        version: 0.5.7
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -137,8 +137,8 @@ importers:
   packages/shared:
     dependencies:
       ranuts:
-        specifier: 0.5.2
-        version: 0.5.2
+        specifier: 0.5.7
+        version: 0.5.7
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -196,8 +196,8 @@ packages:
     resolution: {integrity: sha512-0GEz8qJWokkUVYQYRukmkSHIFNoBH8QTreeHrAFbvz1XFYc3Y+puhMs8PQ5x8GNugiC2l5jvDBXKLbBIByeSBw==}
     hasBin: true
 
-  '@cfworker/json-schema@4.1.1':
-    resolution: {integrity: sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og==}
+  '@cfworker/json-schema@4.1.7':
+    resolution: {integrity: sha512-X/SpuO5UlfOsqkKSBKSlBUjp7oO22MspkhhqeaoU8aKOF6m8SR5Lue0kX/jujURN4xEvHa0ntWA2V3/DmXqN6w==}
 
   '@csstools/color-helpers@6.1.2':
     resolution: {integrity: sha512-grhRy3OKmniaAEKXMjua5z/EODX0MSqBGjunw8+j/3HQjOnahs2AGhvEOIYVUWcU6ScApbhLhVrQTX8XqrMrow==}
@@ -840,8 +840,8 @@ packages:
     resolution: {integrity: sha512-X7sjQzceUhu1u7Y/ylrRZFU2FS6LRiFVp6rKLPg23y3x3c3DOKAwuXGDp+PAGjh6CSnCjYeAul8pcT8bAl+lSA==}
     engines: {node: ^10 || ^12.20.0 || ^14.13.0 || >=15.0.0}
 
-  csstype@3.2.3:
-    resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+  csstype@3.2.4:
+    resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
   data-urls@8.0.0:
     resolution: {integrity: sha512-JQUCCK+/CAGbGGx618PlFZMXH81Jtj7t73CHv9dd/zVWvxgGT2zLFRjnKb+Ng46GIwcy+f7f88qd4duqllK+WQ==}
@@ -878,8 +878,8 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
-  fake-indexeddb@6.2.5:
-    resolution: {integrity: sha512-CGnyrvbhPlWYMngksqrSSUT1BAVP49dZocrHuK0SvtR0D5TMs5wP0o3j7jexDJW01KSadjBp1M/71o/KR3nD1w==}
+  fake-indexeddb@6.2.8:
+    resolution: {integrity: sha512-mpVW/HLUqwKXJ6F/s0hMgdK1eQfM4ncTHDioNGHWL0WKV3VcZCoZq1NKgboBbAge07aRCO7L48yziKssL59XEQ==}
     engines: {node: '>=18'}
 
   fast-sha256@1.3.0:
@@ -1140,6 +1140,10 @@ packages:
 
   ranuts@0.5.2:
     resolution: {integrity: sha512-Ab95R9EzviMP5MdhpkxDpOCRptA8MmKMhAJ6BqOhiqTCqE+YaDmqapDQ5POOOlIEsygJgij/UulMdC4ub4fqpw==}
+    engines: {node: '>=24.0.0'}
+
+  ranuts@0.5.7:
+    resolution: {integrity: sha512-VebSjXCFEwVWYKCIVvzhqDbxDcXzCccSr/vuNh5TJy0zI3RGHmDW7/4EArfIgbF1YhYMpJs1+arpT0quSnD7WQ==}
     engines: {node: '>=24.0.0'}
 
   regex-recursion@6.0.2:
@@ -1428,7 +1432,7 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
-  '@cfworker/json-schema@4.1.1': {}
+  '@cfworker/json-schema@4.1.7': {}
 
   '@csstools/color-helpers@6.1.2': {}
 
@@ -1713,7 +1717,7 @@ snapshots:
 
   '@types/react@19.2.15':
     dependencies:
-      csstype: 3.2.3
+      csstype: 3.2.4
 
   '@types/trusted-types@2.0.7': {}
 
@@ -1843,7 +1847,7 @@ snapshots:
       mdn-data: 2.27.1
       source-map-js: 1.2.2
 
-  csstype@3.2.3: {}
+  csstype@3.2.4: {}
 
   data-urls@8.0.0:
     dependencies:
@@ -1876,7 +1880,7 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  fake-indexeddb@6.2.5: {}
+  fake-indexeddb@6.2.8: {}
 
   fast-sha256@1.3.0: {}
 
@@ -2142,6 +2146,10 @@ snapshots:
       temml: 0.13.4
 
   ranuts@0.5.2:
+    dependencies:
+      jschardet: 3.1.4
+
+  ranuts@0.5.7:
     dependencies:
       jschardet: 3.1.4
 
