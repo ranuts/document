@@ -15,7 +15,6 @@ export async function readPdfReference(bytes: Uint8Array, signal?: AbortSignal):
   const task = pdfjs.getDocument({
     data: bytes,
     worker,
-    isEvalSupported: false,
     useSystemFonts: false,
     disableFontFace: true,
     useWorkerFetch: false,
