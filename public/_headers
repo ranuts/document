@@ -125,6 +125,18 @@
   Content-Encoding: br
   Cache-Control: public, max-age=31536000, immutable
 
+# Large unpatched vendor binaries (PDF drawing engine, CJK CMap table, font engine):
+# replaced only with a vendor upgrade. cmap.bin is fetched via XHR arraybuffer and
+# has no compressible default MIME type, so label it font/ttf (same transport trick
+# as /fonts/*) so Cloudflare compresses the 9 MB payload on the wire.
+/sdkjs/pdf/src/engine/drawingfile.wasm
+  Cache-Control: public, max-age=31536000, immutable
+/sdkjs/pdf/src/engine/cmap.bin
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: font/ttf
+/sdkjs/common/libfont/engine/fonts.wasm
+  Cache-Control: public, max-age=31536000, immutable
+
 # Crawler hygiene: the vendored editor trees contain thousands of internal
 # HTML/JS files (help pages in every locale, iframe shells, plugin manifests)
 # that a crawler otherwise spends its budget on and may surface in place of

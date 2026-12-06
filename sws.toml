@@ -85,6 +85,23 @@ source = "/sdkjs/common/wasm/x2t/x2t.wasm.br"
 Content-Encoding = "gzip"
 Cache-Control = "public, max-age=31536000, immutable"
 
+# Large unpatched vendor binaries (mirrors public/_headers).
+[[advanced.headers]]
+source = "/sdkjs/pdf/src/engine/drawingfile.wasm"
+[advanced.headers.headers]
+Cache-Control = "public, max-age=31536000, immutable"
+
+[[advanced.headers]]
+source = "/sdkjs/pdf/src/engine/cmap.bin"
+[advanced.headers.headers]
+Cache-Control = "public, max-age=31536000, immutable"
+Content-Type = "font/ttf"
+
+[[advanced.headers]]
+source = "/sdkjs/common/libfont/engine/fonts.wasm"
+[advanced.headers.headers]
+Cache-Control = "public, max-age=31536000, immutable"
+
 # Same narrow model-Worker policy as Pages and Vite.
 [[advanced.headers]]
 source = "/assets/webllm.worker-*.js"

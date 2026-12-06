@@ -6,6 +6,15 @@ const GENERATED_ASSET = /^assets\/[A-Za-z0-9_.-]+\.(?:m?js|css|wasm|woff2)$/;
 
 const CAPABILITIES = ['webgpu', 'wllama', 'wllama-compat', 'cpu', 'cpu-compat', 'pdf'];
 
+// Online-only dynamic dependencies never execute offline (install prompt, cloud LLM SDKs).
+function isOnlineOnly(source) {
+  const normalized = '/' + source;
+  return (
+    /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)@khmyznikov\/pwa-install\//.test(normalized) ||
+    /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)@anthropic-ai\/sdk\//.test(normalized)
+  );
+}
+
 // Match source identities, never emitted hashes or arbitrary page-supplied URLs.
 function capabilityFor(source) {
   if (/\/wllama-count\/native\/compat\//.test(source)) return 'cpu-compat';
@@ -30,7 +39,9 @@ function collectAssets(manifest, roots, assetOwners, allowed, owner) {
     visited.add(key);
     const chunk = manifest[key];
     if (!chunk) throw new Error(`Missing offline manifest dependency: ${key}`);
-    const capability = capabilityFor(chunk.src ?? key);
+    const source = chunk.src ?? key;
+    if (isOnlineOnly(source)) return;
+    const capability = capabilityFor(source);
     if (capability && capability !== owner) return;
     if (allowed && !allowed.has(key)) return;
     for (const asset of [chunk.file, ...(chunk.css ?? []), ...(chunk.assets ?? [])]) add(asset);

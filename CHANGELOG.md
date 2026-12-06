@@ -21,6 +21,7 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Changed
 
+- PDF and font engine binaries (`drawingfile.wasm`, `cmap.bin`, `fonts.wasm`) now ship with immutable browser caching and wire compression for faster repeat PDF opens; the AI assistant loads the Anthropic SDK on demand and the offline precache skips online-only install/cloud packages.
 - Opening a Word or PowerPoint file downloads only the font faces the document
   actually uses (regular / bold / italic), instead of every face of every
   family up front. Pasting or applying a new style still fetches what it needs.
