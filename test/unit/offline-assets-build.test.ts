@@ -132,3 +132,20 @@ it('keeps the local token and font stylesheets available after an offline reload
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it('excludes online-only dynamic dependencies (pwa-install, anthropic sdk) from offline precache', async () => {
+  const { dir, manifest } = await fixture();
+  try {
+    const graph = manifest as Record<string, any>;
+    graph['editor.html'].dynamicImports.push('node_modules/@khmyznikov/pwa-install/dist/pwa-install.es.js');
+    graph['lib/agent-plugin/agent-plugin.ts'].dynamicImports.push('node_modules/@anthropic-ai/sdk/index.mjs');
+    graph['node_modules/@khmyznikov/pwa-install/dist/pwa-install.es.js'] = { file: 'assets/pwa-install.es.js' };
+    graph['node_modules/@anthropic-ai/sdk/index.mjs'] = { file: 'assets/anthropic-sdk.js' };
+    await writeFile(join(dir, '.vite', 'manifest.json'), JSON.stringify(graph));
+    const assets = await stampOfflineAssets(dir);
+    expect(assets).not.toContain('/assets/pwa-install.es.js');
+    expect(assets).not.toContain('/assets/anthropic-sdk.js');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -9,7 +9,6 @@
  * model, so the translation here is thin. Conversion helpers are exported and
  * pure so they can be unit-tested without a live client.
  */
-import Anthropic from '@anthropic-ai/sdk';
 import { getApiKey } from './keys';
 import { DEFAULT_SYSTEM_PROMPT } from './prompt';
 import type { LLMContent, LLMMessage, LLMProvider, LLMResponse, LLMToolDef } from './types';
@@ -137,11 +136,12 @@ export class AnthropicProvider implements LLMProvider {
     return !!this.client || !!this.apiKey;
   }
 
-  private getClient(): AnthropicLike {
+  private async getClient(): Promise<AnthropicLike> {
     if (this.client) return this.client;
     if (!this.apiKey) {
       throw new Error('Anthropic API key is not configured');
     }
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
     this.client = new Anthropic({ apiKey: this.apiKey, dangerouslyAllowBrowser: true }) as unknown as AnthropicLike;
     return this.client;
   }
@@ -201,7 +201,8 @@ export class AnthropicProvider implements LLMProvider {
     };
     try {
       const pending = (async () => {
-        const client = this.getClient();
+        const client = this.client ?? (await this.getClient());
+        controller.signal.throwIfAborted();
         const body = this.requestBody(messages, tools);
         if (!onDelta || !client.messages.stream) return client.messages.create(body, { signal: controller.signal });
         // The SDK's own timeout covers headers, not finalMessage() consumption.
