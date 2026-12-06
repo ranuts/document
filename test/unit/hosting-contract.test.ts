@@ -103,10 +103,19 @@ describe('public/_headers', () => {
     expect(rules[WASM_PATH]?.['content-encoding']).toBe('br');
   });
 
-  it('keeps hashed/immutable assets long-lived: build assets, font catalog, x2t wasm', () => {
-    for (const p of ['/assets/*', '/fonts/*', WASM_PATH, '/ran-tokens.*.css']) {
+  it('keeps hashed/immutable assets long-lived: build assets, font catalog, vendor engine binaries', () => {
+    for (const p of [
+      '/assets/*',
+      '/fonts/*',
+      WASM_PATH,
+      '/sdkjs/pdf/src/engine/drawingfile.wasm',
+      '/sdkjs/pdf/src/engine/cmap.bin',
+      '/sdkjs/common/libfont/engine/fonts.wasm',
+      '/ran-tokens.*.css',
+    ]) {
       expect(cc(p), p).toMatch(/max-age=31536000.*immutable/);
     }
+    expect(rules['/sdkjs/pdf/src/engine/cmap.bin']?.['content-type']).toBe('font/ttf');
   });
 
   it('does not make patched vendor trees immutable (x2t_helper.js and editor HTML must revalidate)', () => {
@@ -195,10 +204,20 @@ describe('sws.toml (self-hosted Docker)', () => {
     expect(rule?.headers['content-encoding']).toBe('gzip');
   });
 
-  it('pins the same immutable set as _headers (hashed assets, font catalog, x2t wasm)', () => {
-    for (const source of ['/assets/**', '/fonts/*', WASM_PATH, '/ran-tokens.*.css']) {
+  it('pins the same immutable set as _headers (hashed assets, font catalog, vendor engine binaries)', () => {
+    for (const source of [
+      '/assets/**',
+      '/fonts/*',
+      WASM_PATH,
+      '/sdkjs/pdf/src/engine/drawingfile.wasm',
+      '/sdkjs/pdf/src/engine/cmap.bin',
+      '/sdkjs/common/libfont/engine/fonts.wasm',
+      '/ran-tokens.*.css',
+    ]) {
       expect(cc(source), source).toMatch(/max-age=31536000.*immutable/);
     }
+    const cmap = rules.find((r) => r.source === '/sdkjs/pdf/src/engine/cmap.bin');
+    expect(cmap?.headers['content-type']).toBe('font/ttf');
   });
 
   it('declares the same compressible Content-Type on the font catalog as _headers', () => {
