@@ -39,7 +39,7 @@
     "prepare": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.106.0",
+    "@anthropic-ai/sdk": "^1.17.0",
     "@cfworker/json-schema": "^4.1.8",
     "@mlc-ai/web-llm": "0.2.85",
     "@streamparser/json": "0.0.26",
