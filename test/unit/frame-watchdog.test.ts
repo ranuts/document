@@ -30,7 +30,9 @@ const install = (frame: unknown) => {
     Object.defineProperty(element, 'src', {
       configurable: true,
       get: () => (assigned.length ? assigned[assigned.length - 1] : 'http://localhost/editor-frame'),
-      set: (value: string) => assigned.push(value),
+      set: (value: string) => {
+        assigned.push(value);
+      },
     });
   }
   vi.stubGlobal('document', { querySelector: () => frame ?? null });
