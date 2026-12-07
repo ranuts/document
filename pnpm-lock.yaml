@@ -39,8 +39,8 @@ importers:
         specifier: 0.5.7
         version: 0.5.7
       ranuts:
-        specifier: 0.5.7
-        version: 0.5.7
+        specifier: 0.5.8
+        version: 0.5.8
     devDependencies:
       '@playwright/test':
         specifier: ^1.65.2
@@ -110,8 +110,8 @@ importers:
         specifier: 0.5.7
         version: 0.5.7
       ranuts:
-        specifier: 0.5.7
-        version: 0.5.7
+        specifier: 0.5.8
+        version: 0.5.8
     devDependencies:
       typescript:
         specifier: ^7.0.2
@@ -126,8 +126,8 @@ importers:
         specifier: 0.5.7
         version: 0.5.7
       ranuts:
-        specifier: 0.5.7
-        version: 0.5.7
+        specifier: 0.5.8
+        version: 0.5.8
     devDependencies:
       typescript:
         specifier: ^7.0.2
@@ -136,8 +136,8 @@ importers:
   packages/shared:
     dependencies:
       ranuts:
-        specifier: 0.5.7
-        version: 0.5.7
+        specifier: 0.5.8
+        version: 0.5.8
     devDependencies:
       typescript:
         specifier: ^7.0.2
@@ -1120,6 +1120,10 @@ packages:
     resolution: {integrity: sha512-VebSjXCFEwVWYKCIVvzhqDbxDcXzCccSr/vuNh5TJy0zI3RGHmDW7/4EArfIgbF1YhYMpJs1+arpT0quSnD7WQ==}
     engines: {node: '>=24.0.0'}
 
+  ranuts@0.5.8:
+    resolution: {integrity: sha512-anh9fge4BUkoO3OwWnkkvz1jv4n5AidUw3oehNMKSHFlCv0iLFSK12x6J7SoWZIbi8IUbME5RR3F+EvEFXs+kw==}
+    engines: {node: '>=24.0.0'}
+
   regex-recursion@6.0.2:
     resolution: {integrity: sha512-0YCaSCq2VRIebiaUviZNs0cBz1kg5kVS2UKUfNIx8YVs1cN3AV7NTctO5FOKBA+UT2BPJIWZauYHPqJODG50cg==}
 
@@ -2097,6 +2101,10 @@ snapshots:
       jschardet: 3.1.4
 
   ranuts@0.5.7:
+    dependencies:
+      jschardet: 3.1.4
+
+  ranuts@0.5.8:
     dependencies:
       jschardet: 3.1.4
 

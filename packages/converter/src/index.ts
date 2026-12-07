@@ -20,6 +20,13 @@ export {
   PDF_OUTPUT_FORMAT,
 } from './document-converter';
 export {
+  DOCX_ADMISSION_DEFAULTS,
+  DocxAdmissionError,
+  validateDocxAdmission,
+  type DocxAdmissionLimits,
+  type DocxAdmissionViolationCode,
+} from './docx-admission';
+export {
   DOCX_MAX_TABLE_DEPTH,
   DOCX_NUCLEAR_TABLE_DEPTH,
   countDocxTableOpens,
