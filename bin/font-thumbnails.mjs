@@ -175,7 +175,11 @@ function inkBox(alpha, width, height) {
  */
 async function renderTiles(requests, faces) {
   const { chromium } = await import('@playwright/test');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(
+    process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+      : undefined,
+  );
   try {
     const page = await browser.newPage();
     return await page.evaluate(

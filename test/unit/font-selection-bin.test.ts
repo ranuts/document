@@ -115,4 +115,12 @@ describe('font selection index', () => {
       expect(slot, `${family} is not in public/fonts/`).toBeTruthy();
     }
   });
+
+  it('indexes all four weights for Calibri and Cambria via their metric-compatible open twins', () => {
+    const records = decode(base64).records;
+    for (const family of ['Calibri', 'Cambria']) {
+      const styles = new Set(records.filter((r) => r.name === family).map((r) => `${r.bold}:${r.italic}`));
+      expect([...styles].sort(), `${family} should have all 4 styles`).toEqual(['0:0', '0:1', '1:0', '1:1']);
+    }
+  });
 });

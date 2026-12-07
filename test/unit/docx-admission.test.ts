@@ -180,4 +180,43 @@ describe('validateDocxAdmission', () => {
     await expect(validateDocxAdmission(outer)).rejects.toBeInstanceOf(DocxAdmissionError);
     await expect(validateDocxAdmission(outer)).rejects.toMatchObject({ code: 'nested-archive' });
   });
+
+  it('allows external hyperlinks in .rels while rejecting external resource fetches (N1-N4)', async () => {
+    const withHyperlink = minimalDocx('<w:document/>', [
+      {
+        name: 'word/_rels/document.xml.rels',
+        data: '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com" TargetMode="External"/></Relationships>',
+      },
+    ]);
+    await expect(validateDocxAdmission(withHyperlink)).resolves.toBeUndefined();
+
+    for (const [part, type, target] of [
+      [
+        'word/_rels/settings.xml.rels',
+        'http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate',
+        'http://127.0.0.1:47613/N1/tpl.dotx',
+      ],
+      [
+        'word/_rels/document.xml.rels',
+        'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
+        'http://127.0.0.1:47613/N2/img.png',
+      ],
+      [
+        'word/_rels/document.xml.rels',
+        'http://schemas.openxmlformats.org/officeDocument/2006/relationships/subDocument',
+        'http://127.0.0.1:47613/N4/sub.docx',
+      ],
+    ] as const) {
+      const hostile = minimalDocx('<w:document/>', [
+        {
+          name: part,
+          data: `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${type}" Target="${target}" TargetMode="External"/></Relationships>`,
+        },
+      ]);
+      await expect(validateDocxAdmission(hostile)).rejects.toMatchObject({
+        name: 'DocxAdmissionError',
+        code: 'external-reference',
+      });
+    }
+  });
 });
