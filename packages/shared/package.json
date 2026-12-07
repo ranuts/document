@@ -38,7 +38,7 @@
     "prepare": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "ranuts": "0.5.7"
+    "ranuts": "0.5.8"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

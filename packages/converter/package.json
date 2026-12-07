@@ -24,7 +24,7 @@
   "dependencies": {
     "@ranuts/shared": "workspace:*",
     "ranui": "0.5.7",
-    "ranuts": "0.5.7"
+    "ranuts": "0.5.8"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

@@ -7,7 +7,9 @@ import {
   repairLegacyWordFib,
   repairPptSlidePersistIds,
   sanitizeEmbeddedPngs,
+  validateDocxAdmission,
 } from '@ranuts/converter';
+import { isEmbedMode } from './embed-mode';
 import { createEditorInstance, loadEditorApi } from './onlyoffice-editor';
 import { getDocumentExtension, getDocumentType } from '@ranuts/shared/document-utils';
 
@@ -93,11 +95,16 @@ export async function handleDocumentOperation(options: {
         if (lowerType === 'ppt') raw = repairPptSlidePersistIds(raw);
         binData = sanitizeEmbeddedPngs(raw).buffer as ArrayBuffer;
       } else if (lowerType === 'docx') {
+        // Reject hostile ZIP bombs, XML floods, DTD/XXE payloads, invalid page
+        // geometry, and image decompression bombs before preprocessing or x2t
+        // WASM touch the bytes (see packages/converter docx-admission.ts).
+        const raw = new Uint8Array(await file.arrayBuffer());
+        await validateDocxAdmission(raw);
         // Phonetic guides (<w:ruby>) are dropped whole by the vendor importer,
         // base word included; unwrap them to their base text first. Pathological
         // nested tables (POI deep-table-cell) are capped so Chromium layout
         // does not take down the tab (see packages/converter docx-zip.ts).
-        binData = (await preprocessDocx(new Uint8Array(await file.arrayBuffer()))).buffer as ArrayBuffer;
+        binData = (await preprocessDocx(raw)).buffer as ArrayBuffer;
       } else if (lowerType === 'csv') {
         // The vendor editor's internal x2t cannot ingest raw CSV (its import
         // needs delimiter/encoding parameters the bundled helper never
@@ -127,7 +134,9 @@ export async function handleDocumentOperation(options: {
   } catch (error: any) {
     if (error?.name === 'AbortError') throw error;
     console.error(`${t('documentOperationFailed')}`, error);
-    alert(`${t('documentOperationFailed')}${error.message}`);
+    if (!isEmbedMode()) {
+      alert(`${t('documentOperationFailed')}${error.message}`);
+    }
     throw error;
   }
 }
