@@ -345,9 +345,25 @@ export const test = base.extend<{ l0: L0Collector; serverUp: void }, { projectNa
       // Cloudflare Pages injects beacon.min.js with an SRI integrity hash, so
       // abort it before a body is read (fulfilling 204 fails SRI validation).
       await context.route(/^https?:\/\/([^/]+\.)?cloudflareinsights\.com\//, (route) => route.abort('blockedbyclient'));
-      await context.route(/^https?:\/\/([^/]+\.)?(googletagmanager\.com|google-analytics\.com)\//, (route) =>
-        route.fulfill({ status: 204, body: '' }),
-      );
+      // Every route in this app sets `Cross-Origin-Embedder-Policy: require-corp`,
+      // so synthetic responses for cross-origin analytics must carry a CORP header
+      // (matching the real `googletagmanager.com/gtag/js` response); without it,
+      // Firefox and WebKit reject the fulfilled stub and fail L0's console gate.
+      await context.route(/^https?:\/\/([^/]+\.)?(googletagmanager\.com|google-analytics\.com)\//, (route) => {
+        const headers = {
+          'Cross-Origin-Resource-Policy': 'cross-origin',
+          'Access-Control-Allow-Origin': '*',
+        };
+        if (route.request().resourceType() === 'script') {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/javascript; charset=utf-8',
+            headers,
+            body: '',
+          });
+        }
+        return route.fulfill({ status: 204, headers, body: '' });
+      });
       const collector = new L0Collector(page);
       await collector.attach();
       await use(collector);
