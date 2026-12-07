@@ -6,6 +6,7 @@ export type DocxAdmissionViolationCode =
   | 'encrypted-container'
   | 'malformed-xml'
   | 'dtd-forbidden'
+  | 'external-reference'
   | 'element-budget'
   | 'attribute-budget'
   | 'table-row-budget'
@@ -54,6 +55,12 @@ export interface DocxAdmissionLimits extends ZipSafetyLimits {
   maxMediaEntryBytes?: number;
   /** Maximum nesting depth of embedded ZIP/DOCX archives (e.g. altChunk). */
   maxNestedArchiveDepth?: number;
+  /**
+   * Reject `TargetMode="External"` relationships in `.rels` parts other than
+   * ordinary hyperlinks (blocks external templates, linked images, subdocuments,
+   * and external OLE/frame fetches). Default: `true`.
+   */
+  rejectExternalResources?: boolean;
 }
 
 /**
@@ -291,6 +298,29 @@ function validatePageGeometry(xml: string, partName: string): void {
 }
 
 /**
+ * Reject `TargetMode="External"` relationships in `.rels` parts that would cause
+ * a renderer to fetch remote or local-network resources (attached templates,
+ * linked pictures, subdocuments, OLE objects, frames). Ordinary clickable
+ * hyperlinks (`.../relationships/hyperlink`) are allowed.
+ */
+function validateExternalRelationships(xml: string, partName: string): void {
+  const relRe = /<Relationship\b([^>]*?)\/?\s*>/gi;
+  for (const match of xml.matchAll(relRe)) {
+    const attrs = match[1] ?? '';
+    if (!/\bTargetMode\s*=\s*["']External["']/i.test(attrs)) continue;
+    const typeMatch = /\bType\s*=\s*["']([^"']+)["']/i.exec(attrs);
+    const relType = typeMatch?.[1] ?? '';
+    if (/\/relationships\/hyperlink$/i.test(relType)) continue;
+    const targetMatch = /\bTarget\s*=\s*["']([^"']*)["']/i.exec(attrs);
+    const target = targetMatch?.[1] ?? '';
+    throw new DocxAdmissionError(
+      'external-reference',
+      `DOCX relationship part "${partName}" contains forbidden external resource reference (Type="${relType || 'unknown'}", Target="${target.slice(0, 120)}")`,
+    );
+  }
+}
+
+/**
  * Validate a DOCX package against container, XML, geometry, nested-archive, and
  * embedded-image safety limits before preprocessing or handing it to x2t WASM.
  */
@@ -361,6 +391,10 @@ export async function validateDocxAdmission(
           'dtd-forbidden',
           `DOCX XML part "${entry.name}" contains forbidden DTD or ENTITY declaration`,
         );
+      }
+
+      if ((cfg.rejectExternalResources ?? true) && lowerName.endsWith('.rels')) {
+        validateExternalRelationships(xml, entry.name);
       }
 
       if (lowerName.startsWith('word/') && lowerName.endsWith('.xml')) {
