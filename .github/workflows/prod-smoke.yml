@@ -5,11 +5,8 @@
 name: Production smoke
 
 on:
-  # After every push to main: wait until the live site serves this commit's
-  # build (Cloudflare Pages deploys from the same push), then smoke it, so a
-  # deploy-only breakage is known within minutes instead of the next morning.
-  push:
-    branches: [main]
+  # Run on demand instead of automatically hitting edit.chaxus.com on every push
+  # to main (which inflated Cloudflare edge traffic and duplicated PR E2E gates).
   workflow_dispatch:
     inputs:
       url:
