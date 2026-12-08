@@ -17,8 +17,8 @@
 name: Nightly corpus
 
 on:
-  schedule:
-    - cron: "17 19 * * *" # 03:17 Asia/Shanghai
+  # Manual trigger only: avoids unmonitored scheduled runner churn while keeping
+  # full cross-browser and Office corpus sweeps one click away before releases.
   workflow_dispatch:
     inputs:
       skip_corpus:

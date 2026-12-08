@@ -1,10 +1,9 @@
 name: CI
 
 on:
-  push:
-    branches: [main, master]
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
 
 # A pull request that gets a new push has nothing to learn from the run for the
 # superseded commit, and every one of those runs holds a Playwright job for
