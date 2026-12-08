@@ -7,15 +7,17 @@
 name: Preview smoke
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  # Run on demand instead of blocking every PR for up to 36 minutes waiting on
+  # Cloudflare Pages preview uploads; local E2E (Cloudflare Pages semantics)
+  # already exercises _headers, redirects, WASM, and SW on wrangler pages dev.
+  workflow_dispatch:
 
 permissions:
   contents: read
   checks: read
 
 concurrency:
-  group: preview-smoke-${{ github.event.pull_request.number }}
+  group: preview-smoke-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +25,6 @@ jobs:
     name: Preview smoke against Cloudflare Pages
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: github.event.pull_request.draft == false
 
     steps:
       # How long to wait for Cloudflare. The old window was 25 minutes (75 x 20s)
