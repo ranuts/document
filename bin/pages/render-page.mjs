@@ -196,14 +196,24 @@ ${jsonLd}
     <script src="/ranui-iife/content.iife.js" defer></script>
     <script src="/ranui-iife/theme-switch.iife.js" defer></script>
     <script src="/lang-switch.js" defer></script>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-0MPS5WH1C0"></script>
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
+      if (
+        !navigator.webdriver &&
+        /(^|\\.)chaxus\\.com$/.test(location.hostname) &&
+        !(navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1')
+      ) {
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          dataLayer.push(arguments);
+        }
+        window.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', 'G-0MPS5WH1C0');
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-0MPS5WH1C0';
+        document.head.appendChild(s);
       }
-      gtag('js', new Date());
-      gtag('config', 'G-0MPS5WH1C0');
     </script>
   </head>
 
