@@ -127,6 +127,7 @@ pnpm run dev
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs) 与 [web-apps](https://github.com/ONLYOFFICE/web-apps) — OnlyOffice 编辑器本体
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — WASM 文档转换器
 - [ranui / ranuts](https://github.com/chaxus/ran) — 本站使用的设计体系与工具库
+- [前端文档预览与编辑实现笔记](https://chaxus.com/cn/notes/doc_preview/) · [更多项目和文章（chaxus.com）](https://chaxus.com/cn/)
 - [se-office](https://github.com/Qihoo360/se-office)、[onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — 无文档服务器运行 OnlyOffice 的先行方案
 
 ## 📄 许可证
