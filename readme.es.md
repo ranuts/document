@@ -127,6 +127,7 @@ Se agradecen comentarios y contribuciones: [Issues](https://github.com/ranuts/do
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs) y [web-apps](https://github.com/ONLYOFFICE/web-apps) — los editores de OnlyOffice
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — el convertidor de documentos en WASM
 - [ranui / ranuts](https://github.com/chaxus/ran) — el sistema de diseño y las utilidades con las que está hecho este sitio
+- [Nota de arquitectura](https://chaxus.com/notes/doc_preview/) · [Más proyectos y artículos (chaxus.com)](https://chaxus.com/)
 - [se-office](https://github.com/Qihoo360/se-office), [onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — trabajos previos sobre cómo usar OnlyOffice sin servidor de documentos
 
 ## 📄 Licencia
