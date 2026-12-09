@@ -78,7 +78,7 @@ Your chosen browser AI agent controls how it handles content returned by documen
 
 ## Documentation
 
-[User guide](https://edit.chaxus.com/help) · [Self-hosting, URLs and integration](docs/reference.md) · [Embedding API](docs/embed-api.md) · [Fonts](docs/fonts.md)
+[User guide](https://edit.chaxus.com/help) · [Self-hosting, URLs and integration](docs/reference.md) · [Embedding API](docs/embed-api.md) · [Fonts](docs/fonts.md) · [Architecture note](https://chaxus.com/notes/doc_preview/) · [More projects & essays](https://chaxus.com/)
 
 Offline use needs cached editor assets; uncached resources and remote files still need a network.
 
