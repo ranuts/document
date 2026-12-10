@@ -78,7 +78,7 @@ O agente de IA do navegador escolhido controla como processa o conteúdo devolvi
 
 ## Documentação e integração
 
-[Guia de utilização](https://edit.chaxus.com/pt/help) · [Hospedagem, URLs e integração](docs/reference.md) · [API de incorporação](docs/embed-api.md) · [Tipos de letra](docs/fonts.md)
+[Guia de utilização](https://edit.chaxus.com/pt/help) · [Hospedagem, URLs e integração](docs/reference.md) · [API de incorporação](docs/embed-api.md) · [Tipos de letra](docs/fonts.md) · [Nota de arquitetura](https://chaxus.com/notes/doc_preview/) · [Mais projetos e artigos (chaxus.com)](https://chaxus.com/)
 
 A utilização offline exige recursos do editor em cache. Recursos não guardados e ficheiros remotos precisam de ligação.
 
@@ -127,7 +127,6 @@ Comentários e contribuições são bem-vindos: [Issues](https://github.com/ranu
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs) e [web-apps](https://github.com/ONLYOFFICE/web-apps) — os editores do OnlyOffice
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — o conversor de documentos em WASM
 - [ranui / ranuts](https://github.com/chaxus/ran) — o sistema de design e os utilitários com que este site é feito
-- [Nota de arquitetura](https://chaxus.com/notes/doc_preview/) · [Mais projetos e artigos (chaxus.com)](https://chaxus.com/)
 - [se-office](https://github.com/Qihoo360/se-office), [onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — trabalho anterior sobre usar o OnlyOffice sem servidor de documentos
 
 ## 📄 Licença

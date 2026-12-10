@@ -78,7 +78,7 @@ Der gewählte Browser-KI-Agent bestimmt, wie er die von Dokumentenwerkzeugen zur
 
 ## Dokumentation und Integration
 
-[Benutzerhandbuch](https://edit.chaxus.com/de/help) · [Hosting, URLs und Integration](docs/reference.md) · [Einbettungs-API](docs/embed-api.md) · [Schriften](docs/fonts.md)
+[Benutzerhandbuch](https://edit.chaxus.com/de/help) · [Hosting, URLs und Integration](docs/reference.md) · [Einbettungs-API](docs/embed-api.md) · [Schriften](docs/fonts.md) · [Architektur-Notiz](https://chaxus.com/notes/doc_preview/) · [Weitere Projekte & Artikel (chaxus.com)](https://chaxus.com/)
 
 Offline sind zwischengespeicherte Editor-Ressourcen nötig. Nicht gespeicherte Ressourcen und entfernte Dateien benötigen eine Verbindung.
 
@@ -127,7 +127,6 @@ Feedback und Beiträge sind willkommen: [Issues](https://github.com/ranuts/docum
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs) und [web-apps](https://github.com/ONLYOFFICE/web-apps) — die OnlyOffice-Editoren
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — der WASM-Dokumentkonverter
 - [ranui / ranuts](https://github.com/chaxus/ran) — das Designsystem und die Werkzeuge, mit denen diese Seite gebaut ist
-- [Architektur-Notiz](https://chaxus.com/notes/doc_preview/) · [Weitere Projekte & Artikel (chaxus.com)](https://chaxus.com/)
 - [se-office](https://github.com/Qihoo360/se-office), [onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — Vorarbeiten dazu, OnlyOffice ohne Dokumentserver zu betreiben
 
 ## 📄 Lizenz

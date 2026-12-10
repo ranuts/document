@@ -78,7 +78,7 @@ docker run -d --name document -p 8080:80 ghcr.io/ranuts/document:latest
 
 ## ドキュメントと連携
 
-[使い方](https://edit.chaxus.com/ja/help) · [ホスティング・URL・連携](docs/reference.md) · [埋め込み API](docs/embed-api.md) · [フォント](docs/fonts.md)
+[使い方](https://edit.chaxus.com/ja/help) · [ホスティング・URL・連携](docs/reference.md) · [埋め込み API](docs/embed-api.md) · [フォント](docs/fonts.md) · [アーキテクチャ解説](https://chaxus.com/notes/doc_preview/) · [その他のプロジェクトと記事（chaxus.com）](https://chaxus.com/)
 
 オフライン利用にはキャッシュ済みの編集リソースが必要です。未取得のリソースやリモートファイルには通信が必要です。
 
@@ -127,7 +127,6 @@ pnpm run dev
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs) と [web-apps](https://github.com/ONLYOFFICE/web-apps) — OnlyOffice のエディター
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — WASM 版のドキュメントコンバーター
 - [ranui / ranuts](https://github.com/chaxus/ran) — このサイトを組み立てているデザインシステムとユーティリティ
-- [アーキテクチャ解説](https://chaxus.com/notes/doc_preview/) · [その他のプロジェクトと記事（chaxus.com）](https://chaxus.com/)
 - [se-office](https://github.com/Qihoo360/se-office)、[onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — ドキュメントサーバーなしで OnlyOffice を動かす先行事例
 
 ## 📄 ライセンス
