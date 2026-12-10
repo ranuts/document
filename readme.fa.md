@@ -127,6 +127,7 @@ pnpm run dev
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs) و [web-apps](https://github.com/ONLYOFFICE/web-apps) — ویرایشگرهای OnlyOffice
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — مبدل سند بر پایهٔ WASM
 - [ranui / ranuts](https://github.com/chaxus/ran) — سامانهٔ طراحی و ابزارهایی که این سایت با آنها ساخته شده
+- [یادداشت معماری](https://chaxus.com/notes/doc_preview/) · [پروژه‌ها و مقاله‌های بیشتر (chaxus.com)](https://chaxus.com/)
 - [se-office](https://github.com/Qihoo360/se-office)، [onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — کارهای پیشین در اجرای OnlyOffice بدون کارساز سند
 
 ## 📄 پروانه
