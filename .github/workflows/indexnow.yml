@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'content/**'
-      - 'bin/pages/**'
-      - 'index.html'
-      - 'public/c846970eafa6bc5b470b68c17180c726.txt'
+      - "content/**"
+      - "bin/pages/**"
+      - "index.html"
+      - "public/c846970eafa6bc5b470b68c17180c726.txt"
   workflow_dispatch:
 
 permissions:

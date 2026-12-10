@@ -14,13 +14,13 @@ appDescription: 'Open, view, and edit XLSX, XLS, and CSV spreadsheets free in yo
 
 **Open and edit any `.xlsx` file right in your browser — no Microsoft Excel, no 365 subscription, and no account required.** Powered by the OnlyOffice spreadsheet engine compiled to WebAssembly, cell formulas, number formats, colours, and multiple sheets stay intact and recalculate live as you edit. Core opening and editing run locally on your device without required file uploads.
 
-| Capability | Details |
-| --- | --- |
-| Supported formats | `.xlsx`, legacy `.xls`, and `.csv` |
-| Editing & formulas | Full cell editing, multi-sheet workbooks, live formula recalculation |
-| Export formats | Save back to `.xlsx` or export to `.csv` |
-| Account & cost | Free, no signup or login required |
-| Privacy | Runs locally in your browser via WebAssembly — no required server upload |
+| Capability         | Details                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| Supported formats  | `.xlsx`, legacy `.xls`, and `.csv`                                       |
+| Editing & formulas | Full cell editing, multi-sheet workbooks, live formula recalculation     |
+| Export formats     | Save back to `.xlsx` or export to `.csv`                                 |
+| Account & cost     | Free, no signup or login required                                        |
+| Privacy            | Runs locally in your browser via WebAssembly — no required server upload |
 
 When you pick a workbook, your browser reads it straight from disk into memory rather than uploading it to a remote conversion server, so budgets, exports, and internal spreadsheets stay on your machine.
 
