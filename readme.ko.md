@@ -127,6 +127,7 @@ pnpm run dev
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs)와 [web-apps](https://github.com/ONLYOFFICE/web-apps) — OnlyOffice 편집기
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — WASM 문서 변환기
 - [ranui / ranuts](https://github.com/chaxus/ran) — 이 사이트를 이루는 디자인 시스템과 유틸리티
+- [아키텍처 노트](https://chaxus.com/notes/doc_preview/) · [더 많은 프로젝트와 글 (chaxus.com)](https://chaxus.com/)
 - [se-office](https://github.com/Qihoo360/se-office), [onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — 문서 서버 없이 OnlyOffice를 돌린 선행 사례
 
 ## 📄 라이선스
