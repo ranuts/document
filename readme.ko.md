@@ -78,7 +78,7 @@ docker run -d --name document -p 8080:80 ghcr.io/ranuts/document:latest
 
 ## 문서 및 통합
 
-[사용 안내](https://edit.chaxus.com/ko/help) · [호스팅, URL 및 통합](docs/reference.md) · [임베드 API](docs/embed-api.md) · [글꼴](docs/fonts.md)
+[사용 안내](https://edit.chaxus.com/ko/help) · [호스팅, URL 및 통합](docs/reference.md) · [임베드 API](docs/embed-api.md) · [글꼴](docs/fonts.md) · [아키텍처 노트](https://chaxus.com/notes/doc_preview/) · [더 많은 프로젝트와 글 (chaxus.com)](https://chaxus.com/)
 
 오프라인 사용에는 캐시된 편집기 리소스가 필요합니다. 캐시되지 않은 리소스와 원격 파일에는 네트워크가 필요합니다.
 
@@ -127,7 +127,6 @@ pnpm run dev
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs)와 [web-apps](https://github.com/ONLYOFFICE/web-apps) — OnlyOffice 편집기
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — WASM 문서 변환기
 - [ranui / ranuts](https://github.com/chaxus/ran) — 이 사이트를 이루는 디자인 시스템과 유틸리티
-- [아키텍처 노트](https://chaxus.com/notes/doc_preview/) · [더 많은 프로젝트와 글 (chaxus.com)](https://chaxus.com/)
 - [se-office](https://github.com/Qihoo360/se-office), [onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — 문서 서버 없이 OnlyOffice를 돌린 선행 사례
 
 ## 📄 라이선스

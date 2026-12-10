@@ -78,7 +78,7 @@ docker run -d --name document -p 8080:80 ghcr.io/ranuts/document:latest
 
 ## 文档与集成
 
-[使用指南](https://edit.chaxus.com/zh-CN/help) · [自行部署、URL 参数与集成](docs/reference.md) · [嵌入 API](docs/embed-api.zh.md) · [字体管理](docs/fonts.zh.md)
+[使用指南](https://edit.chaxus.com/zh-CN/help) · [自行部署、URL 参数与集成](docs/reference.md) · [嵌入 API](docs/embed-api.zh.md) · [字体管理](docs/fonts.zh.md) · [前端文档预览与编辑实现笔记](https://chaxus.com/cn/notes/doc_preview/) · [更多项目和文章（chaxus.com）](https://chaxus.com/cn/)
 
 离线使用需要已缓存的编辑器资源，未缓存的资源和远程文件仍需联网。
 
@@ -127,7 +127,6 @@ pnpm run dev
 - [sdkjs](https://github.com/ONLYOFFICE/sdkjs) 与 [web-apps](https://github.com/ONLYOFFICE/web-apps) — OnlyOffice 编辑器本体
 - [onlyoffice-x2t-wasm](https://github.com/cryptpad/onlyoffice-x2t-wasm) — WASM 文档转换器
 - [ranui / ranuts](https://github.com/chaxus/ran) — 本站使用的设计体系与工具库
-- [前端文档预览与编辑实现笔记](https://chaxus.com/cn/notes/doc_preview/) · [更多项目和文章（chaxus.com）](https://chaxus.com/cn/)
 - [se-office](https://github.com/Qihoo360/se-office)、[onlyoffice-web-local](https://github.com/sweetwisdom/onlyoffice-web-local) — 无文档服务器运行 OnlyOffice 的先行方案
 
 ## 📄 许可证
