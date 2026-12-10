@@ -1,0 +1,33 @@
+name: IndexNow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'content/**'
+      - 'bin/pages/**'
+      - 'index.html'
+      - 'public/c846970eafa6bc5b470b68c17180c726.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Wait for Cloudflare Pages propagation
+        if: github.event_name == 'push'
+        run: sleep 90
+
+      - name: Submit sitemap URLs to IndexNow
+        continue-on-error: true
+        run: node bin/indexnow-ping.mjs

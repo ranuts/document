@@ -1,20 +1,28 @@
 ---
-title: 'Open XLSX Without Excel — Free Online, No Upload'
-description: 'Open and edit XLSX files in your browser without Microsoft Excel or an account. Local editing without required uploads.'
+title: 'Open XLSX File Online Free — View & Edit Excel, No Login'
+description: 'Open, view, and edit XLSX, XLS, and CSV spreadsheets free in your browser — no Microsoft Excel, no signup, and no required upload. Formulas recalculate locally.'
 eyebrow: Open · .xlsx
-h1: Open an XLSX File Without Excel
-lead: 'Open and edit XLSX files in your browser without Microsoft Excel or an account. Local editing without required uploads.'
+h1: Open an XLSX File Online Without Excel
+lead: 'Open, view, and edit XLSX, XLS, and CSV files directly in your browser — free, no account required, with live formula recalculation and local WebAssembly processing.'
 cta: Open your XLSX →
 ctaHref: /
-ogDescription: 'Open and edit XLSX files in your browser without Microsoft Excel or an account. Local editing without required uploads.'
+ogDescription: 'Open, view, and edit XLSX, XLS, and CSV spreadsheets free in your browser — no Microsoft Excel, no signup, and no required upload. Formulas recalculate locally.'
 breadcrumb: Open XLSX
-howTo: How to open an XLSX file without Excel
-appDescription: 'Open and edit XLSX files in your browser without Microsoft Excel or an account. Local editing without required uploads.'
+howTo: How to open an XLSX file online without Excel
+appDescription: 'Open, view, and edit XLSX, XLS, and CSV spreadsheets free in your browser — no Microsoft Excel, no signup, and no required upload. Formulas recalculate locally.'
 ---
 
-Core local editing: XLSX is the Microsoft Excel format. This editor opens it with the OnlyOffice engine, so cell formulas, number formats, colours and multiple sheets all survive — it is a real spreadsheet, not a read-only table. It runs locally with WebAssembly, so the file stays on your device.
+**Open and edit any `.xlsx` file right in your browser — no Microsoft Excel, no 365 subscription, and no account required.** Powered by the OnlyOffice spreadsheet engine compiled to WebAssembly, cell formulas, number formats, colours, and multiple sheets stay intact and recalculate live as you edit. Core opening and editing run locally on your device without required file uploads.
 
-Core local editing: The OnlyOffice spreadsheet engine is compiled to WebAssembly and runs inside your browser tab. Your file is read straight from disk into memory — there is no upload and no server — so private data never leaves your device. Because it is a live calculation engine and not a static preview, formulas recalculate as you edit. It reads the modern **.xlsx** format as well as older **.xls** and plain **.csv**, and can export back to XLSX or CSV.
+| Capability | Details |
+| --- | --- |
+| Supported formats | `.xlsx`, legacy `.xls`, and `.csv` |
+| Editing & formulas | Full cell editing, multi-sheet workbooks, live formula recalculation |
+| Export formats | Save back to `.xlsx` or export to `.csv` |
+| Account & cost | Free, no signup or login required |
+| Privacy | Runs locally in your browser via WebAssembly — no required server upload |
+
+When you pick a workbook, your browser reads it straight from disk into memory rather than uploading it to a remote conversion server, so budgets, exports, and internal spreadsheets stay on your machine.
 
 ## How it works
 
