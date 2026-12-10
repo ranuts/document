@@ -14,13 +14,13 @@ appDescription: 'Open, view, and edit PPTX and PPT presentations free in your br
 
 **Open and edit any `.pptx` presentation right in your browser — no Microsoft PowerPoint, no 365 subscription, and no account required.** Powered by the OnlyOffice presentation engine compiled to WebAssembly, slide layouts, images, shapes, and typography render accurately and stay editable. Core opening and editing run locally on your device without required file uploads.
 
-| Capability | Details |
-| --- | --- |
-| Supported formats | `.pptx` and legacy binary `.ppt` |
-| Editing & fidelity | Slide text, shapes, images, and layouts preserved |
-| Export formats | Save back to `.pptx` or export to `.pdf` |
-| Account & cost | Free, no signup or login required |
-| Privacy | Runs locally in your browser via WebAssembly — no required server upload |
+| Capability         | Details                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| Supported formats  | `.pptx` and legacy binary `.ppt`                                         |
+| Editing & fidelity | Slide text, shapes, images, and layouts preserved                        |
+| Export formats     | Save back to `.pptx` or export to `.pdf`                                 |
+| Account & cost     | Free, no signup or login required                                        |
+| Privacy            | Runs locally in your browser via WebAssembly — no required server upload |
 
 When you open a deck, your browser reads it straight from disk into memory with no server round-trip, so confidential pitches and internal slide decks stay on your machine.
 
