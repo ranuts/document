@@ -201,7 +201,9 @@ ${jsonLd}
     <script>
       if (
         !navigator.webdriver &&
-        /(^|\\.)chaxus\\.com$/.test(location.hostname) &&
+        location.protocol !== 'file:' &&
+        !/^(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[?::1\\]?)$/i.test(location.hostname) &&
+        !/\\.local$/i.test(location.hostname) &&
         !(navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1')
       ) {
         window.dataLayer = window.dataLayer || [];
