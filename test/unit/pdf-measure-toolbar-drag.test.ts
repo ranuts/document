@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPdfMeasureOverlay } from '../../lib/pdf-measure/overlay';
 
@@ -100,6 +102,23 @@ describe('PDF measurement toolbar docking and dragging', () => {
 
     areaBtn.dispatchEvent(pointerEvent('pointerdown', { clientX: 400, clientY: 730, pointerId: 3 }));
     expect(bar.classList.contains('is-dragging')).toBe(false);
+
+    ctrl.dispose();
+  });
+
+  it('references only --ran-* CSS custom properties defined in public/ran-tokens.css', () => {
+    const ctrl = createPdfMeasureOverlay();
+    ctrl.open();
+
+    const styleText = document.getElementById('pdf-measure-overlay-styles')?.textContent ?? '';
+    const tokensCss = readFileSync(resolve(__dirname, '../../public/ran-tokens.css'), 'utf8');
+    const defined = new Set(Array.from(tokensCss.matchAll(/(--ran-[a-z0-9-]+)\s*:/g), (m) => m[1]));
+    const referenced = new Set(Array.from(styleText.matchAll(/var\(\s*(--ran-[a-z0-9-]+)/g), (m) => m[1]));
+
+    expect(referenced.size).toBeGreaterThan(0);
+    for (const token of referenced) {
+      expect(defined.has(token), `Undefined ranui token in PDF measurement overlay: ${token}`).toBe(true);
+    }
 
     ctrl.dispose();
   });
