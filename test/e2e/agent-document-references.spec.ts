@@ -5,7 +5,9 @@ test('Office and PDF references attach without replacing the current document, i
   page,
   context,
 }, testInfo) => {
-  test.setTimeout(90000);
+  // Two full OnlyOffice editor boots (online + offline reload) plus 6 file parses
+  // can exceed 90s under 3-worker Docker CI contention.
+  test.setTimeout(180_000);
   await page.addInitScript(() => {
     localStorage.setItem('document-assistant-enabled', 'true');
     localStorage.setItem('agent-local-preset', 'Qwen3-4B-q4f16_1-MLC');
@@ -96,6 +98,10 @@ test('Office and PDF references attach without replacing the current document, i
     if (response.headers.get('cross-origin-embedder-policy') !== 'require-corp')
       throw new Error('Missing module worker isolation');
   });
+  // Ensure the Service Worker has claimed this page before cutting the network.
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker?.controller)), { timeout: 30_000 })
+    .toBe(true);
   await context.setOffline(true);
   await page.reload();
   await page.waitForFunction(() => Boolean(window.__ooFrames.readyEditor()));
