@@ -81,6 +81,7 @@
     "@ranuts/chat-ui": "workspace:*",
     "@ranuts/converter": "workspace:*",
     "@ranuts/shared": "workspace:*",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "6.5.438",
     "ranui": "0.5.7",
     "ranuts": "0.5.8"

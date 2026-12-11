@@ -152,6 +152,19 @@ export function pagePtToStage(pt: PagePoint, snap: PdfViewportSnapshot): Measure
   };
 }
 
+/** Return the OnlyOffice PDF viewer's main <canvas> (#id_viewer) for the 4× magnifier loupe. */
+export function getPdfViewerCanvas(): HTMLCanvasElement | null {
+  const frame = getEditorFrame();
+  if (!frame) return null;
+  try {
+    const el = frame.contentDocument?.getElementById('id_viewer');
+    // Use tagName check because #id_viewer lives in the iframe's Window realm (instanceof HTMLCanvasElement is false cross-frame).
+    return el && el.tagName === 'CANVAS' ? (el as HTMLCanvasElement) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Forward wheel events from our overlay stage to the OnlyOffice PDF renderer so scrolling works seamlessly. */
 export function forwardWheelToEditor(ev: WheelEvent): void {
   const frame = getEditorFrame();
