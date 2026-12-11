@@ -21,6 +21,7 @@
  *   editor startup payload stays minimal.
  */
 import { getDocmentObj } from '@ranuts/shared/store';
+import { getPdfMeasureSession } from './pdf-measure/store';
 import { DOCUMENT_TYPE_MAP, getDocumentType } from '@ranuts/shared/document-utils';
 import { getEditorApi } from './agent-plugin/editor-bridge';
 import { getReadonlyMode, requestSaveDocument, setReadonlyMode } from './onlyoffice-editor';
@@ -453,6 +454,59 @@ export function buildTools(): WebMcpTool[] {
       },
     },
     {
+      name: 'get_pdf_measurements',
+      description:
+        'PDF only. Read the active calibration scale and all distance, area, and angle measurements on the open PDF ' +
+        '(hydrating any persisted ISO 32000-1 measurement annotations automatically).',
+      annotations: { readOnlyHint: true },
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      async execute() {
+        const notReady = checkReady('pdf');
+        if (notReady) return notReady;
+        const { readPdfMeasurementsForAgent } = await import('./pdf-measure/mcp-bridge');
+        const result = await readPdfMeasurementsForAgent();
+        return ok({ ok: true, ...result });
+      },
+    },
+    {
+      name: 'manage_pdf_measurements',
+      description:
+        'PDF only. Add, remove, or clear distance/area/angle measurements (in top-left PDF points, 72 pt = 1 in) ' +
+        'or update the measurement scale/unit. Changes sync to the overlay and embed as ISO 32000-1 annotations on save_document.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['add', 'remove', 'clear', 'set_scale'] },
+          kind: { type: 'string', enum: ['distance', 'area', 'angle'] },
+          page: { type: 'integer', minimum: 1, description: '1-based PDF page number (default 1).' },
+          points: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { xPt: { type: 'number' }, yPt: { type: 'number' } },
+              required: ['xPt', 'yPt'],
+              additionalProperties: false,
+            },
+          },
+          index: { type: 'integer', minimum: 0, description: '0-based index for action="remove".' },
+          ratio: { type: 'number', description: 'Architectural scale denominator (e.g. 100 for 1:100).' },
+          unit: { type: 'string', enum: ['mm', 'cm', 'm', 'in', 'ft'] },
+          unitsPerPt: { type: 'number', description: 'Custom calibrated real-world units per 1 PDF point.' },
+        },
+        required: ['action'],
+        additionalProperties: false,
+      },
+      async execute(input) {
+        const notReady = checkReady('pdf');
+        if (notReady) return notReady;
+        const { managePdfMeasurementsForAgent } = await import('./pdf-measure/mcp-bridge');
+        const result = await managePdfMeasurementsForAgent(
+          input as unknown as Parameters<typeof managePdfMeasurementsForAgent>[0],
+        );
+        return ok({ ok: true, ...result });
+      },
+    },
+    {
       name: 'get_selection',
       description:
         'Read the current user selection in the open document. Returns the selection type ("none" when nothing ' +
@@ -505,6 +559,7 @@ export function buildTools(): WebMcpTool[] {
             ? (EXPORT_FORMATS_BY_KIND[docType] ?? [...SAVE_EXTENSIONS])
             : [...SAVE_EXTENSIONS],
           recommendedReadTool: docType ? (READ_TOOL_BY_KIND[docType] ?? null) : null,
+          ...(docType === 'pdf' ? { measurementCount: getPdfMeasureSession().measurements.length } : {}),
         });
       },
     },
