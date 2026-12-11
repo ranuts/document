@@ -269,11 +269,21 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
         if (needsSnap && snapEnabled && reqId === snapInitRequestId) {
           const { createPdfVectorSnapProvider } = await import('./snap');
-          if (disposed || !snapEnabled || reqId !== snapInitRequestId || getPdfMeasureSession().sessionId !== targetSessionId) {
+          if (
+            disposed ||
+            !snapEnabled ||
+            reqId !== snapInitRequestId ||
+            getPdfMeasureSession().sessionId !== targetSessionId
+          ) {
             return;
           }
           const provider = await createPdfVectorSnapProvider(bytes);
-          if (disposed || !snapEnabled || reqId !== snapInitRequestId || getPdfMeasureSession().sessionId !== targetSessionId) {
+          if (
+            disposed ||
+            !snapEnabled ||
+            reqId !== snapInitRequestId ||
+            getPdfMeasureSession().sessionId !== targetSessionId
+          ) {
             provider.dispose();
             return;
           }
@@ -753,7 +763,9 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       hideLoupe();
       return;
     }
-    const localPt = snapped ? pagePtToStage(snapped, snapshot) : { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+    const localPt = snapped
+      ? pagePtToStage(snapped, snapshot)
+      : { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
     const scaleX = viewerCanvas.width / rect.width;
     const scaleY = viewerCanvas.height / rect.height;
     const zoomFactor = 4;
@@ -799,10 +811,8 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     }
 
     const offset = 22;
-    const left =
-      ev.clientX + offset + size > window.innerWidth - 8 ? ev.clientX - offset - size : ev.clientX + offset;
-    const top =
-      ev.clientY - offset - size < 8 ? ev.clientY + offset : ev.clientY - offset - size;
+    const left = ev.clientX + offset + size > window.innerWidth - 8 ? ev.clientX - offset - size : ev.clientX + offset;
+    const top = ev.clientY - offset - size < 8 ? ev.clientY + offset : ev.clientY - offset - size;
     loupe.style.left = `${left}px`;
     loupe.style.top = `${top}px`;
     loupe.style.borderColor = snapped ? (snapped.kind === 'endpoint' ? '#06b6d4' : '#f59e0b') : '#2563eb';

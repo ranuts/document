@@ -436,7 +436,8 @@ export async function extractMeasurementsFromPdf(
         const vArr = ctx.lookup(annot.get(PDFName.of('Vertices')));
         const pts = toPagePoints(readPdfNumbers(vArr instanceof PDFArray ? vArr : undefined, ctx));
         if (pts.length >= 2) {
-          const isAngle = (subj.toLowerCase() === 'angle' || nm.startsWith(`${RANUTS_NM_PREFIX}angle-`)) && pts.length === 3;
+          const isAngle =
+            (subj.toLowerCase() === 'angle' || nm.startsWith(`${RANUTS_NM_PREFIX}angle-`)) && pts.length === 3;
           measurements.push({ kind: isAngle ? 'angle' : 'distance', points: pts });
         }
       }
