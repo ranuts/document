@@ -22,6 +22,7 @@ import 'ranui/button';
 import 'ranui/card';
 import { initWebMcp } from './lib/web-mcp';
 import { createAgentEntry } from './lib/agent-entry';
+import { createPdfMeasureEntry } from './lib/pdf-measure/entry';
 import { hasUnsavedChanges, installUnsavedChangesGuard } from './lib/unsaved-guard';
 import { initDocumentHistory } from './lib/history';
 import './styles/base.css';
@@ -115,6 +116,7 @@ const documentUrl = file || src;
 const isReadonly = parseReadonly(readonly);
 // A discoverable product entry; shared URL flags never opt a user in.
 const agentEntry = createAgentEntry();
+createPdfMeasureEntry();
 const toggleAgentPanelLazy = (): void => agentEntry.toggle();
 (window as unknown as { __toggleAgentPanel?: () => void }).__toggleAgentPanel = toggleAgentPanelLazy;
 window.addEventListener('message', (event: MessageEvent) => {
