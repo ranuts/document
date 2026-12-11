@@ -22,6 +22,7 @@ it.each(['answer', 'routing'] as const)('can ask again after stopping SDK %s gen
     },
     getFinishReason: () => 'stop',
     getCurRoundDecodingTotalTokens: () => 1,
+    getCurRoundCompletionTotalTokens: () => 1,
     getCurRoundPrefillTotalTokens: () => 1,
     getCurRoundPrefillTokensPerSec: () => 1,
     getCurRoundDecodingTokensPerSec: () => 1,

@@ -22,7 +22,7 @@
     "prepare": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "marked": "18.4.0",
+    "marked": "18.4.1",
     "ranui": "0.5.7",
     "ranuts": "0.5.8"
   },

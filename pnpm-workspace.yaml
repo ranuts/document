@@ -5,7 +5,7 @@ minimumReleaseAgeExclude:
   - ranuts
   - '@alixex/ranview@0.2.2'
 patchedDependencies:
-  '@mlc-ai/web-llm@0.2.85': patches/@mlc-ai__web-llm@0.2.85.patch
+  '@mlc-ai/web-llm@0.2.89': patches/@mlc-ai__web-llm@0.2.89.patch
   '@wllama/wllama@3.6.1': patches/@wllama__wllama@3.6.1.patch
 # Security fixes for transitive dependencies; remove when upstream ranges
 # select patched releases (KaTeX currently remains on Mermaid's 0.16 range).
