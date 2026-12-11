@@ -49,3 +49,7 @@ Sim. Adicione comentários e anotações de texto livre e salve como um PDF que 
 ### Dá para reescrever o texto de um PDF existente como num documento do Word?
 
 Não como texto que flui livremente — o PDF tem layout fixo. Aqui dá para ler, comentar e anotar; para mudar a redação, abra o DOCX/XLSX original e exporte um novo PDF.
+
+### Posso medir distâncias, áreas e ângulos em um PDF?
+
+Sim. Abra o botão de régua na barra lateral do editor de PDF para calibrar uma escala ou escolher proporções arquitetônicas (`1:1` – `1:500`), medir distâncias/polilinhas, áreas/perímetros de polígonos e ângulos de 3 pontos com snap vetorial de extremidades/pontos médios e lupa 4×. Ao salvar ou exportar o PDF, as medições são gravadas como anotações padrão ISO 32000-1 §12.9 (`/Measure` + aparência) e restauradas automaticamente ao reabrir.
