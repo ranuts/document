@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LanguageCode, setLanguage } from '@ranuts/shared/i18n';
 import { createPdfMeasureOverlay } from '../../lib/pdf-measure/overlay';
 
 function pointerEvent(type: string, init: Partial<PointerEventInit> & { pointerId?: number } = {}): Event {
@@ -18,6 +19,7 @@ function pointerEvent(type: string, init: Partial<PointerEventInit> & { pointerI
 
 describe('PDF measurement toolbar docking and dragging', () => {
   afterEach(() => {
+    setLanguage(LanguageCode.EN);
     document.body.innerHTML = '';
     document.head.innerHTML = '';
     vi.restoreAllMocks();
@@ -119,6 +121,25 @@ describe('PDF measurement toolbar docking and dragging', () => {
     for (const token of referenced) {
       expect(defined.has(token), `Undefined ranui token in PDF measurement overlay: ${token}`).toBe(true);
     }
+
+    ctrl.dispose();
+  });
+
+  it('localizes toolbar labels and reacts to live language switches', async () => {
+    setLanguage(LanguageCode.EN);
+    const ctrl = createPdfMeasureOverlay();
+    ctrl.open();
+
+    const distBtn = document.querySelector<HTMLButtonElement>('button[data-measure-mode="distance"]')!;
+    const doneBtn = document.querySelector<HTMLButtonElement>('.pdf-measure-done')!;
+    expect(distBtn.textContent).toBe('Distance');
+    expect(doneBtn.textContent).toBe('Done');
+
+    setLanguage(LanguageCode.ZH);
+    await vi.waitFor(() => {
+      expect(distBtn.textContent).toBe('测距');
+      expect(doneBtn.textContent).toBe('完成');
+    });
 
     ctrl.dispose();
   });
