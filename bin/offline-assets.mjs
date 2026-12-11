@@ -15,6 +15,19 @@ function isOnlineOnly(source) {
   );
 }
 
+// ranui ships ~80 per-icon / per-spinner dynamic chunks; precache only the small set
+// the app shell and controls can display offline, leaving the rest to runtime caching.
+const USED_RANUI_DYNAMIC_ASSET =
+  /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)ranui\/dist\/(?:chunks|pure)\/(?:circle-spin|loading|loading-scene|chevron-down|close|close-circle|close-circle-fill|search|check|check-circle|check-circle-fill|warning-circle|warning-circle-fill|info-circle|info-circle-fill)(?:-[A-Za-z0-9_-]+)?\.js$/;
+
+function isUnusedRanuiDynamicAsset(source) {
+  const normalized = '/' + source;
+  if (!/\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)ranui\/dist\/(?:chunks|pure)\//.test(normalized)) {
+    return false;
+  }
+  return !USED_RANUI_DYNAMIC_ASSET.test(normalized);
+}
+
 // Match source identities, never emitted hashes or arbitrary page-supplied URLs.
 function capabilityFor(source) {
   if (/\/wllama-count\/native\/compat\//.test(source)) return 'cpu-compat';
@@ -22,7 +35,13 @@ function capabilityFor(source) {
   if (/\/node_modules\/@wllama\/wllama-compat\//.test('/' + source)) return 'wllama-compat';
   if (/\/node_modules\/@wllama\/wllama\//.test('/' + source)) return 'wllama';
   if (/\/node_modules\/@mlc-ai\/web-llm\//.test('/' + source)) return 'webgpu';
-  if (/\/node_modules\/pdfjs-dist\//.test('/' + source) || source.endsWith('/pdf-reference-reader.ts')) return 'pdf';
+  if (
+    /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)pdfjs-dist\//.test('/' + source) ||
+    /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)pdf-lib\//.test('/' + source) ||
+    source.endsWith('/pdf-reference-reader.ts') ||
+    /(?:^|\/)lib\/pdf-measure\/(?:overlay|pdf-persist|snap|mcp-bridge)\.ts$/.test(source)
+  )
+    return 'pdf';
 }
 
 /** Follow edges within one capability; shared UI cycles never pull other engines in. */
@@ -40,7 +59,7 @@ function collectAssets(manifest, roots, assetOwners, allowed, owner) {
     const chunk = manifest[key];
     if (!chunk) throw new Error(`Missing offline manifest dependency: ${key}`);
     const source = chunk.src ?? key;
-    if (isOnlineOnly(source)) return;
+    if (isOnlineOnly(source) || isUnusedRanuiDynamicAsset(source)) return;
     const capability = capabilityFor(source);
     if (capability && capability !== owner) return;
     if (allowed && !allowed.has(key)) return;

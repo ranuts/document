@@ -86,17 +86,27 @@ it('partitions actual capability graphs without downloading unrelated emitted pa
       file: 'assets/pdf.js',
       assets: ['assets/pdf.worker-test.mjs'],
     };
+    graph['editor.html'].dynamicImports.push('lib/pdf-measure/pdf-persist.ts', 'lib/pdf-measure/overlay.ts');
+    graph['lib/pdf-measure/pdf-persist.ts'] = { file: 'assets/pdf-persist.js' };
+    graph['lib/pdf-measure/overlay.ts'] = { file: 'assets/pdf-overlay.js' };
     graph.reference = { file: 'assets/reference.js' };
     await writeFile(join(dir, '.vite', 'manifest.json'), JSON.stringify(graph));
     await stampOfflineAssets(dir);
     const { core, capabilities } = lists(await readFile(join(dir, 'sw.js'), 'utf8'));
     expect(core).toContain('/assets/reference.js');
     expect(core).not.toContain('/assets/cpu.wasm');
+    expect(core).not.toContain('/assets/pdf-persist.js');
+    expect(core).not.toContain('/assets/pdf-overlay.js');
     expect(core).toContain('/assets/history-search.worker-test.js');
     expect(capabilities.webgpu).toEqual(['/assets/gpu.js', '/assets/webllm.worker-test.js']);
     expect(capabilities.cpu).toEqual(['/assets/cpu-url.js', '/assets/cpu.js', '/assets/cpu.wasm']);
     expect(capabilities['cpu-compat']).toEqual(['/assets/compat-url.js', '/assets/compat.wasm']);
-    expect(capabilities.pdf).toEqual(['/assets/pdf.js', '/assets/pdf.worker-test.mjs']);
+    expect(capabilities.pdf).toEqual([
+      '/assets/pdf-overlay.js',
+      '/assets/pdf-persist.js',
+      '/assets/pdf.js',
+      '/assets/pdf.worker-test.mjs',
+    ]);
     expect(JSON.stringify({ core, capabilities })).not.toContain('/assets/engine.js');
     expect(JSON.stringify({ core, capabilities })).not.toContain('private.docx');
   } finally {
@@ -141,10 +151,18 @@ it('excludes online-only dynamic dependencies (pwa-install, anthropic sdk) from 
     graph['lib/agent-plugin/agent-plugin.ts'].dynamicImports.push('node_modules/@anthropic-ai/sdk/index.mjs');
     graph['node_modules/@khmyznikov/pwa-install/dist/pwa-install.es.js'] = { file: 'assets/pwa-install.es.js' };
     graph['node_modules/@anthropic-ai/sdk/index.mjs'] = { file: 'assets/anthropic-sdk.js' };
+    graph['editor.html'].dynamicImports.push(
+      'node_modules/ranui/dist/chunks/pacman-abc12345.js',
+      'node_modules/ranui/dist/chunks/circle-spin-abc12345.js',
+    );
+    graph['node_modules/ranui/dist/chunks/pacman-abc12345.js'] = { file: 'assets/pacman.js' };
+    graph['node_modules/ranui/dist/chunks/circle-spin-abc12345.js'] = { file: 'assets/circle-spin.js' };
     await writeFile(join(dir, '.vite', 'manifest.json'), JSON.stringify(graph));
     const assets = await stampOfflineAssets(dir);
     expect(assets).not.toContain('/assets/pwa-install.es.js');
     expect(assets).not.toContain('/assets/anthropic-sdk.js');
+    expect(assets).not.toContain('/assets/pacman.js');
+    expect(assets).toContain('/assets/circle-spin.js');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
