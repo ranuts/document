@@ -49,3 +49,7 @@ Ja. Kommentare und freie Textanmerkungen hinzufügen und als PDF speichern, das 
 ### Kann ich den Text eines vorhandenen PDFs wie in Word umschreiben?
 
 Nicht als frei fließenden Text — PDF hat ein festes Layout. Lesen, kommentieren und anmerken geht hier; um den Wortlaut zu ändern, öffnen Sie die ursprüngliche DOCX/XLSX und exportieren daraus ein neues PDF.
+
+### Kann ich Strecken, Flächen und Winkel in einem PDF messen?
+
+Ja. Öffnen Sie das Lineal-Symbol in der Seitenleiste des PDF-Editors für Zwei-Punkt-Kalibrierung oder Architekturmaßstäbe (`1:1` – `1:500`), Strecken-/Polylinien-, Flächen-/Umfangs- und 3-Punkt-Winkelmessungen mit Vektor-Endpunkt-/Mittelpunktfang und 4×-Lupe. Beim Speichern oder Exportieren werden die Messungen als normgerechte ISO-32000-1-§12.9-Anmerkungen (`/Measure` + Erscheinungsbild) eingebettet und beim erneuten Öffnen automatisch wiederhergestellt.

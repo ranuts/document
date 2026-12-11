@@ -23,7 +23,7 @@
     "Lokale Bearbeitung",
     "kein Konto",
     "Offline mit zwischengespeicherten Ressourcen",
-    ".docx .xlsx .pptx .csv"
+    ".docx .xlsx .pptx .csv .pdf"
   ],
   "docwin": {
     "file": "report.docx",
@@ -70,7 +70,7 @@
           "href": "/de/open/pdf",
           "ext": ".pdf",
           "name": "PDF öffnen",
-          "desc": "Lesen, kommentieren, anmerken — und wieder speichern."
+          "desc": "Lokal lesen, kommentieren und Strecken, Flächen & Winkel mit Maßstabskalibrierung und Vektorfang messen — als Standard-PDF-Anmerkungen speichern."
         },
         {
           "href": "/de/open/odt",
@@ -229,6 +229,14 @@
       {
         "href": "/de/convert/xlsx-to-csv",
         "label": "XLSX → CSV"
+      },
+      {
+        "href": "/de/embed-document-editor",
+        "label": "Embed-API"
+      },
+      {
+        "href": "/de/webmcp-document-editor",
+        "label": "WebMCP"
       },
       {
         "href": "https://github.com/ranuts/document",
