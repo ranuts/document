@@ -19,9 +19,9 @@ appDescription: 'Agentes do navegador abrem, leem, convertem e exportam document
 3. Peça ao agente de IA do seu navegador para abrir, ler, converter ou exportar um documento.
 4. As ferramentas WebMCP editam e convertem localmente, mas um agente do navegador pode receber texto ou arquivos exportados e enviá-los ao seu próprio serviço de IA. Confira a política de dados do agente antes de compartilhar conteúdo confidencial.
 
-Para um agente de IA, a maioria dos apps web é opaca. Ele vê uma página de botões e precisa adivinhar qual converte um arquivo, torcendo para o clique acertar. O WebMCP — uma proposta do W3C Web Machine Learning Community Group — permite que uma página pule isso por completo, declarando o que sabe fazer como ferramentas estruturadas e chamáveis, com entradas tipadas. Este editor declara onze delas.
+Para um agente de IA, a maioria dos apps web é opaca. Ele vê uma página de botões e precisa adivinhar qual converte um arquivo, torcendo para o clique acertar. O WebMCP — uma proposta do W3C Web Machine Learning Community Group — permite que uma página pule isso por completo, declarando o que sabe fazer como ferramentas estruturadas e chamáveis, com entradas tipadas. Este editor declara treze delas.
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. As ferramentas WebMCP editam e convertem localmente, mas um agente do navegador pode receber texto ou arquivos exportados e enviá-los ao seu próprio serviço de IA. Confira a política de dados do agente antes de compartilhar conteúdo confidencial.
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. As ferramentas WebMCP editam e convertem localmente, mas um agente do navegador pode receber texto ou arquivos exportados e enviá-los ao seu próprio serviço de IA. Confira a política de dados do agente antes de compartilhar conteúdo confidencial.
 
 Desativado por padrão · Só este navegador. [Como usar](/pt/ai-document-assistant). O app que incorpora o editor pode receber arquivos exportados e enviá-los conforme sua própria política.
 
@@ -35,7 +35,7 @@ Uma proposta do W3C Web Machine Learning Community Group que permite a uma pági
 
 ### Quais ferramentas este editor registra?
 
-Onze: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly e get_document_state. Elas cobrem abrir a partir de uma URL ou de bytes, criar um documento novo, exportar ou converter, ler conteúdo em Word/Excel/PowerPoint/PDF e a seleção atual, alternar somente leitura e informar o estado atual.
+Treze: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly e get_document_state. Elas cobrem abrir a partir de uma URL ou de bytes, criar um documento novo, exportar ou converter, ler conteúdo em Word/Excel/PowerPoint/PDF e a seleção atual, alternar somente leitura e informar o estado atual.
 
 ### Quais navegadores dão suporte?
 

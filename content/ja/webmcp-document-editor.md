@@ -19,9 +19,9 @@ appDescription: 'ブラウザエージェントは WebMCP で文書をローカ�
 3. ブラウザの AI エージェントに、ドキュメントを開く・読む・変換する・書き出すよう依頼します。
 4. WebMCP ツールの編集と変換はローカルですが、ブラウザエージェントは文書のテキストや書き出したファイルを取得し、自身の AI サービスに送信する可能性があります。機密情報を渡す前にエージェントのデータ方針を確認してください。
 
-多くのウェブアプリは、AI エージェントから見ると不透明です。ボタンの並んだページが見えるだけで、どれがファイルを変換するのかを推測し、クリックが当たったことを祈るしかありません。WebMCP——W3C Web Machine Learning Community Group の提案——は、ページが自分にできることを型付きの入力を持つ構造化されたツールとして宣言できるようにし、その推測をまるごと省きます。このエディタは 11 個のツールを宣言します。
+多くのウェブアプリは、AI エージェントから見ると不透明です。ボタンの並んだページが見えるだけで、どれがファイルを変換するのかを推測し、クリックが当たったことを祈るしかありません。WebMCP——W3C Web Machine Learning Community Group の提案——は、ページが自分にできることを型付きの入力を持つ構造化されたツールとして宣言できるようにし、その推測をまるごと省きます。このエディタは 13 個のツールを宣言します。
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. WebMCP ツールの編集と変換はローカルですが、ブラウザエージェントは文書のテキストや書き出したファイルを取得し、自身の AI サービスに送信する可能性があります。機密情報を渡す前にエージェントのデータ方針を確認してください。
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. WebMCP ツールの編集と変換はローカルですが、ブラウザエージェントは文書のテキストや書き出したファイルを取得し、自身の AI サービスに送信する可能性があります。機密情報を渡す前にエージェントのデータ方針を確認してください。
 
 初期設定はオフ · このブラウザのみ. [使い方](/ja/ai-document-assistant). 埋め込み先のアプリは書き出したファイルを受け取り、独自の方針でアップロードできます。
 
@@ -35,7 +35,7 @@ W3C Web Machine Learning Community Group の提案で、ウェブページが構
 
 ### このエディタはどのツールを登録しますか？
 
-11 個です: open_document_url、open_document_buffer、create_document、save_document、get_document_text、get_range、get_presentation_text、get_pdf_text、get_selection、set_readonly、get_document_state。URL からもバイト列からも開ける、新規作成、書き出しや変換、Word/Excel/PowerPoint/PDF の内容と現在の選択範囲の読み取り、読み取り専用の切り替え、現在の状態の報告をカバーします。
+13 個です: open_document_url、open_document_buffer、create_document、save_document、get_document_text、get_range、get_presentation_text、get_pdf_text、get_selection、set_readonly、get_document_state。URL からもバイト列からも開ける、新規作成、書き出しや変換、Word/Excel/PowerPoint/PDF の内容と現在の選択範囲の読み取り、読み取り専用の切り替え、現在の状態の報告をカバーします。
 
 ### どのブラウザが対応していますか？
 

@@ -19,9 +19,9 @@ appDescription: '브라우저 에이전트는 WebMCP로 문서를 로컬에서 �
 3. 브라우저의 AI 에이전트에게 문서를 열거나 읽거나 변환하거나 내보내 달라고 요청합니다.
 4. WebMCP 도구의 편집과 변환은 로컬에서 실행되지만, 브라우저 에이전트는 문서 텍스트나 내보낸 파일을 받아 자신의 AI 서비스에 보낼 수 있습니다. 기밀 내용을 공유하기 전에 에이전트의 데이터 정책을 확인하세요.
 
-대부분의 웹 앱은 AI 에이전트에게 불투명합니다. 버튼이 늘어선 페이지가 보일 뿐이라 어느 것이 파일을 변환하는지 추측하고, 클릭이 제대로 들어갔기를 바라야 합니다. W3C Web Machine Learning Community Group의 제안인 WebMCP는, 페이지가 자신이 할 수 있는 일을 타입이 붙은 입력을 가진 구조화된 호출 가능 도구로 선언하게 해 그 추측을 통째로 없앱니다. 이 편집기는 열한 개를 선언합니다.
+대부분의 웹 앱은 AI 에이전트에게 불투명합니다. 버튼이 늘어선 페이지가 보일 뿐이라 어느 것이 파일을 변환하는지 추측하고, 클릭이 제대로 들어갔기를 바라야 합니다. W3C Web Machine Learning Community Group의 제안인 WebMCP는, 페이지가 자신이 할 수 있는 일을 타입이 붙은 입력을 가진 구조화된 호출 가능 도구로 선언하게 해 그 추측을 통째로 없앱니다. 이 편집기는 열세 개를 선언합니다.
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. WebMCP 도구의 편집과 변환은 로컬에서 실행되지만, 브라우저 에이전트는 문서 텍스트나 내보낸 파일을 받아 자신의 AI 서비스에 보낼 수 있습니다. 기밀 내용을 공유하기 전에 에이전트의 데이터 정책을 확인하세요.
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. WebMCP 도구의 편집과 변환은 로컬에서 실행되지만, 브라우저 에이전트는 문서 텍스트나 내보낸 파일을 받아 자신의 AI 서비스에 보낼 수 있습니다. 기밀 내용을 공유하기 전에 에이전트의 데이터 정책을 확인하세요.
 
 AI 도우미는 기본적으로 꺼져 있습니다. 편집기에서 켜고 다운로드나 서비스 연결을 직접 시작하세요. 임베드 호스트는 내보낸 파일을 받아 자체 정책에 따라 업로드할 수 있습니다.
 
@@ -35,7 +35,7 @@ W3C Web Machine Learning Community Group의 제안으로, 웹 페이지가 구�
 
 ### 이 편집기는 어떤 도구를 등록하나요?
 
-열한 개입니다: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. URL이나 바이트에서 열기, 새 문서 만들기, 내보내기와 변환, Word/Excel/PowerPoint/PDF 내용 및 현재 선택 영역 읽기, 읽기 전용 전환, 현재 상태 보고를 다룹니다.
+열세 개입니다: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. URL이나 바이트에서 열기, 새 문서 만들기, 내보내기와 변환, Word/Excel/PowerPoint/PDF 내용 및 현재 선택 영역 읽기, 읽기 전용 전환, 현재 상태 보고를 다룹니다.
 
 ### 어떤 브라우저가 지원하나요?
 

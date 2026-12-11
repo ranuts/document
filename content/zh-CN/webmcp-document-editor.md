@@ -19,9 +19,9 @@ appDescription: '浏览器代理可通过 WebMCP 工具在本地打开、读取�
 3. 让浏览器的 AI 助手打开、读取、转换或导出文档。
 4. WebMCP 工具在本地编辑和转换，但浏览器代理可以获取文档文本或导出文件，并可能发送给自己的 AI 服务。处理机密内容前，请确认代理的数据策略。
 
-大多数网页应用对 AI 助手来说是不透明的。它看到的是一堆按钮，只能猜哪个是转换，然后祈祷点对了。WebMCP——W3C Web Machine Learning 社区组的提案——让网页把自己能做的事直接声明成带类型输入的、可调用的结构化工具，从而绕开这一整套猜测。这个编辑器声明了十一个。
+大多数网页应用对 AI 助手来说是不透明的。它看到的是一堆按钮，只能猜哪个是转换，然后祈祷点对了。WebMCP——W3C Web Machine Learning 社区组的提案——让网页把自己能做的事直接声明成带类型输入的、可调用的结构化工具，从而绕开这一整套猜测。这个编辑器声明了十三个。
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. WebMCP 工具在本地编辑和转换，但浏览器代理可以获取文档文本或导出文件，并可能发送给自己的 AI 服务。处理机密内容前，请确认代理的数据策略。
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. WebMCP 工具在本地编辑和转换，但浏览器代理可以获取文档文本或导出文件，并可能发送给自己的 AI 服务。处理机密内容前，请确认代理的数据策略。
 
 默认关闭 · 仅此浏览器. [使用说明](/zh-CN/ai-document-assistant). 嵌入宿主可以接收导出文件，并按自己的策略上传。
 
@@ -35,7 +35,7 @@ W3C Web Machine Learning 社区组的一项提案，让网页注册结构化工�
 
 ### 这个编辑器注册了哪些工具？
 
-十一个：open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state。覆盖从 URL 或字节打开、新建文档、导出或转换、读取 Word/Excel/PowerPoint/PDF 内容与当前选区、切换只读，以及报告当前状态。
+十三个：open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state。覆盖从 URL 或字节打开、新建文档、导出或转换、读取 Word/Excel/PowerPoint/PDF 内容与当前选区、切换只读，以及报告当前状态。
 
 ### 哪些浏览器支持？
 

@@ -19,13 +19,13 @@ appDescription: 'Los agentes del navegador abren, leen, convierten y exportan do
 3. Pide al agente de IA de tu navegador que abra, lea, convierta o exporte un documento.
 4. Las herramientas WebMCP editan y convierten localmente, pero un agente del navegador puede recibir texto o archivos exportados y enviarlos a su propio servicio de IA. Revisa su política de datos antes de compartir contenido confidencial.
 
-Para un agente de IA, la mayoría de las aplicaciones web son opacas. Ve una página de botones y tiene que adivinar cuál convierte un archivo, y luego confiar en que el clic haya acertado. WebMCP — una propuesta del W3C Web Machine Learning Community Group — permite a una página saltarse eso por completo declarando lo que sabe hacer como herramientas estructuradas y llamables, con entradas tipadas. Este editor declara once.
+Para un agente de IA, la mayoría de las aplicaciones web son opacas. Ve una página de botones y tiene que adivinar cuál convierte un archivo, y luego confiar en que el clic haya acertado. WebMCP — una propuesta del W3C Web Machine Learning Community Group — permite a una página saltarse eso por completo declarando lo que sabe hacer como herramientas estructuradas y llamables, con entradas tipadas. Este editor declara trece.
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. Las herramientas WebMCP editan y convierten localmente, pero un agente del navegador puede recibir texto o archivos exportados y enviarlos a su propio servicio de IA. Revisa su política de datos antes de compartir contenido confidencial.
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. Las herramientas WebMCP editan y convierten localmente, pero un agente del navegador puede recibir texto o archivos exportados y enviarlos a su propio servicio de IA. Revisa su política de datos antes de compartir contenido confidencial.
 
 Desactivado por defecto · Solo este navegador. [Cómo usarlo](/es/ai-document-assistant). La aplicación anfitriona puede recibir archivos exportados y subirlos según su propia política.
 
-Hay dos límites deliberados. Las herramientas solo se registran cuando el editor es la página de nivel superior: un iframe de otro origen necesitaría que la página que lo integra concediera `allow="tools"`, lo que choca con el sentido de la integración, así que los editores integrados se controlan con la API postMessage. Y cada formato expone lo que el motor admite: `get_document_text` lee documentos de texto, `get_range` lee rangos de celdas, `get_presentation_text` lee texto de diapositivas (sin gráficos, imágenes ni notas) y `get_pdf_text` lee texto seleccionable de una página PDF (sin OCR en escaneos).
+Hay dos límites deliberados. Las herramientas solo se registran cuando el editor es la página de nivel superior: un iframe de otro origen necesitaría que la página que lo integra ctrecediera `allow="tools"`, lo que choca con el sentido de la integración, así que los editores integrados se controlan con la API postMessage. Y cada formato expone lo que el motor admite: `get_document_text` lee documentos de texto, `get_range` lee rangos de celdas, `get_presentation_text` lee texto de diapositivas (sin gráficos, imágenes ni notas) y `get_pdf_text` lee texto seleccionable de una página PDF (sin OCR en escaneos).
 
 ## Preguntas frecuentes
 
@@ -35,7 +35,7 @@ Una propuesta del W3C Web Machine Learning Community Group que permite a una pá
 
 ### ¿Qué herramientas registra este editor?
 
-Once: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly y get_document_state. Cubren abrir desde una URL o desde bytes, crear un documento nuevo, exportar o convertir, leer contenido en Word/Excel/PowerPoint/PDF y la selección actual, alternar el modo de solo lectura e informar del estado actual.
+Trece: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly y get_document_state. Cubren abrir desde una URL o desde bytes, crear un documento nuevo, exportar o convertir, leer contenido en Word/Excel/PowerPoint/PDF y la selección actual, alternar el modo de solo lectura e informar del estado actual.
 
 ### ¿Qué navegadores lo admiten?
 
