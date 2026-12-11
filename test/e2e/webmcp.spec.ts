@@ -65,6 +65,8 @@ test.describe('WebMCP tools (real editor)', () => {
       'get_range',
       'get_presentation_text',
       'get_pdf_text',
+      'get_pdf_measurements',
+      'manage_pdf_measurements',
       'get_selection',
       'set_readonly',
       'get_document_state',
