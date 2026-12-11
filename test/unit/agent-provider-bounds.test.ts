@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { fetchProviderJson, type ProviderHttpOptions } from '../../packages/agent-core/src/llm/provider-http';
 import { OpenAIProvider } from '../../packages/agent-core/src/llm/openai';

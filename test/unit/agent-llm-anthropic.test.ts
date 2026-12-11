@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APIUserAbortError } from '../../packages/agent-core/node_modules/@anthropic-ai/sdk';
 import {

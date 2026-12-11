@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const excelCellText = vi.hoisted(() => vi.fn(async (_cell: string, _text: string, _signal?: AbortSignal) => {}));

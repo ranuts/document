@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { assertExcelTextWritable } from '../../lib/agent-plugin/excel-text-preflight';
 function fixture() {

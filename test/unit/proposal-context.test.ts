@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { ProposalContext } from '../../lib/agent-plugin/ui/proposal-context';
 it('never substitutes a new editor target for an expired selected suggestion', () => {

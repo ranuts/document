@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { Blob } from 'node:buffer';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';

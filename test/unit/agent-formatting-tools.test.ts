@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
 import { setBoldTool, setParagraphAlignmentTool } from '../../lib/agent-plugin/formatting-tools';
 const state = vi.hoisted(() => ({ api: {} as Record<string, unknown>, readonly: false }));

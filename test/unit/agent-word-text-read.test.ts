@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { readWordBodyText } from '../../lib/agent-plugin/word-text-read';
 it('reads native emoji, tabs and paragraph ends instead of lossy SDK text', () => {

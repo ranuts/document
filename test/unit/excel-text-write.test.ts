@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { writeExcelLiteralText } from '../../lib/agent-plugin/excel-text-write';
 function fixture() {

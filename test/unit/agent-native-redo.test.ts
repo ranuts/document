@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { preserveNativeRedo, type RedoHistory } from '../../lib/agent-plugin/native-redo';
 function fixture() {

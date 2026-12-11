@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ engine: { unload: async () => undefined } }));

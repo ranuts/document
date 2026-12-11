@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { RequestScopePolicy, snapshotComposerContext } from '../../lib/agent-plugin/ui/request-scope';
 import type { ComposerContext } from '../../lib/agent-plugin/ui/composer-context';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SearchRequest } from '../../lib/agent-plugin/ui/history-search-model';
 

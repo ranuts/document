@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { guardExcelPasteCallbacks } from '../../lib/agent-plugin/excel-paste-guard';
 it('suppresses a captured font callback after cleanup and restores the native method', () => {

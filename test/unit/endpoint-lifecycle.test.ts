@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { EndpointConnection } from '../../lib/agent-plugin/ui/endpoint-lifecycle';
 import type { LLMProvider } from '@ranuts/agent-core/llm/types';

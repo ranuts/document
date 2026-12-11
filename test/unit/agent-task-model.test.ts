@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { resolveTaskModel, type TaskModelBinding } from '../../packages/agent-core/src/llm/task-model';
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
 import { CacheManager, ModelManager } from '../../packages/agent-core/node_modules/@wllama/wllama/esm/index.js';

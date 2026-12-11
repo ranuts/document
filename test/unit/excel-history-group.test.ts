@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { withExcelHistoryGroup } from '../../lib/agent-plugin/excel-history-group';
 const redo = vi.hoisted(() => ({ restore: vi.fn(), discard: vi.fn() }));

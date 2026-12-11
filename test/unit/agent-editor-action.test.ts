@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { withBlockingEditorAction } from '../../lib/agent-plugin/editor-action';
 

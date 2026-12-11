@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { getWllamaCompatibility } from '../../packages/agent-core/src/llm/wllama-compat-assets';
 

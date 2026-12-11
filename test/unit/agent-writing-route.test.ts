@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { resolveWritingRoute } from '../../packages/agent-core/src/llm/writing-route';
 

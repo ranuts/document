@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 const write = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../../lib/agent-plugin/excel-cell-write', () => ({ writeExcelRangeValues: write }));

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
 const prepare = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 vi.mock('../../lib/assistant-offline', () => ({ prepareAssistantOffline: prepare }));

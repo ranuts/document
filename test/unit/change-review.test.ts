@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { reviewCells, textDifference } from '../../lib/agent-plugin/ui/change-review';
 

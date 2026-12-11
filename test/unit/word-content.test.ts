@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { wordContent } from '../../lib/agent-plugin/word-content';
 it('derives readable native text for explicitly formatted headings, lists and emphasis', () => {

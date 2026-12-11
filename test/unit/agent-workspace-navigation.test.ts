@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { createWorkspaceNavigation } from '../../lib/agent-plugin/ui/workspace-navigation';
 it('keeps snapshots per conversation, forgets deleted entries and bounds retention', () => {

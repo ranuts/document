@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { CacheAPIStorage, selectWllamaStorage } from '../../packages/agent-core/src/llm/wllama-cache-storage';
 

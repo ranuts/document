@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { JsonTextStream } from '../../packages/agent-core/src/llm/json-text-stream';
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { budgetMessages } from '../../packages/agent-core/src/context-budget';
 import type { LLMMessage } from '@ranuts/agent-core/llm/types';

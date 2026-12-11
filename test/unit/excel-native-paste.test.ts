@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { pasteExcelText } from '../../lib/agent-plugin/excel-native-paste';
 function fixture() {
