@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { detectGPUAdapter, LocalInferenceProvider } from '../../packages/agent-core/src/llm/local';
 import type { LLMResponse, LocalLLMProvider } from '../../packages/agent-core/src/llm/types';

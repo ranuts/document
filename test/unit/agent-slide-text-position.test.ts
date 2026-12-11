@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { positionSlideText } from '../../lib/agent-plugin/slide-text-position';
 

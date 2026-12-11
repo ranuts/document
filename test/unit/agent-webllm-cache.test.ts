@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import { isModelCached, WebLLMProvider } from '../../packages/agent-core/src/llm/webllm';
 const sdk = vi.hoisted(() => ({ check: vi.fn().mockResolvedValue(true), construct: vi.fn() }));

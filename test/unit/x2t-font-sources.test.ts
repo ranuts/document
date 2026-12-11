@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { fontSources } from '../../lib/onlyoffice/guards/x2t-worker';
 

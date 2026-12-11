@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { readTaskModelPreferences, writeTaskModelPreference } from '../../lib/agent-plugin/ui/task-model-preferences';
 

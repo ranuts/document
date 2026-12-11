@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OllamaProvider } from '@ranuts/agent-core/llm/ollama';
 import { clearApiKey } from '@ranuts/agent-core/llm/keys';

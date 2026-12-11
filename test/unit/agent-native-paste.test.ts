@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import { pasteSlideText } from '../../lib/agent-plugin/native-paste';
 afterEach(() => vi.useRealTimers());

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { LoopbackProvider, validateLoopbackUrl } from '../../packages/agent-core/src/llm/loopback';
 import { createProvider } from '../../packages/agent-core/src/llm/factory';

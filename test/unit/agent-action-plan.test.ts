@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { parseActionPlan, generateActionPlan } from '../../packages/agent-core/src/llm/action-plan';
 

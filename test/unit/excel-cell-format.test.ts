@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { captureExcelCellFormat } from '../../lib/agent-plugin/excel-cell-format';
 it('restores the captured cell even after the active destination changes', () => {

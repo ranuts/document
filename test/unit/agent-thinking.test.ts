@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { stripEmptyThinkingPrefix, stripThinkingPrefix } from '@ranuts/agent-core/llm/thinking';
 

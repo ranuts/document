@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { withExcelTextFormat } from '../../lib/agent-plugin/excel-text-transaction';
 function fixture() {

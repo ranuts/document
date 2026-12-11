@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { completionStream } from './lib/webllm-fixture';
 import { expect, it, vi } from 'vitest';
 import { WebLLMProvider } from '../../packages/agent-core/src/llm/webllm';

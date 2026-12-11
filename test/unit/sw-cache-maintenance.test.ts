@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Exercise the shipped worker in its own global scope, including waitUntil.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

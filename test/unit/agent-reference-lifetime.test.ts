@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { withReferenceAbort } from '../../lib/agent-plugin/references/reference-lifetime';
 it('releases a stalled lazy dependency at the deadline and ignores late completion', async () => {
