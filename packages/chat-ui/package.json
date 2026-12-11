@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "marked": "18.4.1",
-    "ranui": "0.5.7",
+    "ranui": "1.0.0",
     "ranuts": "0.5.8"
   },
   "devDependencies": {
