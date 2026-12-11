@@ -18,7 +18,7 @@ import { LanguageCode, SHELL_LOCALES } from '@ranuts/shared/i18n';
  * silent -- `t()` falls back to English, which reads like a translation
  * somebody chose rather than one nobody wrote.
  *
- * CLAUDE.md and the README both say all seven tables are complete. This is
+ * AGENTS.md and the README both say all seven tables are complete. This is
  * what makes that true rather than aspirational, and it is the check a new UI
  * string has to pass: add it to en, and this fails until the other six have it.
  *

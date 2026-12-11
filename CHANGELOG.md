@@ -9,6 +9,14 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- PDF measurement tool: open the ruler from the PDF editor sidebar to calibrate
+  a custom scale or pick an architectural ratio (`1:1` – `1:500`), measure
+  distances/polylines, polygon areas/perimeters, and 3-point angles with vector
+  endpoint/midpoint snapping and a 4× magnifier loupe. Exporting as PDF embeds
+  standard ISO 32000-1 §12.9 measurement annotations (`/Measure` + appearance
+  streams) that render in Chrome, Preview, and Acrobat and reload automatically
+  when reopened ([#341](https://github.com/ranuts/document/pull/341),
+  [#342](https://github.com/ranuts/document/pull/342)).
 - WebMCP browser-agent tools now cover reading all document families and the
   current selection: `get_range` (spreadsheets), `get_presentation_text` (slides),
   `get_pdf_text` (selectable PDF page text), and `get_selection`. `get_document_state`
