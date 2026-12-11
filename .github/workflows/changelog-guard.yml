@@ -1,0 +1,107 @@
+name: Changelog Guard
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - labeled
+      - unlabeled
+      - reopened
+
+permissions:
+  pull-requests: read
+  contents: read
+
+jobs:
+  changelog-guard:
+    if: github.repository == 'ranuts/document'
+    runs-on: ubuntu-latest
+    name: Changelog Guard
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check process log and index updates
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module -e '
+          import { execFileSync } from "node:child_process";
+          import { readFileSync } from "node:fs";
+
+          const title = process.env.PR_TITLE || "";
+          const labels = JSON.parse(process.env.PR_LABELS || "[]");
+          const base = process.env.BASE_SHA;
+          const head = process.env.HEAD_SHA;
+
+          const files = execFileSync("git", ["diff", "--name-only", `${base}...${head}`], {
+            encoding: "utf8",
+          })
+            .split("\n")
+            .filter(Boolean);
+
+          const changelogEntries = files.filter((f) => /^docs\/changelogs\/\d{4}-\d{2}-\d{2}-.+\.md$/.test(f));
+          const touchedIndex = files.includes("docs/changelogs/README.md");
+
+          // Always validate any new/edited process log in this PR.
+          if (changelogEntries.length > 0) {
+            const readme = readFileSync("docs/changelogs/README.md", "utf8");
+            const requiredHeadings = [
+              "## Context",
+              "## Thinking and evaluation",
+              "## Approach",
+              "## Problems and fixes",
+              "## Verification",
+              "## Leftovers",
+            ];
+            for (const entry of changelogEntries) {
+              const name = entry.split("/").pop();
+              if (!readme.includes(name)) {
+                console.error(`Process log ${entry} is not indexed in docs/changelogs/README.md`);
+                process.exit(1);
+              }
+              const body = readFileSync(entry, "utf8");
+              const missing = requiredHeadings.filter((h) => !body.includes(h));
+              if (missing.length > 0) {
+                console.error(`Process log ${entry} is missing required sections: ${missing.join(", ")}`);
+                process.exit(1);
+              }
+            }
+          }
+
+          if (labels.includes("skip-changelog")) {
+            console.log("Skipped via skip-changelog label.");
+            process.exit(0);
+          }
+
+          if (/^(docs|style|test|ci)(\([^)]+\))?!?:/.test(title)) {
+            console.log(`Skipped for non-product PR type: ${title}`);
+            process.exit(0);
+          }
+
+          const codePattern =
+            /^(lib\/|packages\/|bin\/|styles\/|patches\/|public\/(?!sitemap\.xml$|llms\.txt$)|index\.ts$|editor\.html$|history\.html$|package\.json$|pnpm-workspace\.yaml$|\.github\/workflows\/)/;
+          const touchedCode = files.some((f) => codePattern.test(f));
+
+          if (!touchedCode) {
+            console.log("No runtime/build/dependency paths changed; changelog not required.");
+            process.exit(0);
+          }
+
+          if (changelogEntries.length === 0 || !touchedIndex) {
+            console.error(
+              "PR modifies code/build/dependency files without a process log under docs/changelogs/YYYY-MM-DD-*.md and docs/changelogs/README.md index update.\n" +
+                "See AGENTS.md and docs/changelogs/README.md, or apply the `skip-changelog` label for trivial follow-ups."
+            );
+            process.exit(1);
+          }
+
+          console.log(`Changelog guard passed (${changelogEntries.join(", ")}).`);
+          '
