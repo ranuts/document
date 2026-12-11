@@ -16,8 +16,9 @@ notes. Entries describe what users experience, not internal refactors.
   standard ISO 32000-1 §12.9 measurement annotations (`/Measure` + appearance
   streams) that render in Chrome, Preview, and Acrobat and reload automatically
   when reopened ([#341](https://github.com/ranuts/document/pull/341),
-  [#342](https://github.com/ranuts/document/pull/342)). Includes a light/dark
-  frosted-glass toolbar with single-key shortcuts (`D`/`A`/`G`/`C`/`S`),
+  [#342](https://github.com/ranuts/document/pull/342)). Includes a draggable
+  bottom-docked light/dark frosted-glass toolbar (double-click the grip to reset)
+  with single-key shortcuts (`D`/`A`/`G`/`C`/`S`),
   click-to-copy readouts, and WebMCP tools (`get_pdf_measurements`,
   `manage_pdf_measurements`) for browser AI agents
   ([#344](https://github.com/ranuts/document/pull/344)).
