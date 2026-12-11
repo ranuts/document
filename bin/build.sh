@@ -27,14 +27,12 @@ else
     echo "Warning: $RAN_TOKENS_SRC not found, using existing $PUBLIC_DIR/ran-tokens.css."
 fi
 
-# Keep the vendored ranui component bundles in sync (same idea as the token layer
-# above: static pages under $PUBLIC_DIR/ have no bundler, so they <script defer>
-# these to register <r-button>/<r-card>/<r-popover>). ranui@1.0.0 removed its
-# prebuilt dist/iife/ directory in favour of ESM component entrypoints, so
-# bin/sync-ranui-iife.mjs bundles only the components referenced by $PUBLIC_DIR/
-# HTML into $PUBLIC_DIR/ranui-iife/ on every build so they never drift from the
-# installed version.
-node bin/sync-ranui-iife.mjs
+# Keep the vendored ranui component modules in sync (same idea as the token layer
+# above: static pages under $PUBLIC_DIR/ have no bundler, so they <script type="module">
+# these to register <r-button>/<r-card>/<r-popover>). bin/sync-ranui-esm.mjs bundles
+# only the components referenced by $PUBLIC_DIR/ HTML into $PUBLIC_DIR/ranui/ (with
+# deduplicated shared chunks) on every build so they never drift from the installed version.
+node bin/sync-ranui-esm.mjs
 
 # Keep the vendored Geist faces in sync (same idea: ranui ships them as
 # dist/fonts/ since 0.2.0-alpha.3 — fonts.css + variable woff2 + OFL license).

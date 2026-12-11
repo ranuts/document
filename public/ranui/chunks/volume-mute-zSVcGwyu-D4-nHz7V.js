@@ -1,0 +1,2 @@
+import{t as e}from"./rolldown-runtime-BOpjbuoz-P3Pd_6ND.js";var t=e({default:()=>n}),n=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l6 6M22 9l-6 6"/></g></svg>
+`;export{t as n};

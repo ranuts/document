@@ -78,7 +78,7 @@ describe('public/_headers', () => {
       // one combination caching cannot get right (see /ran-tokens above).
       '/open-local.js',
       '/landing-prefetch.js',
-      '/ranui-iife/*',
+      '/ranui/*',
       // Its message protocol changes with the app bundle that posts to it.
       '/libs/sheetjs/convert.worker.js',
     ];

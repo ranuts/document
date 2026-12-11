@@ -137,7 +137,7 @@ describe('page chrome', () => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) {
-        if (['sdkjs', 'web-apps', 'ranui-iife', 'ran-fonts', 'fonts', 'img', 'wasm'].includes(name)) continue;
+        if (['sdkjs', 'web-apps', 'ranui', 'ran-fonts', 'fonts', 'img', 'wasm'].includes(name)) continue;
         pages(path, out);
       } else if (name.endsWith('.html') && !isGenerated(path)) {
         out.push(path);
