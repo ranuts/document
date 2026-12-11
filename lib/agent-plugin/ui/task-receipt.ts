@@ -1,3 +1,4 @@
+import { Li, Ul, View } from '@alixex/ranview';
 import { t } from '@ranuts/shared/i18n';
 import type { AgentEvent } from '@ranuts/agent-core/runtime';
 const states = ['verified', 'sent', 'failed', 'cancelled'] as const;
@@ -10,15 +11,12 @@ const keys = {
 } as const;
 /** A flat, collapsed receipt of actual settled write outcomes; never a task permission. */
 export function createTaskReceipt() {
-  const el = document.createElement('details');
-  el.className = 'agent-task-receipt';
-  el.hidden = true;
-  const summary = document.createElement('summary');
-  const list = document.createElement('ul');
-  const limit = document.createElement('p');
-  limit.className = 'agent-task-receipt-limit';
+  const summary = View('summary').build();
+  const list = Ul().build();
+  const limit = View('p').class('agent-task-receipt-limit').build();
   limit.hidden = true;
-  el.append(summary, list, limit);
+  const el = View('details').class('agent-task-receipt').children(summary, list, limit).build() as HTMLDetailsElement;
+  el.hidden = true;
   const outcomes: Array<{ status: State; target: string }> = [];
   const counts: Record<State, number> = { verified: 0, sent: 0, failed: 0, cancelled: 0 };
   let disposed = false;
@@ -33,11 +31,11 @@ export function createTaskReceipt() {
         .filter(Boolean)
         .join(' · ');
     list.replaceChildren(
-      ...outcomes.map((outcome) => {
-        const row = document.createElement('li');
-        row.textContent = `${outcome.target} · ${t(keys[outcome.status], { count: 1 })}`;
-        return row;
-      }),
+      ...outcomes.map((outcome) =>
+        Li()
+          .text(`${outcome.target} · ${t(keys[outcome.status], { count: 1 })}`)
+          .build(),
+      ),
     );
     const total = states.reduce((count, status) => count + counts[status], 0);
     limit.hidden = total <= outcomes.length;

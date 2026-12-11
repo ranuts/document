@@ -1,4 +1,4 @@
-import { ButtonBuilder, Div, Span, View } from 'ranui/builder';
+import { ButtonBuilder, Div, Span, View } from '@alixex/ranview';
 import { throttle } from 'ranuts/utils';
 import { ensureChatUiStyles } from './styles';
 import { renderMarkdown } from './markdown';

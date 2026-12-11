@@ -1,7 +1,7 @@
 import { beginDocumentOpen, commitDocumentOpen, isMountedDocumentOpen } from './document-open';
 import { fetchRemoteDocument } from './remote-document';
 import { remoteFileName } from './remote-file-name';
-import { View } from 'ranui/builder';
+import { View } from '@alixex/ranview';
 import { setDocmentObj } from '@ranuts/shared/store';
 import { t } from '@ranuts/shared/i18n';
 import 'ranui/message';

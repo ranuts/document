@@ -1,4 +1,4 @@
-import { ButtonBuilder, Div, InputBuilder, Span, View } from 'ranui/builder';
+import { ButtonBuilder, Div, InputBuilder, Span, View } from '@alixex/ranview';
 import { getLanguage, t } from '@ranuts/shared/i18n';
 import type { Conversation, createConversationStore } from './sessions';
 import { createHistorySearch } from './history-search';

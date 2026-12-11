@@ -1,4 +1,4 @@
-import { Div, Span, View } from 'ranui/builder';
+import { Div, Span, View } from '@alixex/ranview';
 import { t } from '@ranuts/shared/i18n';
 import { LocalInferenceProvider } from '@ranuts/agent-core/llm/local';
 import type { LocalLLMProvider } from '@ranuts/agent-core/llm/types';

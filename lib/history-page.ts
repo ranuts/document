@@ -15,7 +15,7 @@ import 'ranui/button';
 import 'ranui/input';
 import 'ranui/icon';
 import 'ranui/message';
-import { ButtonBuilder, Div, View } from 'ranui/builder';
+import { ButtonBuilder, Div, View } from '@alixex/ranview';
 import '../styles/history.css';
 import { formatBytes, saveFileToDisk } from 'ranuts/utils';
 import { applyDocumentLanguage, getLanguage, localeHomePath, t, withLocale } from '@ranuts/shared/i18n';

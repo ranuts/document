@@ -1,4 +1,4 @@
-import { Div, Span, View } from 'ranui/builder';
+import { Div, Span, View } from '@alixex/ranview';
 import { t } from '@ranuts/shared/i18n';
 import { displayError } from './presentation';
 import { buildSeries, type SeriesInput } from '../fill-series';

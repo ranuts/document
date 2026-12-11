@@ -9,7 +9,7 @@ import {
 } from '../artifacts/edit-proposal';
 import { createArtifactWorkflow, type ArtifactWorkflowLabels, type ArtifactRevisionRequest } from './artifact-workflow';
 import type { MessageSaveOutcome } from '@ranuts/chat-ui';
-import { ButtonBuilder, Div, View } from 'ranui/builder';
+import { ButtonBuilder, Div, View } from '@alixex/ranview';
 import { ArtifactError, type Artifact, type ArtifactProvenance, type ArtifactStore } from '../artifacts/store';
 export interface ArtifactsLabels extends ArtifactPresentationLabels {
   title: string;

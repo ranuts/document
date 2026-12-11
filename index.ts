@@ -9,7 +9,7 @@ import {
   wireServiceWorkerUpdates,
 } from './lib/sw-update';
 import { getAllQueryString } from 'ranuts/utils';
-import { View } from 'ranui/builder';
+import { View } from '@alixex/ranview';
 import { initEmbedApi } from './lib/embed-api';
 import { initEvents, setEventUICallbacks } from './lib/events';
 import { onCreateNew, onOpenDocument, openDocumentFromUrl, openLocalFile, setUICallbacks } from './lib/document';

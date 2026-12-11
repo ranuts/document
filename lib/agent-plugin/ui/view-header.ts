@@ -1,10 +1,11 @@
+import { Div } from '@alixex/ranview';
+
 /** Flat view chrome: callers retain navigation, labels and operation ownership. */
 export function createViewHeader(heading: HTMLElement, back?: HTMLButtonElement): HTMLElement {
-  const header = document.createElement('div');
-  header.className = 'agent-view-header';
-  if (back) header.append(back);
-  header.append(heading);
-  return header;
+  return Div()
+    .class('agent-view-header')
+    .children(...(back ? [back, heading] : [heading]))
+    .build();
 }
 
 export function labelViewBack(back: HTMLButtonElement, destination: string): void {

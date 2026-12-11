@@ -1,4 +1,4 @@
-import { Style } from 'ranui/builder';
+import { Style } from '@alixex/ranview';
 
 /**
  * Component styles, injected once into the document head on first construction

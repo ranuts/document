@@ -22,6 +22,7 @@
     "prepare": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@alixex/ranview": "^0.2.6",
     "marked": "18.4.1",
     "ranui": "1.0.0",
     "ranuts": "0.5.8"
