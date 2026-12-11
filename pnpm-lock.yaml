@@ -11,7 +11,7 @@ overrides:
 
 patchedDependencies:
   '@mlc-ai/web-llm@0.2.89': a292c517348fc7dcbd162f14f65d14daaabe05c002172f77c643dd47c9809ca8
-  '@wllama/wllama@3.6.1': 5eaac29afca7fbc57011df1f0d69005d9e590da3dd1e5ad74155e4f0525a1702
+  '@wllama/wllama@4.0.0': 5e46a9a74f5815983625ce16d3f9ed42c83574c66e672a972c82afa86e16098c
 
 importers:
 
@@ -94,11 +94,11 @@ importers:
         specifier: 0.0.26
         version: 0.0.26
       '@wllama/wllama':
-        specifier: 3.6.1
-        version: 3.6.1(patch_hash=5eaac29afca7fbc57011df1f0d69005d9e590da3dd1e5ad74155e4f0525a1702)
+        specifier: 4.0.0
+        version: 4.0.0(patch_hash=5e46a9a74f5815983625ce16d3f9ed42c83574c66e672a972c82afa86e16098c)
       '@wllama/wllama-compat':
-        specifier: 3.6.1
-        version: 3.6.1
+        specifier: 4.0.0
+        version: 4.0.0
     devDependencies:
       typescript:
         specifier: ^7.0.2
@@ -797,11 +797,11 @@ packages:
   '@webgpu/types@0.1.74':
     resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
 
-  '@wllama/wllama-compat@3.6.1':
-    resolution: {integrity: sha512-1zSCrZEsb+mIZAofC8RW0Z9HTbLldMOVXLkbBgBt+Ca9FxT9K8VQnEtVTw/kXCu5LBiUkpzfxP7resZCnhY6Eg==}
+  '@wllama/wllama-compat@4.0.0':
+    resolution: {integrity: sha512-bE6VOBRrDhpU11gfMfQ2Xsf7DJSWtiqJeRPt1mZq0EAov4LoJ0Z3ZnYP9eRFMAIcDo6BJW6ek0vAMtUE6QjVIQ==}
 
-  '@wllama/wllama@3.6.1':
-    resolution: {integrity: sha512-v6cA0w6sHuaTLmUo9nSU37Sln+5YqZy/OGWp2dXWaR3ts26yLiMnKHGGbjdzQolPSPydPSKUlHHSKZgXK5Prkw==}
+  '@wllama/wllama@4.0.0':
+    resolution: {integrity: sha512-fIDWRlHPT9J+kLQouL0PPSVYfrnNz3WkKRA2QvJCW+gd8Fk50MNfe1tj/per7EG60CQwd8gFvaK/DoHHzttnJA==}
 
   assertion-error@2.0.1:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
@@ -1836,9 +1836,9 @@ snapshots:
 
   '@webgpu/types@0.1.74': {}
 
-  '@wllama/wllama-compat@3.6.1': {}
+  '@wllama/wllama-compat@4.0.0': {}
 
-  '@wllama/wllama@3.6.1(patch_hash=5eaac29afca7fbc57011df1f0d69005d9e590da3dd1e5ad74155e4f0525a1702)': {}
+  '@wllama/wllama@4.0.0(patch_hash=5e46a9a74f5815983625ce16d3f9ed42c83574c66e672a972c82afa86e16098c)': {}
 
   assertion-error@2.0.1: {}
 
