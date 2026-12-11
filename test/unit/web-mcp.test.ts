@@ -153,6 +153,8 @@ describe('WebMCP adapter', () => {
       'get_range',
       'get_presentation_text',
       'get_pdf_text',
+      'get_pdf_measurements',
+      'manage_pdf_measurements',
       'get_selection',
       'set_readonly',
       'get_document_state',
@@ -169,6 +171,7 @@ describe('WebMCP adapter', () => {
       'get_range',
       'get_presentation_text',
       'get_pdf_text',
+      'get_pdf_measurements',
       'get_selection',
       'get_document_state',
     ]) {
@@ -183,7 +186,7 @@ describe('WebMCP adapter', () => {
   it('falls back to provideContext when registerTool is absent', () => {
     const provideContext = vi.fn();
     (navigator as any).modelContext = { provideContext };
-    expect(initWebMcp()).toHaveLength(11);
+    expect(initWebMcp()).toHaveLength(13);
     expect(provideContext).toHaveBeenCalledWith({ tools: expect.any(Array) });
   });
 
@@ -400,6 +403,45 @@ describe('WebMCP adapter', () => {
     }
     store.doc = { fileName: 'report.docx' };
     await expect(tool.execute({})).rejects.toThrow('Current document text is unavailable');
+  });
+
+  it('get_pdf_measurements and manage_pdf_measurements manage scale and shapes on PDFs', async () => {
+    const tools = Object.fromEntries(buildTools().map((t) => [t.name, t]));
+    store.doc = { fileName: 'floorplan.pdf' };
+    bridge.api = { isDocumentLoadComplete: true, isLoadFullApi: true };
+
+    const scaleRes = parse(await tools.manage_pdf_measurements.execute({ action: 'set_scale', ratio: 100, unit: 'm' }));
+    expect(scaleRes.ok).toBe(true);
+    expect(scaleRes.scale.unit).toBe('m');
+    expect(scaleRes.scale.ratio).toBe(100);
+
+    const addRes = parse(
+      await tools.manage_pdf_measurements.execute({
+        action: 'add',
+        kind: 'distance',
+        page: 1,
+        points: [
+          { xPt: 0, yPt: 0 },
+          { xPt: 72, yPt: 0 },
+        ],
+      }),
+    );
+    expect(addRes.ok).toBe(true);
+    expect(addRes.count).toBe(1);
+    expect(addRes.measurement.length).toBeCloseTo(2.54, 2);
+
+    const stateRes = parse(await tools.get_document_state.execute({}));
+    expect(stateRes.docType).toBe('pdf');
+    expect(stateRes.measurementCount).toBe(1);
+
+    const readRes = parse(await tools.get_pdf_measurements.execute({}));
+    expect(readRes.ok).toBe(true);
+    expect(readRes.count).toBe(1);
+    expect(readRes.measurements[0].formatted).toContain('2.54 m');
+
+    const clearRes = parse(await tools.manage_pdf_measurements.execute({ action: 'clear' }));
+    expect(clearRes.ok).toBe(true);
+    expect(clearRes.count).toBe(0);
   });
 });
 
