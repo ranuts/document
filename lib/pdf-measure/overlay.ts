@@ -115,7 +115,7 @@ const OVERLAY_CSS = `
   gap: 6px;
   padding: 5px 7px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--ran-color-surface, #ffffff) 92%, transparent);
+  background: color-mix(in srgb, var(--ran-color-bg-elevated, #ffffff) 94%, transparent);
   color: var(--ran-color-text, #18181b);
   border: 1px solid var(--ran-color-border, rgba(0, 0, 0, 0.1));
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
@@ -182,12 +182,12 @@ const OVERLAY_CSS = `
 }
 .pdf-measure-seg-btn:hover {
   color: var(--ran-color-text, #18181b);
-  background: color-mix(in srgb, var(--ran-color-surface, #ffffff) 55%, transparent);
+  background: color-mix(in srgb, var(--ran-color-bg-elevated, #ffffff) 65%, transparent);
 }
 .pdf-measure-seg-btn[aria-pressed="true"] {
-  background: var(--ran-color-surface, #ffffff);
-  color: var(--ran-color-primary, #2563eb);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  background: var(--ran-color-bg-elevated, #ffffff);
+  color: var(--ran-color-text, #18181b);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--ran-color-border, rgba(0, 0, 0, 0.06));
 }
 .pdf-measure-seg-btn:focus-visible,
 .pdf-measure-ghost:focus-visible,
@@ -295,8 +295,8 @@ const OVERLAY_CSS = `
 .pdf-measure-done {
   appearance: none;
   border: none;
-  background: var(--ran-color-text, #18181b);
-  color: var(--ran-color-surface, #ffffff);
+  background: var(--ran-color-primary, #18181b);
+  color: var(--ran-color-primary-text, #ffffff);
   border-radius: 8px;
   height: 32px;
   padding: 0 12px;
@@ -319,7 +319,7 @@ const OVERLAY_CSS = `
   gap: 6px;
   padding: 6px 8px 6px 12px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--ran-color-surface, #ffffff) 96%, transparent);
+  background: color-mix(in srgb, var(--ran-color-bg-elevated, #ffffff) 96%, transparent);
   color: var(--ran-color-text, #18181b);
   border: 1px solid var(--ran-color-border, rgba(0, 0, 0, 0.12));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
@@ -337,7 +337,7 @@ const OVERLAY_CSS = `
   padding: 0 8px;
   border-radius: 7px;
   border: 1px solid var(--ran-color-border, rgba(0, 0, 0, 0.16));
-  background: var(--ran-color-surface, #ffffff);
+  background: var(--ran-color-bg, #ffffff);
   color: var(--ran-color-text, #18181b);
   font-family: var(--ran-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-variant-numeric: tabular-nums;
@@ -370,7 +370,7 @@ const OVERLAY_CSS = `
   pointer-events: none;
   padding: 5px 12px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ran-color-surface, #ffffff) 92%, transparent);
+  background: color-mix(in srgb, var(--ran-color-bg-elevated, #ffffff) 94%, transparent);
   color: var(--ran-color-text-secondary, #52525b);
   border: 1px solid var(--ran-color-border, rgba(0, 0, 0, 0.1));
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
