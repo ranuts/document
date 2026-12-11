@@ -19,7 +19,7 @@
     "note": "Con el guardado automático activado, las copias quedan en este navegador 7 días desde la última edición o apertura. Bórralas o desactiva el guardado automático en Documentos guardados. El navegador puede borrar su almacenamiento; guarda también el archivo.",
     "all": "Documentos guardados"
   },
-  "trust": ["Edición local", "sin cuenta", "Sin conexión con recursos en caché", ".docx .xlsx .pptx .csv"],
+  "trust": ["Edición local", "sin cuenta", "Sin conexión con recursos en caché", ".docx .xlsx .pptx .csv .pdf"],
   "docwin": {
     "file": "report.docx",
     "badge": "guardado en local ✓",
@@ -65,7 +65,7 @@
           "href": "/es/open/pdf",
           "ext": ".pdf",
           "name": "Abrir PDF",
-          "desc": "Léelo, comenta, anota y vuelve a guardarlo."
+          "desc": "Lee, anota y mide distancias, áreas y ángulos con calibración de escala y ajuste vectorial, y guarda como anotaciones PDF estándar."
         },
         {
           "href": "/es/open/odt",
@@ -224,6 +224,14 @@
       {
         "href": "/es/convert/xlsx-to-csv",
         "label": "XLSX → CSV"
+      },
+      {
+        "href": "/es/embed-document-editor",
+        "label": "API de inserción"
+      },
+      {
+        "href": "/es/webmcp-document-editor",
+        "label": "WebMCP"
       },
       {
         "href": "https://github.com/ranuts/document",

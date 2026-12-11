@@ -19,7 +19,7 @@
     "note": "启用自动保存时，恢复副本在最后一次编辑或打开后保留 7 天。可在“已保存文档”删除副本或关闭自动保存。浏览器存储可能被清理，请同时正式保存文件。",
     "all": "本机保存的文档"
   },
-  "trust": ["本地编辑", "免注册", "已缓存资源可离线使用", ".docx .xlsx .pptx .csv"],
+  "trust": ["本地编辑", "免注册", "已缓存资源可离线使用", ".docx .xlsx .pptx .csv .pdf"],
   "docwin": {
     "file": "报告.docx",
     "badge": "已保存到本地 ✓",
@@ -65,7 +65,7 @@
           "href": "/zh-CN/open/pdf",
           "ext": ".pdf",
           "name": "打开 PDF",
-          "desc": "阅读、评论、批注后再存回去。"
+          "desc": "本地阅读、批注与图纸测量（标尺校准、测距/面积/角度、矢量吸附与 4× 放大镜），导出时写入标准 PDF 批注。"
         },
         {
           "href": "/zh-CN/open/odt",
@@ -228,6 +228,14 @@
       {
         "href": "/zh-CN/onlyoffice-online-free",
         "label": "编辑器说明"
+      },
+      {
+        "href": "/zh-CN/embed-document-editor",
+        "label": "嵌入 API"
+      },
+      {
+        "href": "/zh-CN/webmcp-document-editor",
+        "label": "WebMCP"
       },
       {
         "href": "https://github.com/ranuts/document",

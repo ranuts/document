@@ -19,7 +19,7 @@
     "note": "Recovery copies stay in this browser for 7 days after the last edit or open when autosave is enabled. Delete them or turn autosave off in Saved documents. Browser storage can be cleared; save your file too.",
     "all": "Saved documents"
   },
-  "trust": ["Local editing", "no account", "Offline with cached resources", ".docx .xlsx .pptx .csv"],
+  "trust": ["Local editing", "no account", "Offline with cached resources", ".docx .xlsx .pptx .csv .pdf"],
   "docwin": {
     "file": "report.docx",
     "badge": "saved locally ✓",
@@ -65,7 +65,7 @@
           "href": "/open/pdf",
           "ext": ".pdf",
           "name": "Open PDF",
-          "desc": "Read, comment and annotate, then save it back."
+          "desc": "Read, annotate, and measure distances, areas & angles with scale calibration and vector snap, then save back as standard PDF annotations."
         },
         {
           "href": "/open/odt",
@@ -228,6 +228,14 @@
       {
         "href": "/onlyoffice-online-free",
         "label": "Editor details"
+      },
+      {
+        "href": "/embed-document-editor",
+        "label": "Embed API"
+      },
+      {
+        "href": "/webmcp-document-editor",
+        "label": "WebMCP"
       },
       {
         "href": "https://github.com/ranuts/document",

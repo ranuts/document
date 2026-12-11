@@ -19,7 +19,7 @@
     "note": "자동 저장이 켜져 있으면 마지막 편집 또는 열기 후 7일 동안 이 브라우저에 복구 사본이 남습니다. 저장된 문서에서 삭제하거나 자동 저장을 끌 수 있습니다. 저장소가 지워질 수 있으니 파일도 저장하세요.",
     "all": "저장된 문서"
   },
-  "trust": ["로컬 편집", "계정 불필요", "캐시된 리소스로 오프라인 사용", ".docx .xlsx .pptx .csv"],
+  "trust": ["로컬 편집", "계정 불필요", "캐시된 리소스로 오프라인 사용", ".docx .xlsx .pptx .csv .pdf"],
   "docwin": {
     "file": "report.docx",
     "badge": "로컬에 저장됨 ✓",
@@ -65,7 +65,7 @@
           "href": "/ko/open/pdf",
           "ext": ".pdf",
           "name": "PDF 열기",
-          "desc": "읽고 의견을 달고 주석을 단 뒤 그대로 저장."
+          "desc": "로컬에서 읽기, 주석 및 도면 측정(축척 보정, 거리/면적/각도, 벡터 스냅) 후 표준 PDF 주석으로 저장합니다."
         },
         {
           "href": "/ko/open/odt",
@@ -224,6 +224,14 @@
       {
         "href": "/ko/convert/xlsx-to-csv",
         "label": "XLSX → CSV"
+      },
+      {
+        "href": "/ko/embed-document-editor",
+        "label": "임베드 API"
+      },
+      {
+        "href": "/ko/webmcp-document-editor",
+        "label": "WebMCP"
       },
       {
         "href": "https://github.com/ranuts/document",

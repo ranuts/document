@@ -19,7 +19,7 @@
     "note": "Com o salvamento automático ativado, cópias ficam neste navegador por 7 dias após a última edição ou abertura. Exclua-as ou desative o salvamento em Documentos salvos. O navegador pode limpar seu armazenamento; salve também o arquivo.",
     "all": "Documentos salvos"
   },
-  "trust": ["Edição local", "sem conta", "Offline com recursos em cache", ".docx .xlsx .pptx .csv"],
+  "trust": ["Edição local", "sem conta", "Offline com recursos em cache", ".docx .xlsx .pptx .csv .pdf"],
   "docwin": {
     "file": "report.docx",
     "badge": "salvo localmente ✓",
@@ -65,7 +65,7 @@
           "href": "/pt/open/pdf",
           "ext": ".pdf",
           "name": "Abrir PDF",
-          "desc": "Leia, comente, anote e salve de volta."
+          "desc": "Leia, anote e meça distâncias, áreas e ângulos com calibração de escala e snap vetorial, salvando como anotações PDF padrão."
         },
         {
           "href": "/pt/open/odt",
@@ -224,6 +224,14 @@
       {
         "href": "/pt/convert/xlsx-to-csv",
         "label": "XLSX → CSV"
+      },
+      {
+        "href": "/pt/embed-document-editor",
+        "label": "API de incorporação"
+      },
+      {
+        "href": "/pt/webmcp-document-editor",
+        "label": "WebMCP"
       },
       {
         "href": "https://github.com/ranuts/document",

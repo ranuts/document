@@ -61,3 +61,7 @@ Offline editing requires the application, editor engine, converter and relevant 
 ### Is there a file size limit?
 
 No fixed limit. Everything runs in your browser, so the practical ceiling is your device's memory.
+
+### Can I measure distances, areas, and angles on a PDF?
+
+Yes. Open the ruler button in the PDF editor sidebar to calibrate a custom scale or pick an architectural ratio (`1:1` – `1:500`), then measure distances/polylines, polygon areas/perimeters, and 3-point angles with PDF vector endpoint/midpoint snapping and a 4× magnifier loupe. When you export or save the PDF, measurements are written as standard ISO 32000-1 §12.9 annotations (`/Measure` + appearance streams) so Chrome, Preview, and Acrobat render them and reopening restores them automatically.

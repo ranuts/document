@@ -57,12 +57,12 @@ docker run -d --name document -p 8080:80 ghcr.io/ranuts/document:latest
 
 ## 📄 Formatos
 
-| Tipo             | Editar                     | También abre                |
-| ---------------- | -------------------------- | --------------------------- |
-| Documentos       | `.docx`                    | `.doc` `.odt` `.rtf` `.txt` |
-| Hojas de cálculo | `.xlsx` `.csv`             | `.xls` `.ods`               |
-| Presentaciones   | `.pptx`                    | `.ppt` `.odp`               |
-| PDF              | anotar, rellenar, exportar | `.pdf`                      |
+| Tipo             | Editar                            | También abre                |
+| ---------------- | --------------------------------- | --------------------------- |
+| Documentos       | `.docx`                           | `.doc` `.odt` `.rtf` `.txt` |
+| Hojas de cálculo | `.xlsx` `.csv`                    | `.xls` `.ods`               |
+| Presentaciones   | `.pptx`                           | `.ppt` `.odp`               |
+| PDF              | anotar, medir, rellenar, exportar | `.pdf`                      |
 
 Los documentos compatibles se pueden exportar a PDF.
 
