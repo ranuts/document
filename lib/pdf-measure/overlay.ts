@@ -3,22 +3,36 @@ import {
   type MeasurePoint,
   type MeasureScale,
   type MeasureUnit,
-  calibrateScale,
+  type PagePoint,
+  SCALE_RATIOS,
+  angleDegreesPt,
+  calibrateScalePt,
   convertScaleUnit,
   createDefaultScale,
-  distancePx,
-  formatArea,
-  formatDistance,
-  polygonAreaPx2,
-  polygonPerimeterPx,
-  polylineLengthPx,
+  createScaleFromRatio,
+  distance2D,
+  distancePt,
+  formatAngleDeg,
+  formatAreaPt2,
+  formatDistancePt,
+  polygonAreaPt2,
+  polygonPerimeterPt,
+  polylineLengthPt,
+  snapAnglePoint,
 } from './geometry';
+import {
+  type PdfViewportSnapshot,
+  forwardWheelToEditor,
+  pagePtToStage,
+  readPdfViewportSnapshot,
+  stageToPagePt,
+} from './viewport';
 
-export type MeasureToolMode = 'distance' | 'area' | 'calibrate';
+export type MeasureToolMode = 'distance' | 'area' | 'angle' | 'calibrate';
 
 interface CompletedMeasurement {
-  kind: 'distance' | 'area';
-  points: MeasurePoint[];
+  kind: 'distance' | 'area' | 'angle';
+  points: PagePoint[];
 }
 
 export interface PdfMeasureOverlayController {
@@ -44,6 +58,11 @@ const OVERLAY_CSS = `
   pointer-events: auto;
   cursor: crosshair;
   touch-action: none;
+  overflow: hidden;
+}
+.pdf-measure-stage.is-panning {
+  pointer-events: none;
+  cursor: grab;
 }
 .pdf-measure-svg {
   width: 100%;
@@ -78,10 +97,11 @@ const OVERLAY_CSS = `
   background: rgba(255, 255, 255, 0.06);
   color: #e4e4e7;
   border-radius: 6px;
-  padding: 4px 9px;
+  padding: 4px 8px;
   font-size: 12px;
   line-height: 1.3;
   cursor: pointer;
+  white-space: nowrap;
 }
 .pdf-measure-btn:hover {
   background: rgba(255, 255, 255, 0.14);
@@ -101,13 +121,14 @@ const OVERLAY_CSS = `
   font-size: 12px;
 }
 .pdf-measure-input {
-  width: 74px;
+  width: 70px;
 }
 .pdf-measure-sep {
   width: 1px;
   height: 18px;
   background: rgba(255, 255, 255, 0.16);
   margin: 0 2px;
+  flex-shrink: 0;
 }
 .pdf-measure-readout {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -140,36 +161,6 @@ function ensureStyles(): void {
   document.head.append(style);
 }
 
-function readEditorZoomPercent(): number {
-  const frame = document.querySelector<HTMLIFrameElement>('#app iframe');
-  try {
-    const win = frame?.contentWindow as
-      | (Window & {
-          Asc?: { editor?: { asc_getZoom?: () => number; DocumentRenderer?: { zoom?: number } } };
-        })
-      | undefined;
-    const api = win?.Asc?.editor;
-    if (typeof api?.asc_getZoom === 'function') {
-      const z = Number(api.asc_getZoom());
-      if (Number.isFinite(z) && z > 0) return z;
-    }
-    const rZoom = Number(api?.DocumentRenderer?.zoom);
-    if (Number.isFinite(rZoom) && rZoom > 0) return rZoom <= 10 ? rZoom * 100 : rZoom;
-  } catch {
-    /* Fall back to 100% if iframe is inaccessible. */
-  }
-  return 100;
-}
-
-function getStageRect(): DOMRect {
-  const frame = document.querySelector<HTMLIFrameElement>('#app iframe');
-  if (frame) {
-    const rect = frame.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) return rect;
-  }
-  return new DOMRect(0, 0, window.innerWidth, window.innerHeight);
-}
-
 function svgEl<K extends keyof SVGElementTagNameMap>(
   tag: K,
   attrs: Record<string, string | number>,
@@ -188,10 +179,12 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   let disposed = false;
   let mode: MeasureToolMode = 'distance';
   let scale: MeasureScale = createDefaultScale('mm');
-  let activePoints: MeasurePoint[] = [];
-  let cursorPoint: MeasurePoint | null = null;
+  let activePoints: PagePoint[] = [];
+  let cursorPoint: PagePoint | null = null;
   let completed: CompletedMeasurement[] = [];
-  let pendingCalibration: [MeasurePoint, MeasurePoint] | null = null;
+  let pendingCalibration: [PagePoint, PagePoint] | null = null;
+  let snapshot: PdfViewportSnapshot | null = null;
+  let rafId = 0;
 
   const root = document.createElement('div');
   root.className = 'pdf-measure-root';
@@ -208,20 +201,34 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'PDF measurement tools');
 
-  const btnDistance = document.createElement('button');
-  btnDistance.type = 'button';
-  btnDistance.className = 'pdf-measure-btn';
-  btnDistance.textContent = 'Distance';
+  const mkBtn = (label: string) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pdf-measure-btn';
+    b.textContent = label;
+    return b;
+  };
 
-  const btnArea = document.createElement('button');
-  btnArea.type = 'button';
-  btnArea.className = 'pdf-measure-btn';
-  btnArea.textContent = 'Area';
+  const btnDistance = mkBtn('Distance');
+  const btnArea = mkBtn('Area');
+  const btnAngle = mkBtn('Angle');
+  const btnCalibrate = mkBtn('Calibrate');
 
-  const btnCalibrate = document.createElement('button');
-  btnCalibrate.type = 'button';
-  btnCalibrate.className = 'pdf-measure-btn';
-  btnCalibrate.textContent = 'Calibrate';
+  const ratioSelect = document.createElement('select');
+  ratioSelect.className = 'pdf-measure-select pdf-measure-ratio';
+  ratioSelect.setAttribute('aria-label', 'Drawing scale preset');
+  for (const r of SCALE_RATIOS) {
+    const opt = document.createElement('option');
+    opt.value = String(r);
+    opt.textContent = r === 1 ? '1:1' : `1:${r}`;
+    ratioSelect.append(opt);
+  }
+  const customOpt = document.createElement('option');
+  customOpt.value = 'custom';
+  customOpt.textContent = 'Custom';
+  customOpt.disabled = true;
+  ratioSelect.append(customOpt);
+  ratioSelect.value = '1';
 
   const unitSelect = document.createElement('select');
   unitSelect.className = 'pdf-measure-select';
@@ -243,34 +250,16 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   calInput.placeholder = 'Length';
   calInput.className = 'pdf-measure-input';
   calInput.setAttribute('aria-label', 'Known reference length');
-  const calApply = document.createElement('button');
-  calApply.type = 'button';
-  calApply.className = 'pdf-measure-btn';
-  calApply.textContent = 'Apply';
+  const calApply = mkBtn('Apply');
   calWrap.append(calInput, calApply);
 
   const readout = document.createElement('span');
   readout.className = 'pdf-measure-readout';
 
-  const btnUndo = document.createElement('button');
-  btnUndo.type = 'button';
-  btnUndo.className = 'pdf-measure-btn';
-  btnUndo.textContent = 'Undo';
-
-  const btnClear = document.createElement('button');
-  btnClear.type = 'button';
-  btnClear.className = 'pdf-measure-btn';
-  btnClear.textContent = 'Clear';
-
-  const btnCopy = document.createElement('button');
-  btnCopy.type = 'button';
-  btnCopy.className = 'pdf-measure-btn';
-  btnCopy.textContent = 'Copy';
-
-  const btnClose = document.createElement('button');
-  btnClose.type = 'button';
-  btnClose.className = 'pdf-measure-btn';
-  btnClose.textContent = 'Done';
+  const btnUndo = mkBtn('Undo');
+  const btnClear = mkBtn('Clear');
+  const btnCopy = mkBtn('Copy');
+  const btnClose = mkBtn('Done');
 
   const sep1 = document.createElement('span');
   sep1.className = 'pdf-measure-sep';
@@ -280,7 +269,9 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   bar.append(
     btnDistance,
     btnArea,
+    btnAngle,
     btnCalibrate,
+    ratioSelect,
     unitSelect,
     calWrap,
     sep1,
@@ -297,8 +288,8 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
   root.append(stage, bar, hint);
 
-  const syncStageBounds = () => {
-    const rect = getStageRect();
+  const syncStageBounds = (snap: PdfViewportSnapshot | null) => {
+    const rect = snap?.stageRect ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     stage.style.left = `${rect.left}px`;
     stage.style.top = `${rect.top}px`;
     stage.style.width = `${rect.width}px`;
@@ -306,10 +297,10 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     svg.setAttribute('viewBox', `0 0 ${Math.max(1, rect.width)} ${Math.max(1, rect.height)}`);
   };
 
-  const drawLabel = (x: number, y: number, text: string, accent = '#2563eb') => {
-    const padX = 6;
-    const width = Math.max(40, text.length * 6.8 + padX * 2);
-    const height = 20;
+  const drawPill = (x: number, y: number, text: string, bg = '#2563eb', fontSize = 11) => {
+    const padX = fontSize <= 10 ? 4 : 6;
+    const width = Math.max(34, text.length * (fontSize * 0.62) + padX * 2);
+    const height = fontSize <= 10 ? 17 : 20;
     const g = svgEl('g', {});
     g.append(
       svgEl('rect', {
@@ -318,17 +309,17 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
         width,
         height,
         rx: 4,
-        fill: accent,
+        fill: bg,
         opacity: 0.92,
       }),
       svgEl(
         'text',
         {
           x,
-          y: y + 4,
+          y: y + (fontSize <= 10 ? 3.5 : 4),
           'text-anchor': 'middle',
           fill: '#ffffff',
-          'font-size': 11,
+          'font-size': fontSize,
           'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
         },
         text,
@@ -337,14 +328,43 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     svg.append(g);
   };
 
+  const drawSegmentLengths = (
+    pagePts: readonly PagePoint[],
+    screenPts: readonly MeasurePoint[],
+    closed: boolean,
+    color: string,
+    centroid?: MeasurePoint,
+  ) => {
+    const count = closed ? pagePts.length : pagePts.length - 1;
+    for (let i = 0; i < count; i++) {
+      const next = (i + 1) % pagePts.length;
+      const sA = screenPts[i];
+      const sB = screenPts[next];
+      const segScreenLen = distance2D(sA, sB);
+      if (segScreenLen < 64) continue;
+      const mx = (sA.x + sB.x) / 2;
+      const my = (sA.y + sB.y) / 2;
+      let nx = -(sB.y - sA.y) / segScreenLen;
+      let ny = (sB.x - sA.x) / segScreenLen;
+      // Push polygon edge labels outward away from the centroid so they never collide with the center area pill.
+      if (centroid && (mx - centroid.x) * nx + (my - centroid.y) * ny < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      drawPill(mx + nx * 16, my + ny * 16, formatDistancePt(distancePt(pagePts[i], pagePts[next]), scale), color, 10);
+    }
+  };
+
   const drawShape = (
-    kind: 'distance' | 'area' | 'calibrate',
-    pts: readonly MeasurePoint[],
-    zoom: number,
+    kind: 'distance' | 'area' | 'angle' | 'calibrate',
+    pagePts: readonly PagePoint[],
+    snap: PdfViewportSnapshot,
     isDraft: boolean,
   ) => {
-    if (pts.length === 0) return;
-    const color = kind === 'calibrate' ? '#f59e0b' : kind === 'area' ? '#10b981' : '#3b82f6';
+    if (pagePts.length === 0) return;
+    const pts = pagePts.map((p) => pagePtToStage(p, snap));
+    const color =
+      kind === 'calibrate' ? '#f59e0b' : kind === 'area' ? '#10b981' : kind === 'angle' ? '#a855f7' : '#3b82f6';
 
     if (kind === 'area' && pts.length >= 3) {
       svg.append(
@@ -359,7 +379,49 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       );
       const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
       const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-      drawLabel(cx, cy, formatArea(polygonAreaPx2(pts), scale, zoom), '#059669');
+      drawSegmentLengths(pagePts, pts, true, 'rgba(17, 17, 19, 0.82)', { x: cx, y: cy });
+      drawPill(cx, cy, formatAreaPt2(polygonAreaPt2(pagePts), scale), '#059669');
+    } else if (kind === 'angle' && pts.length >= 2) {
+      svg.append(
+        svgEl('polyline', {
+          points: pts.map((p) => `${p.x},${p.y}`).join(' '),
+          fill: 'none',
+          stroke: color,
+          'stroke-width': 2,
+          'stroke-dasharray': isDraft ? '5 4' : 'none',
+        }),
+      );
+      if (pts.length >= 3) {
+        const deg = angleDegreesPt(pagePts[0], pagePts[1], pagePts[2]);
+        if (deg !== null) {
+          const v = pts[1];
+          const a1 = Math.atan2(pts[0].y - v.y, pts[0].x - v.x);
+          const a2 = Math.atan2(pts[2].y - v.y, pts[2].x - v.x);
+          const r = Math.min(26, distance2D(v, pts[0]) * 0.4, distance2D(v, pts[2]) * 0.4);
+          if (r > 6) {
+            let diff = a2 - a1;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            const sweep = diff >= 0 ? 1 : 0;
+            const sx = v.x + Math.cos(a1) * r;
+            const sy = v.y + Math.sin(a1) * r;
+            const ex = v.x + Math.cos(a2) * r;
+            const ey = v.y + Math.sin(a2) * r;
+            svg.append(
+              svgEl('path', {
+                d: `M ${sx} ${sy} A ${r} ${r} 0 0 ${sweep} ${ex} ${ey}`,
+                fill: 'none',
+                stroke: color,
+                'stroke-width': 1.5,
+              }),
+            );
+            const mid = a1 + diff / 2;
+            drawPill(v.x + Math.cos(mid) * (r + 22), v.y + Math.sin(mid) * (r + 22), formatAngleDeg(deg), '#7e22ce');
+          } else {
+            drawPill(v.x, v.y - 18, formatAngleDeg(deg), '#7e22ce');
+          }
+        }
+      }
     } else if (pts.length >= 2) {
       svg.append(
         svgEl('polyline', {
@@ -370,13 +432,24 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
           'stroke-dasharray': isDraft ? '5 4' : 'none',
         }),
       );
-      const last = pts[pts.length - 1];
-      const prev = pts[pts.length - 2];
-      const label =
-        kind === 'calibrate'
-          ? `${distancePx(pts[0], pts[1]).toFixed(1)} px`
-          : formatDistance(polylineLengthPx(pts), scale, zoom);
-      drawLabel((prev.x + last.x) / 2, (prev.y + last.y) / 2 - 14, label, kind === 'calibrate' ? '#d97706' : '#2563eb');
+      if (kind === 'calibrate') {
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2 - 14;
+        drawPill(midX, midY, `${distance2D(pts[0], pts[1]).toFixed(1)} px`, '#d97706');
+      } else {
+        if (pts.length > 2) {
+          drawSegmentLengths(pagePts, pts, false, 'rgba(17, 17, 19, 0.82)');
+        }
+        const last = pts[pts.length - 1];
+        const prev = pts[pts.length - 2];
+        const total = formatDistancePt(polylineLengthPt(pagePts), scale);
+        drawPill(
+          pts.length > 2 ? last.x : (prev.x + last.x) / 2,
+          (pts.length > 2 ? last.y : (prev.y + last.y) / 2) - 16,
+          pts.length > 2 ? `Total ${total}` : total,
+          '#2563eb',
+        );
+      }
     }
 
     for (const p of pts) {
@@ -394,65 +467,99 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   };
 
   const render = () => {
-    const zoom = readEditorZoomPercent();
+    const snap = snapshot ?? readPdfViewportSnapshot();
+    if (!snap) return;
+    snapshot = snap;
     svg.innerHTML = '';
 
     for (const item of completed) {
-      drawShape(item.kind, item.points, zoom, false);
+      drawShape(item.kind, item.points, snap, false);
     }
 
     if (pendingCalibration) {
-      drawShape('calibrate', pendingCalibration, zoom, false);
+      drawShape('calibrate', pendingCalibration, snap, false);
     }
 
     const previewPts = cursorPoint && activePoints.length > 0 ? [...activePoints, cursorPoint] : activePoints;
     if (previewPts.length > 0) {
-      drawShape(mode, previewPts, zoom, true);
+      drawShape(mode, previewPts, snap, true);
     }
 
     btnDistance.setAttribute('aria-pressed', String(mode === 'distance'));
     btnArea.setAttribute('aria-pressed', String(mode === 'area'));
+    btnAngle.setAttribute('aria-pressed', String(mode === 'angle'));
     btnCalibrate.setAttribute('aria-pressed', String(mode === 'calibrate'));
     calWrap.style.display = pendingCalibration ? 'inline-flex' : 'none';
+    ratioSelect.value = scale.ratio ? String(scale.ratio) : 'custom';
 
-    const scaleTag = scale.calibrated ? `Calibrated (${scale.unit})` : `Default (${scale.unit})`;
+    const scaleTag = scale.ratio
+      ? `${scale.ratio === 1 ? '1:1' : `1:${scale.ratio}`} (${scale.unit})`
+      : `Calibrated (${scale.unit})`;
+
     if (previewPts.length >= 2 && mode === 'distance') {
-      readout.textContent = `${formatDistance(polylineLengthPx(previewPts), scale, zoom)} · ${scaleTag}`;
+      readout.textContent = `${formatDistancePt(polylineLengthPt(previewPts), scale)} · ${scaleTag}`;
     } else if (previewPts.length >= 3 && mode === 'area') {
-      readout.textContent = `${formatArea(polygonAreaPx2(previewPts), scale, zoom)} · P: ${formatDistance(
-        polygonPerimeterPx(previewPts),
+      readout.textContent = `${formatAreaPt2(polygonAreaPt2(previewPts), scale)} · P: ${formatDistancePt(
+        polygonPerimeterPt(previewPts),
         scale,
-        zoom,
       )}`;
+    } else if (previewPts.length >= 3 && mode === 'angle') {
+      const deg = angleDegreesPt(previewPts[0], previewPts[1], previewPts[2]);
+      readout.textContent = `${deg !== null ? formatAngleDeg(deg) : '0°'} · ${scaleTag}`;
     } else if (completed.length > 0) {
       const last = completed[completed.length - 1];
-      const summary =
-        last.kind === 'area'
-          ? formatArea(polygonAreaPx2(last.points), scale, zoom)
-          : formatDistance(polylineLengthPx(last.points), scale, zoom);
+      let summary = '';
+      if (last.kind === 'area') {
+        summary = formatAreaPt2(polygonAreaPt2(last.points), scale);
+      } else if (last.kind === 'angle') {
+        const deg = angleDegreesPt(last.points[0], last.points[1], last.points[2]);
+        summary = deg !== null ? formatAngleDeg(deg) : '0°';
+      } else {
+        summary = formatDistancePt(polylineLengthPt(last.points), scale);
+      }
       readout.textContent = `${summary} · ${scaleTag}`;
     } else {
-      readout.textContent = `${scaleTag} · ${Math.round(zoom)}%`;
+      readout.textContent = `${scaleTag} · ${Math.round(snap.zoom * 100)}%`;
     }
 
     hint.textContent =
       mode === 'calibrate'
         ? pendingCalibration
           ? 'Enter the known length above and click Apply'
-          : 'Click 2 points along a known reference dimension'
-        : mode === 'area'
-          ? 'Click 3+ vertices · Double-click or press Enter to close polygon · Esc to exit'
-          : 'Click 2+ points to measure distance · Double-click or press Enter to finish · Esc to exit';
+          : 'Click 2 points along a known reference dimension · Hold Shift to snap 45°'
+        : mode === 'angle'
+          ? 'Click 3 points (ray A → vertex → ray B) · Hold Shift to snap 45° · Esc to exit'
+          : mode === 'area'
+            ? 'Click 3+ vertices · Double-click or Enter to close · Shift snaps 45° · Scroll or hold Space to pan'
+            : 'Click 2+ points · Double-click or Enter to finish · Shift snaps 45° · Scroll or hold Space to pan';
+  };
+
+  const watchViewport = () => {
+    if (!opened) return;
+    const next = readPdfViewportSnapshot();
+    if (next && next.signature !== snapshot?.signature) {
+      snapshot = next;
+      syncStageBounds(next);
+      render();
+    }
+    rafId = window.requestAnimationFrame(watchViewport);
   };
 
   const finishActive = () => {
     if (mode === 'distance' && activePoints.length >= 2) {
       completed.push({ kind: 'distance', points: [...activePoints] });
       activePoints = [];
+      cursorPoint = null;
       render();
     } else if (mode === 'area' && activePoints.length >= 3) {
       completed.push({ kind: 'area', points: [...activePoints] });
       activePoints = [];
+      cursorPoint = null;
+      render();
+    } else if (mode === 'angle' && activePoints.length >= 3) {
+      completed.push({ kind: 'angle', points: activePoints.slice(0, 3) });
+      activePoints = [];
+      cursorPoint = null;
       render();
     }
   };
@@ -461,19 +568,30 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     finishActive();
     mode = next;
     activePoints = [];
+    cursorPoint = null;
     if (next !== 'calibrate') pendingCalibration = null;
     render();
   };
 
-  const toLocalPoint = (ev: PointerEvent | MouseEvent): MeasurePoint => {
+  const eventToPagePoint = (ev: PointerEvent | MouseEvent): PagePoint | null => {
+    const snap = readPdfViewportSnapshot();
+    if (!snap) return null;
+    snapshot = snap;
     const rect = stage.getBoundingClientRect();
-    return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+    let local: MeasurePoint = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+    if (ev.shiftKey && activePoints.length > 0) {
+      const anchor = pagePtToStage(activePoints[activePoints.length - 1], snap);
+      local = snapAnglePoint(anchor, local, 45);
+    }
+    const preferredPage = activePoints.length > 0 ? activePoints[0].pageIndex : undefined;
+    return stageToPagePt(local, snap, preferredPage);
   };
 
   stage.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0) return;
     ev.preventDefault();
-    const pt = toLocalPoint(ev);
+    const pt = eventToPagePoint(ev);
+    if (!pt || !snapshot) return;
 
     if (mode === 'calibrate') {
       pendingCalibration = null;
@@ -481,6 +599,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       if (activePoints.length >= 2) {
         pendingCalibration = [activePoints[0], activePoints[1]];
         activePoints = [];
+        cursorPoint = null;
         render();
         calInput.focus();
         calInput.select();
@@ -490,10 +609,24 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       return;
     }
 
-    // In area mode, clicking near the starting vertex closes the polygon.
-    if (mode === 'area' && activePoints.length >= 3 && distancePx(pt, activePoints[0]) < 12) {
-      finishActive();
+    if (mode === 'angle') {
+      activePoints.push(pt);
+      if (activePoints.length >= 3) {
+        finishActive();
+        return;
+      }
+      render();
       return;
+    }
+
+    // In area mode, clicking near the starting vertex closes the polygon.
+    if (mode === 'area' && activePoints.length >= 3) {
+      const firstScreen = pagePtToStage(activePoints[0], snapshot);
+      const currScreen = pagePtToStage(pt, snapshot);
+      if (distance2D(currScreen, firstScreen) < 12) {
+        finishActive();
+        return;
+      }
     }
 
     activePoints.push(pt);
@@ -502,25 +635,44 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
   stage.addEventListener('pointermove', (ev) => {
     if (activePoints.length === 0) return;
-    cursorPoint = toLocalPoint(ev);
+    const pt = eventToPagePoint(ev);
+    if (!pt) return;
+    cursorPoint = pt;
     render();
   });
 
   stage.addEventListener('dblclick', (ev) => {
     ev.preventDefault();
-    // Double-click already fired two pointerdowns; drop the duplicate trailing point.
-    if (activePoints.length > 1) {
+    if (activePoints.length > 1 && snapshot) {
       const n = activePoints.length;
-      if (distancePx(activePoints[n - 1], activePoints[n - 2]) < 4) {
-        activePoints.pop();
-      }
+      const a = pagePtToStage(activePoints[n - 1], snapshot);
+      const b = pagePtToStage(activePoints[n - 2], snapshot);
+      if (distance2D(a, b) < 4) activePoints.pop();
     }
     finishActive();
   });
 
+  stage.addEventListener(
+    'wheel',
+    (ev) => {
+      ev.preventDefault();
+      forwardWheelToEditor(ev);
+    },
+    { passive: false },
+  );
+
   btnDistance.addEventListener('click', () => setMode('distance'));
   btnArea.addEventListener('click', () => setMode('area'));
+  btnAngle.addEventListener('click', () => setMode('angle'));
   btnCalibrate.addEventListener('click', () => setMode('calibrate'));
+
+  ratioSelect.addEventListener('change', () => {
+    const val = Number(ratioSelect.value);
+    if (Number.isFinite(val) && val > 0) {
+      scale = createScaleFromRatio(val, unitSelect.value as MeasureUnit);
+      render();
+    }
+  });
 
   unitSelect.addEventListener('change', () => {
     const nextUnit = unitSelect.value as MeasureUnit;
@@ -531,13 +683,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   const applyCalibration = () => {
     if (!pendingCalibration) return;
     const known = Number(calInput.value);
-    const next = calibrateScale(
-      pendingCalibration[0],
-      pendingCalibration[1],
-      known,
-      unitSelect.value as MeasureUnit,
-      readEditorZoomPercent(),
-    );
+    const next = calibrateScalePt(pendingCalibration[0], pendingCalibration[1], known, unitSelect.value as MeasureUnit);
     if (!next) {
       calInput.focus();
       return;
@@ -570,22 +716,26 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   btnUndo.addEventListener('click', undo);
   btnClear.addEventListener('click', () => {
     activePoints = [];
+    cursorPoint = null;
     completed = [];
     pendingCalibration = null;
     render();
   });
 
   btnCopy.addEventListener('click', () => {
-    const zoom = readEditorZoomPercent();
-    const lines = completed.map((item, idx) =>
-      item.kind === 'area'
-        ? `#${idx + 1} Area: ${formatArea(polygonAreaPx2(item.points), scale, zoom)} (Perimeter: ${formatDistance(
-            polygonPerimeterPx(item.points),
-            scale,
-            zoom,
-          )})`
-        : `#${idx + 1} Distance: ${formatDistance(polylineLengthPx(item.points), scale, zoom)}`,
-    );
+    const lines = completed.map((item, idx) => {
+      if (item.kind === 'area') {
+        return `#${idx + 1} Area: ${formatAreaPt2(polygonAreaPt2(item.points), scale)} (Perimeter: ${formatDistancePt(
+          polygonPerimeterPt(item.points),
+          scale,
+        )})`;
+      }
+      if (item.kind === 'angle') {
+        const deg = angleDegreesPt(item.points[0], item.points[1], item.points[2]);
+        return `#${idx + 1} Angle: ${deg !== null ? formatAngleDeg(deg) : '0°'}`;
+      }
+      return `#${idx + 1} Distance: ${formatDistancePt(polylineLengthPt(item.points), scale)}`;
+    });
     const text = lines.length > 0 ? lines.join('\n') : readout.textContent || '';
     void navigator.clipboard?.writeText(text).then(() => {
       btnCopy.textContent = 'Copied';
@@ -597,6 +747,10 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
   const onKeyDown = (ev: KeyboardEvent) => {
     if (!opened) return;
+    if (ev.code === 'Space' && document.activeElement !== calInput) {
+      stage.classList.add('is-panning');
+      return;
+    }
     if (ev.key === 'Escape') {
       ev.preventDefault();
       close();
@@ -609,10 +763,9 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     }
   };
 
-  const onResize = () => {
-    if (opened) {
-      syncStageBounds();
-      render();
+  const onKeyUp = (ev: KeyboardEvent) => {
+    if (ev.code === 'Space') {
+      stage.classList.remove('is-panning');
     }
   };
 
@@ -621,22 +774,26 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     opened = true;
     if (!root.isConnected) document.body.append(root);
     root.hidden = false;
-    syncStageBounds();
+    snapshot = readPdfViewportSnapshot();
+    syncStageBounds(snapshot);
     render();
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('resize', onResize);
+    window.addEventListener('keyup', onKeyUp);
+    rafId = window.requestAnimationFrame(watchViewport);
     onVisibilityChange?.(true);
   };
 
   const close = () => {
     if (!opened) return;
     opened = false;
+    window.cancelAnimationFrame(rafId);
     activePoints = [];
     cursorPoint = null;
     pendingCalibration = null;
+    stage.classList.remove('is-panning');
     root.hidden = true;
     window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('resize', onResize);
+    window.removeEventListener('keyup', onKeyUp);
     onVisibilityChange?.(false);
   };
 
