@@ -1,4 +1,4 @@
-# CLAUDE.md — document 项目指南
+# AGENTS.md — document 项目指南
 
 ## 项目概述
 
@@ -93,6 +93,7 @@ lib/                  # 应用层（纯 TypeScript，只在本站点用）
     save-point.ts         # embed 保存后移动 SDK 的 SavedIndex（导出期间历史没动才移），让之后的编辑重新触发 onDocumentStateChange
     ui-theme.ts           # 默认经典主题与站点主题跟随
     file-helpers.ts       # 文件名/MIME/字节形状小工具
+  pdf-measure/          # PDF 标尺测量工具（#217/#341/#342）：仅 PDF 编辑器侧栏按需加载，支持标尺校准、比例尺预设、测距/折线/面积/角度、页面坐标锚定、ISO 32000-1 §12.9 批注写回与重载、PDF.js 矢量端点/中点吸附、4× Canvas 放大镜
   ui.ts                 # 落地 hero 显隐 + 控制面板（右下角 Menu FAB 已于 2026-08-20 移除）
   analytics.ts          # Cloudflare Web Analytics（刻意不用 GA；线上实际走 CF 面板边缘注入，因此 embed 视图会被计入、/embed-demo 双计，读数规则见 docs/explorations/2026-08-17-analytics-edge-injection-double-count.md）
   pending-open.ts       # 静态落地页经 IndexedDB 交接文件（?open=local）

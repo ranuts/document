@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * Every runtime guard has a number, and no two share one.
  *
- * The number is the guard's name in prose: CLAUDE.md, the exploration records
+ * The number is the guard's name in prose: AGENTS.md, the exploration records
  * and a good many commit messages say "guard 8" or "守卫 10" and expect that to
  * identify one file. Two of them had drifted into sharing a number by
  * 2026-09-12 -- comment-selection and font-loading both called themselves 8,

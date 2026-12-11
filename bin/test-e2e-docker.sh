@@ -4,7 +4,7 @@
 # the foreground `docker run` CLI on shutdown, but the signal does not always
 # reach the container, and a leftover container would be silently reused on
 # the next run (serving a stale image -- the exact class of debugging trap
-# documented in CLAUDE.md for preview servers).
+# documented in AGENTS.md for preview servers).
 set -e
 
 docker build --build-arg BUILD_REVISION="$(git rev-parse HEAD)" -t document:e2e .

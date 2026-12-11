@@ -89,7 +89,7 @@ jobs:
         # `@serial` is excluded here and measured in their own job: those cases
         # assert wall-clock budgets, and four WASM editors sharing four cores
         # push them past their bound (the font-system wait measured 3.4 s
-        # against a 2 s budget). See the e2e-serial job and CLAUDE.md.
+        # against a 2 s budget). See the e2e-serial job and AGENTS.md.
         env:
           E2E_SHARD: ${{ matrix.shard }}/3
         run: pnpm exec playwright test --grep-invert @serial
