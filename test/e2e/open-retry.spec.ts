@@ -27,7 +27,11 @@ test.describe('open retry after an environment failure (real editor)', () => {
 
   test('a boot-state failure is retried even after a newer download fails', async ({ page, l0 }) => {
     // The injected rejection travels the same route as the real one.
+    // Tearing down the first editor iframe mid-boot can also abort OnlyOffice's
+    // in-flight synchronous XHR for spell.wasm, which Emscripten surfaces as an
+    // uncaught NetworkError abort on the page.
     l0.allowFrameError(/Document conversion failed/);
+    l0.allowFrameError(/Failed to load '.*\/sdkjs\/common\/spell\/spell\/spell\.wasm'/);
     l0.allowConsole(/Document conversion failed|open conversion failed|retrying the open|fetchFonts called before/);
     l0.allowConsole(/^Error opening document from URL:/);
     let missingRequests = 0;
