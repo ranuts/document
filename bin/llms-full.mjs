@@ -27,7 +27,7 @@ const ORIGIN = 'https://edit.chaxus.com';
 const OUT = resolve(PUBLIC, 'llms-full.txt');
 
 /** Not landing pages: the vendored editor trees, the demo, the error page. */
-const SKIP_DIRS = new Set(['web-apps', 'sdkjs', 'fonts', 'img', 'ranui-iife', 'ran-fonts', 'libs', 'open-local']);
+const SKIP_DIRS = new Set(['web-apps', 'sdkjs', 'fonts', 'img', 'ranui', 'ran-fonts', 'libs', 'open-local']);
 const SKIP_FILES = new Set(['404.html', 'embed-demo.html']);
 
 function walk(dir) {

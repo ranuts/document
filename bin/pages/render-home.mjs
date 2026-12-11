@@ -190,10 +190,10 @@ ${socialImageTags()}
 ${jsonLd}
     </script>
 
-    <script src="/ranui-iife/button.iife.js" defer></script>
-    <script src="/ranui-iife/popover.iife.js" defer></script>
-    <script src="/ranui-iife/content.iife.js" defer></script>
-    <script src="/ranui-iife/theme-switch.iife.js" defer></script>
+    <script type="module" src="/ranui/button.js"></script>
+    <script type="module" src="/ranui/popover.js"></script>
+    <script type="module" src="/ranui/content.js"></script>
+    <script type="module" src="/ranui/theme-switch.js"></script>
     <script src="/lang-switch.js" defer></script>
     <script src="/open-local.js" defer></script>
     <script src="/landing-prefetch.js" defer></script>

@@ -35,7 +35,7 @@ function walkHtml(dir: string): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) {
-      if (['sdkjs', 'web-apps', 'ranui-iife', 'ran-fonts', 'fonts', 'img', 'wasm'].includes(name)) continue;
+      if (['sdkjs', 'web-apps', 'ranui', 'ran-fonts', 'fonts', 'img', 'wasm'].includes(name)) continue;
       out.push(...walkHtml(p));
     } else if (name.endsWith('.html') && !NOT_LANDING.has(name) && !isGeneratedFile(p)) {
       out.push(p);

@@ -3,7 +3,7 @@
    mirrors). Utilitarian document layout, but on the same design system as the
    homepage: every value comes from the ranui token layer (/ran-tokens.css,
    loaded before this file), the chrome is real ranui components registered by
-   the /ranui-iife/<name>.iife.js bundles (<r-button>), and the visual language
+   the /ranui/<name>.js ESM modules (<r-button>), and the visual language
    mirrors home.css — hairline rules, mono type for machine facts, blue spent only on
    the primary action. Dark mode comes from the token layer for free. */
 
@@ -438,7 +438,7 @@ p {
   font-weight: 600;
 }
 /* pre-upgrade fallback so the CTA is a styled, clickable button even before
-   (or without) the /ranui-iife/*.iife.js bundles — same progressive-enhancement
+   (or without) the /ranui/*.js ESM modules — same progressive-enhancement
    idea as the static-page fallbacks on the homepage. Mirrors type="primary". */
 .cta r-button:not(:defined) {
   display: inline-flex;
