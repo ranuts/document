@@ -1,3 +1,5 @@
+import { markDocumentDirty } from '../unsaved-guard';
+import { getReadonlyMode } from '../onlyoffice/readonly';
 import {
   MEASURE_UNITS,
   type MeasurePoint,
@@ -8,7 +10,6 @@ import {
   angleDegreesPt,
   calibrateScalePt,
   convertScaleUnit,
-  createDefaultScale,
   createScaleFromRatio,
   distance2D,
   distancePt,
@@ -23,16 +24,26 @@ import {
 import {
   type PdfViewportSnapshot,
   forwardWheelToEditor,
+  getPdfViewerCanvas,
   pagePtToStage,
   readPdfViewportSnapshot,
   stageToPagePt,
 } from './viewport';
+import {
+  type CompletedMeasurement,
+  getPdfMeasureSession,
+  readCurrentPdfSourceBytes,
+  subscribePdfMeasureSession,
+  updatePdfMeasureSession,
+} from './store';
+import type { SnapPoint } from './snap';
 
 export type MeasureToolMode = 'distance' | 'area' | 'angle' | 'calibrate';
 
-interface CompletedMeasurement {
-  kind: 'distance' | 'area' | 'angle';
-  points: PagePoint[];
+interface VectorSnapProvider {
+  findSnap(pageIndex: number, xPt: number, yPt: number, radiusPt: number): SnapPoint | null;
+  ensurePage(pageIndex: number): void;
+  dispose(): void;
 }
 
 export interface PdfMeasureOverlayController {
@@ -58,6 +69,7 @@ const OVERLAY_CSS = `
   pointer-events: auto;
   cursor: crosshair;
   touch-action: none;
+  user-select: none;
   overflow: hidden;
 }
 .pdf-measure-stage.is-panning {
@@ -150,6 +162,21 @@ const OVERLAY_CSS = `
   color: #d4d4d8;
   font-size: 12px;
   white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pdf-measure-loupe {
+  position: fixed;
+  z-index: 9505;
+  pointer-events: none;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 2px solid #2563eb;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  background: #ffffff;
+  display: none;
 }
 `;
 
@@ -178,13 +205,115 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   let opened = false;
   let disposed = false;
   let mode: MeasureToolMode = 'distance';
-  let scale: MeasureScale = createDefaultScale('mm');
+  const initialSession = getPdfMeasureSession();
+  let lastSessionId = initialSession.sessionId;
+  let scale: MeasureScale = initialSession.scale;
   let activePoints: PagePoint[] = [];
   let cursorPoint: PagePoint | null = null;
-  let completed: CompletedMeasurement[] = [];
+  let completed: CompletedMeasurement[] = [...initialSession.measurements];
   let pendingCalibration: [PagePoint, PagePoint] | null = null;
   let snapshot: PdfViewportSnapshot | null = null;
   let rafId = 0;
+  let snapEnabled = true;
+  let activeSnap: SnapPoint | null = null;
+  let snapProvider: VectorSnapProvider | null = null;
+  let snapSessionId = -1;
+  let snapInitRequestId = 0;
+
+  const syncToSession = (dirty = true) => {
+    const shouldDirty = dirty && !getReadonlyMode();
+    updatePdfMeasureSession({ measurements: [...completed], scale }, shouldDirty);
+    if (shouldDirty) markDocumentDirty();
+  };
+
+  const disposeSnapProvider = () => {
+    snapInitRequestId += 1;
+    snapProvider?.dispose();
+    snapProvider = null;
+    snapSessionId = -1;
+  };
+
+  const ensurePdfAssetsLoaded = () => {
+    const sess = getPdfMeasureSession();
+    const targetSessionId = sess.sessionId;
+    const needsLoadMeasures = !sess.loadedFromPdf;
+    const needsSnap = snapEnabled && snapSessionId !== targetSessionId;
+    if (!needsLoadMeasures && !needsSnap) return;
+
+    const reqId = needsSnap ? ++snapInitRequestId : snapInitRequestId;
+    void (async () => {
+      try {
+        const bytes = await readCurrentPdfSourceBytes();
+        if (!bytes || disposed || getPdfMeasureSession().sessionId !== targetSessionId) return;
+
+        if (needsLoadMeasures) {
+          updatePdfMeasureSession({ loadedFromPdf: true });
+          const { extractMeasurementsFromPdf } = await import('./pdf-persist');
+          if (disposed || getPdfMeasureSession().sessionId !== targetSessionId) return;
+          const extracted = await extractMeasurementsFromPdf(bytes);
+          if (disposed || getPdfMeasureSession().sessionId !== targetSessionId) return;
+          if (extracted.scale && !scale.calibrated) {
+            scale = extracted.scale;
+            unitSelect.value = scale.unit;
+          }
+          if (extracted.measurements.length > 0 && completed.length === 0) {
+            completed = extracted.measurements;
+            updatePdfMeasureSession({
+              measurements: [...completed],
+              scale,
+              hadPersistedAnnotations: true,
+            });
+            if (opened) render();
+          }
+        }
+
+        if (needsSnap && snapEnabled && reqId === snapInitRequestId) {
+          const { createPdfVectorSnapProvider } = await import('./snap');
+          if (
+            disposed ||
+            !snapEnabled ||
+            reqId !== snapInitRequestId ||
+            getPdfMeasureSession().sessionId !== targetSessionId
+          ) {
+            return;
+          }
+          const provider = await createPdfVectorSnapProvider(bytes);
+          if (
+            disposed ||
+            !snapEnabled ||
+            reqId !== snapInitRequestId ||
+            getPdfMeasureSession().sessionId !== targetSessionId
+          ) {
+            provider.dispose();
+            return;
+          }
+          snapProvider?.dispose();
+          snapProvider = provider;
+          snapSessionId = targetSessionId;
+          if (snapshot?.pages.length) {
+            snapProvider.ensurePage(snapshot.pages[0].pageIndex);
+          }
+        }
+      } catch {
+        /* Ignore unreadable PDFs; manual measurement still works normally. */
+      }
+    })();
+  };
+
+  const unsubscribeSession = subscribePdfMeasureSession((sess) => {
+    if (sess.sessionId !== lastSessionId) {
+      lastSessionId = sess.sessionId;
+      completed = [...sess.measurements];
+      scale = sess.scale;
+      unitSelect.value = scale.unit;
+      activePoints = [];
+      cursorPoint = null;
+      pendingCalibration = null;
+      activeSnap = null;
+      disposeSnapProvider();
+      if (opened) close();
+    }
+  });
 
   const root = document.createElement('div');
   root.className = 'pdf-measure-root';
@@ -198,6 +327,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
   const bar = document.createElement('div');
   bar.className = 'pdf-measure-bar';
+  bar.tabIndex = -1;
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'PDF measurement tools');
 
@@ -213,6 +343,9 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   const btnArea = mkBtn('Area');
   const btnAngle = mkBtn('Angle');
   const btnCalibrate = mkBtn('Calibrate');
+  const btnSnap = mkBtn('Snap');
+  btnSnap.title = 'Snap to PDF vector endpoints & midpoints';
+  btnSnap.setAttribute('aria-pressed', 'true');
 
   const ratioSelect = document.createElement('select');
   ratioSelect.className = 'pdf-measure-select pdf-measure-ratio';
@@ -271,6 +404,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     btnArea,
     btnAngle,
     btnCalibrate,
+    btnSnap,
     ratioSelect,
     unitSelect,
     calWrap,
@@ -283,10 +417,16 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     btnClose,
   );
 
+  const loupe = document.createElement('canvas');
+  loupe.className = 'pdf-measure-loupe';
+  loupe.width = 112;
+  loupe.height = 112;
+  const loupeCtx = loupe.getContext('2d');
+
   const hint = document.createElement('div');
   hint.className = 'pdf-measure-hint';
 
-  root.append(stage, bar, hint);
+  root.append(stage, loupe, bar, hint);
 
   const syncStageBounds = (snap: PdfViewportSnapshot | null) => {
     const rect = snap?.stageRect ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
@@ -362,6 +502,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     isDraft: boolean,
   ) => {
     if (pagePts.length === 0) return;
+    if (snap.pages.length > 0 && !snap.pages.some((p) => p.pageIndex === pagePts[0].pageIndex)) return;
     const pts = pagePts.map((p) => pagePtToStage(p, snap));
     const color =
       kind === 'calibrate' ? '#f59e0b' : kind === 'area' ? '#10b981' : kind === 'angle' ? '#a855f7' : '#3b82f6';
@@ -485,10 +626,37 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       drawShape(mode, previewPts, snap, true);
     }
 
+    if (activeSnap) {
+      const sp = pagePtToStage(activeSnap, snap);
+      if (activeSnap.kind === 'endpoint') {
+        svg.append(
+          svgEl('rect', {
+            x: sp.x - 5,
+            y: sp.y - 5,
+            width: 10,
+            height: 10,
+            fill: 'rgba(6, 182, 212, 0.22)',
+            stroke: '#06b6d4',
+            'stroke-width': 2,
+          }),
+        );
+      } else {
+        svg.append(
+          svgEl('polygon', {
+            points: `${sp.x},${sp.y - 6} ${sp.x + 6},${sp.y} ${sp.x},${sp.y + 6} ${sp.x - 6},${sp.y}`,
+            fill: 'rgba(245, 158, 11, 0.22)',
+            stroke: '#f59e0b',
+            'stroke-width': 2,
+          }),
+        );
+      }
+    }
+
     btnDistance.setAttribute('aria-pressed', String(mode === 'distance'));
     btnArea.setAttribute('aria-pressed', String(mode === 'area'));
     btnAngle.setAttribute('aria-pressed', String(mode === 'angle'));
     btnCalibrate.setAttribute('aria-pressed', String(mode === 'calibrate'));
+    btnSnap.setAttribute('aria-pressed', String(snapEnabled));
     calWrap.style.display = pendingCalibration ? 'inline-flex' : 'none';
     ratioSelect.value = scale.ratio ? String(scale.ratio) : 'custom';
 
@@ -550,16 +718,19 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       completed.push({ kind: 'distance', points: [...activePoints] });
       activePoints = [];
       cursorPoint = null;
+      syncToSession();
       render();
     } else if (mode === 'area' && activePoints.length >= 3) {
       completed.push({ kind: 'area', points: [...activePoints] });
       activePoints = [];
       cursorPoint = null;
+      syncToSession();
       render();
     } else if (mode === 'angle' && activePoints.length >= 3) {
       completed.push({ kind: 'angle', points: activePoints.slice(0, 3) });
       activePoints = [];
       cursorPoint = null;
+      syncToSession();
       render();
     }
   };
@@ -573,25 +744,122 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     render();
   };
 
+  const hideLoupe = () => {
+    loupe.style.display = 'none';
+  };
+
+  const updateLoupe = (ev: PointerEvent, snapped: SnapPoint | null) => {
+    if (!loupeCtx || !snapshot || !opened || stage.classList.contains('is-panning')) {
+      hideLoupe();
+      return;
+    }
+    const viewerCanvas = getPdfViewerCanvas();
+    if (!viewerCanvas || viewerCanvas.width === 0 || viewerCanvas.height === 0) {
+      hideLoupe();
+      return;
+    }
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      hideLoupe();
+      return;
+    }
+    const localPt = snapped
+      ? pagePtToStage(snapped, snapshot)
+      : { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+    const scaleX = viewerCanvas.width / rect.width;
+    const scaleY = viewerCanvas.height / rect.height;
+    const zoomFactor = 4;
+    const size = loupe.width;
+    const srcW = (size / zoomFactor) * scaleX;
+    const srcH = (size / zoomFactor) * scaleY;
+    const srcX = localPt.x * scaleX - srcW / 2;
+    const srcY = localPt.y * scaleY - srcH / 2;
+
+    loupeCtx.clearRect(0, 0, size, size);
+    loupeCtx.fillStyle = '#ffffff';
+    loupeCtx.fillRect(0, 0, size, size);
+    try {
+      loupeCtx.drawImage(viewerCanvas, srcX, srcY, srcW, srcH, 0, 0, size, size);
+    } catch {
+      hideLoupe();
+      return;
+    }
+
+    // Center crosshair
+    const mid = size / 2;
+    loupeCtx.strokeStyle = snapped ? (snapped.kind === 'endpoint' ? '#06b6d4' : '#f59e0b') : '#2563eb';
+    loupeCtx.lineWidth = 1;
+    loupeCtx.beginPath();
+    loupeCtx.moveTo(mid, 6);
+    loupeCtx.lineTo(mid, mid - 6);
+    loupeCtx.moveTo(mid, mid + 6);
+    loupeCtx.lineTo(mid, size - 6);
+    loupeCtx.moveTo(6, mid);
+    loupeCtx.lineTo(mid - 6, mid);
+    loupeCtx.moveTo(mid + 6, mid);
+    loupeCtx.lineTo(size - 6, mid);
+    loupeCtx.stroke();
+
+    if (snapped) {
+      const tag = snapped.kind === 'endpoint' ? 'END' : 'MID';
+      loupeCtx.fillStyle = snapped.kind === 'endpoint' ? '#0891b2' : '#d97706';
+      loupeCtx.fillRect(mid - 16, size - 20, 32, 14);
+      loupeCtx.fillStyle = '#ffffff';
+      loupeCtx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      loupeCtx.textAlign = 'center';
+      loupeCtx.fillText(tag, mid, size - 10);
+    }
+
+    const offset = 22;
+    const left = ev.clientX + offset + size > window.innerWidth - 8 ? ev.clientX - offset - size : ev.clientX + offset;
+    const top = ev.clientY - offset - size < 8 ? ev.clientY + offset : ev.clientY - offset - size;
+    loupe.style.left = `${left}px`;
+    loupe.style.top = `${top}px`;
+    loupe.style.borderColor = snapped ? (snapped.kind === 'endpoint' ? '#06b6d4' : '#f59e0b') : '#2563eb';
+    loupe.style.display = 'block';
+  };
+
   const eventToPagePoint = (ev: PointerEvent | MouseEvent): PagePoint | null => {
     const snap = readPdfViewportSnapshot();
     if (!snap) return null;
     snapshot = snap;
     const rect = stage.getBoundingClientRect();
     let local: MeasurePoint = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
-    if (ev.shiftKey && activePoints.length > 0) {
+    const shiftOrthogonal = ev.shiftKey && activePoints.length > 0;
+    if (shiftOrthogonal) {
       const anchor = pagePtToStage(activePoints[activePoints.length - 1], snap);
       local = snapAnglePoint(anchor, local, 45);
     }
     const preferredPage = activePoints.length > 0 ? activePoints[0].pageIndex : undefined;
-    return stageToPagePt(local, snap, preferredPage);
+    const rawPt = stageToPagePt(local, snap, preferredPage);
+
+    activeSnap = null;
+    if (snapEnabled && !shiftOrthogonal && snapProvider) {
+      const pageProj = snap.pages.find((p) => p.pageIndex === rawPt.pageIndex);
+      const ptPerPx = pageProj && pageProj.stageW > 0 ? pageProj.widthPt / pageProj.stageW : 72 / (96 * snap.zoom);
+      const hit = snapProvider.findSnap(rawPt.pageIndex, rawPt.xPt, rawPt.yPt, 10 * ptPerPx);
+      if (hit) {
+        activeSnap = hit;
+        return { pageIndex: hit.pageIndex, xPt: hit.xPt, yPt: hit.yPt };
+      }
+    }
+    return rawPt;
   };
+
+  let lastClickTime = 0;
+  let lastClickScreen: MeasurePoint | null = null;
 
   stage.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0) return;
-    ev.preventDefault();
     const pt = eventToPagePoint(ev);
     if (!pt || !snapshot) return;
+
+    const now = performance.now();
+    const screenPt = pagePtToStage(pt, snapshot);
+    const isDoubleClick =
+      lastClickScreen !== null && now - lastClickTime < 380 && distance2D(screenPt, lastClickScreen) < 6;
+    lastClickTime = now;
+    lastClickScreen = screenPt;
 
     if (mode === 'calibrate') {
       pendingCalibration = null;
@@ -619,6 +887,14 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       return;
     }
 
+    // Second click of a double-click finishes distance/area shapes reliably even after SVG re-render.
+    if (isDoubleClick && (mode === 'distance' || mode === 'area')) {
+      lastClickTime = 0;
+      lastClickScreen = null;
+      finishActive();
+      return;
+    }
+
     // In area mode, clicking near the starting vertex closes the polygon.
     if (mode === 'area' && activePoints.length >= 3) {
       const firstScreen = pagePtToStage(activePoints[0], snapshot);
@@ -634,11 +910,24 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   });
 
   stage.addEventListener('pointermove', (ev) => {
-    if (activePoints.length === 0) return;
+    const prevSnap = activeSnap;
     const pt = eventToPagePoint(ev);
+    updateLoupe(ev, activeSnap);
     if (!pt) return;
-    cursorPoint = pt;
-    render();
+    if (activePoints.length > 0) {
+      cursorPoint = pt;
+      render();
+    } else if (activeSnap !== prevSnap) {
+      render();
+    }
+  });
+
+  stage.addEventListener('pointerleave', () => {
+    hideLoupe();
+    if (activeSnap) {
+      activeSnap = null;
+      render();
+    }
   });
 
   stage.addEventListener('dblclick', (ev) => {
@@ -665,11 +954,18 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   btnArea.addEventListener('click', () => setMode('area'));
   btnAngle.addEventListener('click', () => setMode('angle'));
   btnCalibrate.addEventListener('click', () => setMode('calibrate'));
+  btnSnap.addEventListener('click', () => {
+    snapEnabled = !snapEnabled;
+    if (!snapEnabled) activeSnap = null;
+    else ensurePdfAssetsLoaded();
+    render();
+  });
 
   ratioSelect.addEventListener('change', () => {
     const val = Number(ratioSelect.value);
     if (Number.isFinite(val) && val > 0) {
       scale = createScaleFromRatio(val, unitSelect.value as MeasureUnit);
+      syncToSession(completed.length > 0);
       render();
     }
   });
@@ -677,6 +973,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   unitSelect.addEventListener('change', () => {
     const nextUnit = unitSelect.value as MeasureUnit;
     scale = convertScaleUnit(scale, nextUnit);
+    syncToSession(completed.length > 0);
     render();
   });
 
@@ -691,6 +988,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     scale = next;
     pendingCalibration = null;
     mode = 'distance';
+    syncToSession(completed.length > 0);
     render();
   };
 
@@ -709,16 +1007,19 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       pendingCalibration = null;
     } else if (completed.length > 0) {
       completed.pop();
+      syncToSession(true);
     }
     render();
   };
 
   btnUndo.addEventListener('click', undo);
   btnClear.addEventListener('click', () => {
+    const hadAny = completed.length > 0;
     activePoints = [];
     cursorPoint = null;
     completed = [];
     pendingCalibration = null;
+    syncToSession(hadAny);
     render();
   });
 
@@ -769,6 +1070,11 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     }
   };
 
+  const onWindowBlur = () => {
+    stage.classList.remove('is-panning');
+    hideLoupe();
+  };
+
   const open = () => {
     if (disposed || opened) return;
     opened = true;
@@ -777,8 +1083,11 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     snapshot = readPdfViewportSnapshot();
     syncStageBounds(snapshot);
     render();
+    ensurePdfAssetsLoaded();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
+    bar.focus({ preventScroll: true });
     rafId = window.requestAnimationFrame(watchViewport);
     onVisibilityChange?.(true);
   };
@@ -790,10 +1099,13 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     activePoints = [];
     cursorPoint = null;
     pendingCalibration = null;
+    activeSnap = null;
+    hideLoupe();
     stage.classList.remove('is-panning');
     root.hidden = true;
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onWindowBlur);
     onVisibilityChange?.(false);
   };
 
@@ -806,6 +1118,8 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     dispose: () => {
       close();
       disposed = true;
+      unsubscribeSession();
+      disposeSnapProvider();
       root.remove();
     },
   };
