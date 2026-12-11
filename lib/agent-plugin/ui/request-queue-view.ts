@@ -1,4 +1,4 @@
-import { ButtonBuilder, Div, Span, View } from 'ranui/builder';
+import { ButtonBuilder, Div, Span, View } from '@alixex/ranview';
 import { t } from '@ranuts/shared/i18n';
 import type { RequestQueueState } from './request-queue';
 

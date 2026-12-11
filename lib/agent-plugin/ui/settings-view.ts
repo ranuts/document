@@ -1,4 +1,4 @@
-import { Div, Label, Span, View } from 'ranui/builder';
+import { Div, Label, Span, View } from '@alixex/ranview';
 import { t, type I18nMessages } from '@ranuts/shared/i18n';
 
 interface SettingsControls {

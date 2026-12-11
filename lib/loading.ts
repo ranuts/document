@@ -1,5 +1,5 @@
 import 'ranui/loading';
-import { Div, View } from 'ranui/builder';
+import { Div, View } from '@alixex/ranview';
 
 // Full-screen loading overlay. Structure via the ranui builder (ecosystem
 // convention), visuals via .loading-mask in styles/base.css (token layer).

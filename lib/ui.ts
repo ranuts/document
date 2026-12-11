@@ -1,4 +1,4 @@
-import { Div, View } from 'ranui/builder';
+import { Div, View } from '@alixex/ranview';
 import { prefetchOnIntent, type EditorKind } from './prefetch';
 import { t } from '@ranuts/shared/i18n';
 import { showLoading } from './loading';

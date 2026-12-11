@@ -14,7 +14,7 @@
  * say yes?", so every dismissal is a no.
  */
 import 'ranui/modal';
-import { ButtonBuilder, Div, View } from 'ranui/builder';
+import { ButtonBuilder, Div, View } from '@alixex/ranview';
 import '../styles/confirm-dialog.css';
 
 export interface ConfirmOptions {

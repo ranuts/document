@@ -1,3 +1,4 @@
+import { View } from '@alixex/ranview';
 import { renderSearchText } from './search-highlight';
 import { safeSourceUri, sourceExcerpt } from '../references/reference-search';
 export { safeSourceUri, sourceMatches } from '../references/reference-search';
@@ -7,30 +8,26 @@ export function sourcePreview(
   query = '',
   truncatedLabel = '…',
 ): HTMLElement {
-  const details = document.createElement('details');
-  details.className = 'agent-source-preview';
-  const summary = document.createElement('summary');
+  const summary = View('summary').build();
   query = query.replace(/\s+/gu, ' ').trim().toLocaleLowerCase();
   renderSearchText(summary, source.title, query);
   const window = sourceExcerpt(source.text, query);
-  const excerpt = document.createElement('pre');
+  const excerpt = View('pre').build();
+  const details = View('details')
+    .class('agent-source-preview')
+    .children(summary, excerpt)
+    .build() as HTMLDetailsElement;
   details.addEventListener('toggle', () => {
     if (details.open) renderSearchText(excerpt, window.text, query);
   });
-  details.append(summary, excerpt);
   if (window.partial || source.truncated) {
-    const partial = document.createElement('small');
-    partial.textContent = truncatedLabel;
-    details.append(partial);
+    details.append(View('small').text(truncatedLabel).build());
   }
   const uri = safeSourceUri(source.uri);
   if (uri) {
-    const link = document.createElement('a');
-    link.href = uri;
-    link.textContent = label;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    details.append(link);
+    details.append(
+      View('a').attr('href', uri).attr('target', '_blank').attr('rel', 'noopener noreferrer').text(label).build(),
+    );
   }
   return details;
 }

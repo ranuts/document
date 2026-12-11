@@ -1,7 +1,7 @@
 import 'ranui/button';
 import 'ranui/input';
 import 'ranui/select';
-import { Div, Span, View } from 'ranui/builder';
+import { Div, Span, View } from '@alixex/ranview';
 import { localStorageGetItem, localStorageSetItem } from 'ranuts/utils';
 import { t, type I18nMessages } from '@ranuts/shared/i18n';
 import type { ProviderId } from '@ranuts/agent-core/llm/factory';
