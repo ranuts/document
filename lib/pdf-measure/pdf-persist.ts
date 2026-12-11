@@ -6,6 +6,7 @@ import {
   PDFHexString,
   PDFName,
   PDFNumber,
+  type PDFPage,
   PDFRef,
   PDFString,
   StandardFonts,
@@ -26,11 +27,21 @@ import {
 import type { CompletedMeasurement } from './store';
 
 const RANUTS_NM_PREFIX = 'ranuts-measure-';
+const MAX_EXTRACTED_MEASUREMENTS = 500;
+const MAX_VERTICES_PER_ANNOTATION = 2000;
 
 interface PdfRgb {
   r: number;
   g: number;
   b: number;
+}
+
+interface PageBoxTransform {
+  cx: number;
+  cy: number;
+  cw: number;
+  ch: number;
+  rot: 0 | 90 | 180 | 270;
 }
 
 const COLORS: Record<CompletedMeasurement['kind'], PdfRgb> = {
@@ -43,9 +54,44 @@ function fmtNum(n: number): string {
   return Number.isFinite(n) ? Number(n.toFixed(3)).toString() : '0';
 }
 
+function getPageBoxTransform(page: PDFPage): PageBoxTransform {
+  const box = page.getCropBox();
+  const rawAngle = page.getRotation().angle;
+  const norm = (((Math.round(rawAngle / 90) * 90) % 360) + 360) % 360;
+  const rot = (norm === 90 || norm === 180 || norm === 270 ? norm : 0) as 0 | 90 | 180 | 270;
+  return { cx: box.x, cy: box.y, cw: box.width, ch: box.height, rot };
+}
+
+/** Convert visual top-left page points (matching OnlyOffice & PDF.js viewport) to PDF user space. */
+export function visualToPdfPoint(xPt: number, yPt: number, t: PageBoxTransform): { x: number; y: number } {
+  switch (t.rot) {
+    case 90:
+      return { x: t.cx + yPt, y: t.cy + xPt };
+    case 180:
+      return { x: t.cx + t.cw - xPt, y: t.cy + yPt };
+    case 270:
+      return { x: t.cx + t.cw - yPt, y: t.cy + t.ch - xPt };
+    default:
+      return { x: t.cx + xPt, y: t.cy + t.ch - yPt };
+  }
+}
+
+/** Convert PDF user space point back to visual top-left page points. */
+export function pdfToVisualPoint(pdfX: number, pdfY: number, t: PageBoxTransform): { xPt: number; yPt: number } {
+  switch (t.rot) {
+    case 90:
+      return { xPt: pdfY - t.cy, yPt: pdfX - t.cx };
+    case 180:
+      return { xPt: t.cx + t.cw - pdfX, yPt: pdfY - t.cy };
+    case 270:
+      return { xPt: t.cy + t.ch - pdfY, yPt: t.cx + t.cw - pdfX };
+    default:
+      return { xPt: pdfX - t.cx, yPt: t.cy + t.ch - pdfY };
+  }
+}
+
 function escapePdfText(text: string): string {
-  // Helvetica (WinAnsiEncoding) does not support superscript ² (U+00B2 is 0xB2 in WinAnsi) or ° (0xB0 in WinAnsi).
-  // Encode non-ASCII safely as octal escapes so every PDF viewer renders ° and ² cleanly.
+  // Encode non-ASCII WinAnsi glyphs (° = 0xB0, ² = 0xB2) as octal escapes so Helvetica renders them cleanly.
   let out = '';
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
@@ -116,7 +162,6 @@ function buildAppearanceStream(
   const color = COLORS[item.kind];
   const ops: string[] = ['q'];
 
-  // Stroke & optional translucent-like outline for polygon/polyline/line
   ops.push(`${fmtNum(color.r)} ${fmtNum(color.g)} ${fmtNum(color.b)} RG`);
   ops.push(`${fmtNum(color.r)} ${fmtNum(color.g)} ${fmtNum(color.b)} rg`);
   ops.push('1.5 w 1 J 1 j');
@@ -133,12 +178,10 @@ function buildAppearanceStream(
     }
   }
 
-  // Vertex markers (small squares)
   for (const p of pdfPts) {
     ops.push(`${fmtNum(p.x - 2)} ${fmtNum(p.y - 2)} 4 4 re f`);
   }
 
-  // Label pill
   let anchorX = pdfPts[0].x;
   let anchorY = pdfPts[0].y;
   if (item.kind === 'area') {
@@ -191,10 +234,14 @@ function readPdfString(val: unknown): string | null {
 
 function readPdfNumbers(arr: PDFArray | undefined, ctx: PDFDocument['context']): number[] {
   if (!arr) return [];
+  const limit = Math.min(arr.size(), MAX_VERTICES_PER_ANNOTATION * 2);
   const nums: number[] = [];
-  for (let i = 0; i < arr.size(); i++) {
+  for (let i = 0; i < limit; i++) {
     const item = ctx.lookup(arr.get(i));
-    if (item instanceof PDFNumber) nums.push(item.asNumber());
+    if (item instanceof PDFNumber) {
+      const n = item.asNumber();
+      if (Number.isFinite(n)) nums.push(n);
+    }
   }
   return nums;
 }
@@ -204,35 +251,40 @@ function isMeasureUnit(val: string): val is MeasureUnit {
 }
 
 /**
- * Embed measurements as standard ISO 32000-1 §12.9 PDF dimension annotations
- * (/Line, /PolyLine, /Polygon with /IT /*Dimension, /Measure dictionary, and /AP appearance streams).
+ * Sync measurements into a PDF as standard ISO 32000-1 §12.9 dimension annotations.
+ * Removes prior Ranuts measurement annotations first so re-saves never duplicate and clearing strips them cleanly.
  */
 export async function embedMeasurementsInPdf(
   pdfBytes: Uint8Array,
   measurements: readonly CompletedMeasurement[],
   scale: MeasureScale,
 ): Promise<Uint8Array> {
-  if (measurements.length === 0) return pdfBytes;
-
   const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const ctx = pdfDoc.context;
-  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const measureRef = buildMeasureDict(pdfDoc, scale);
   const pages = pdfDoc.getPages();
 
-  // Remove any prior Ranuts measurement annotations so repeated saves never duplicate them.
+  // Remove any prior Ranuts measurement annotations so repeated saves never duplicate and clearing strips them.
+  let removedCount = 0;
   for (const page of pages) {
     const existing = page.node.Annots();
     if (!existing) continue;
     for (let i = existing.size() - 1; i >= 0; i--) {
       const annot = ctx.lookup(existing.get(i));
       if (!(annot instanceof PDFDict)) continue;
-      const nm = readPdfString(annot.get(PDFName.of('NM')));
+      const nm = readPdfString(ctx.lookup(annot.get(PDFName.of('NM'))));
       if (nm?.startsWith(RANUTS_NM_PREFIX)) {
         existing.remove(i);
+        removedCount += 1;
       }
     }
   }
+
+  if (measurements.length === 0) {
+    return removedCount > 0 ? pdfDoc.save() : pdfBytes;
+  }
+
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const measureRef = buildMeasureDict(pdfDoc, scale);
 
   for (let idx = 0; idx < measurements.length; idx++) {
     const item = measurements[idx];
@@ -241,20 +293,25 @@ export async function embedMeasurementsInPdf(
     const page = pages[pageIndex];
     if (!page) continue;
 
-    const pageH = page.getHeight();
-    const pdfPts = item.points.map((p) => ({ x: p.xPt, y: pageH - p.yPt }));
+    const transform = getPageBoxTransform(page);
+    const pdfPts = item.points
+      .slice(0, MAX_VERTICES_PER_ANNOTATION)
+      .map((p) => visualToPdfPoint(p.xPt, p.yPt, transform));
     const label = measurementLabel(item, scale);
     const color = COLORS[item.kind];
 
-    const xs = pdfPts.map((p) => p.x);
-    const ys = pdfPts.map((p) => p.y);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of pdfPts) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
     const pad = Math.max(40, label.length * 3 + 16);
-    const rect: [number, number, number, number] = [
-      Math.min(...xs) - pad,
-      Math.min(...ys) - 24,
-      Math.max(...xs) + pad,
-      Math.max(...ys) + 28,
-    ];
+    const rect: [number, number, number, number] = [minX - pad, minY - 24, maxX + pad, maxY + 28];
 
     const apRef = buildAppearanceStream(pdfDoc, font.ref, item, pdfPts, label, rect);
     const annotDict = ctx.obj({
@@ -309,21 +366,21 @@ export async function extractMeasurementsFromPdf(
   const measurements: CompletedMeasurement[] = [];
   let extractedScale: MeasureScale | null = null;
 
-  for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+  for (let pageIndex = 0; pageIndex < pages.length && measurements.length < MAX_EXTRACTED_MEASUREMENTS; pageIndex++) {
     const page = pages[pageIndex];
     const annots = page.node.Annots();
     if (!annots) continue;
-    const pageH = page.getHeight();
+    const transform = getPageBoxTransform(page);
 
-    for (let i = 0; i < annots.size(); i++) {
+    for (let i = 0; i < annots.size() && measurements.length < MAX_EXTRACTED_MEASUREMENTS; i++) {
       const annot = ctx.lookup(annots.get(i));
       if (!(annot instanceof PDFDict)) continue;
 
-      const subtype = annot.get(PDFName.of('Subtype'));
-      const intent = annot.get(PDFName.of('IT'));
+      const subtype = ctx.lookup(annot.get(PDFName.of('Subtype')));
+      const intent = ctx.lookup(annot.get(PDFName.of('IT')));
       const measureObj = ctx.lookup(annot.get(PDFName.of('Measure')));
-      const nm = readPdfString(annot.get(PDFName.of('NM'))) ?? '';
-      const subj = readPdfString(annot.get(PDFName.of('Subj'))) ?? '';
+      const nm = readPdfString(ctx.lookup(annot.get(PDFName.of('NM')))) ?? '';
+      const subj = readPdfString(ctx.lookup(annot.get(PDFName.of('Subj')))) ?? '';
 
       const subtypeName = subtype instanceof PDFName ? subtype.decodeText() : '';
       const intentName = intent instanceof PDFName ? intent.decodeText() : '';
@@ -333,7 +390,6 @@ export async function extractMeasurementsFromPdf(
 
       if (!isDimensionIntent && !isRanuts && !(measureObj instanceof PDFDict)) continue;
 
-      // Extract scale from the first /Measure dictionary we encounter.
       if (!extractedScale && measureObj instanceof PDFDict) {
         const dArr = ctx.lookup(measureObj.get(PDFName.of('D'))) ?? ctx.lookup(measureObj.get(PDFName.of('X')));
         if (dArr instanceof PDFArray && dArr.size() > 0) {
@@ -341,15 +397,16 @@ export async function extractMeasurementsFromPdf(
           if (fmt instanceof PDFDict) {
             const cVal = ctx.lookup(fmt.get(PDFName.of('C')));
             const uVal = readPdfString(ctx.lookup(fmt.get(PDFName.of('U')))) ?? '';
-            if (cVal instanceof PDFNumber && cVal.asNumber() > 0 && isMeasureUnit(uVal)) {
+            const cNum = cVal instanceof PDFNumber ? cVal.asNumber() : NaN;
+            if (Number.isFinite(cNum) && cNum > 0 && isMeasureUnit(uVal)) {
               const rStr = readPdfString(ctx.lookup(measureObj.get(PDFName.of('R')))) ?? '';
-              const ratioMatch = /^1:(\d+)$/.exec(rStr.trim());
+              const ratioMatch = /^1:(\d{1,6})$/.exec(rStr.trim());
               const ratio = ratioMatch ? Number(ratioMatch[1]) : undefined;
               extractedScale = {
-                unitsPerPt: cVal.asNumber(),
+                unitsPerPt: cNum,
                 unit: uVal,
                 calibrated: true,
-                ...(ratio ? { ratio } : {}),
+                ...(ratio && Number.isFinite(ratio) && ratio > 0 ? { ratio } : {}),
               };
             }
           }
@@ -359,7 +416,10 @@ export async function extractMeasurementsFromPdf(
       const toPagePoints = (coords: number[]): PagePoint[] => {
         const pts: PagePoint[] = [];
         for (let k = 0; k + 1 < coords.length; k += 2) {
-          pts.push({ pageIndex, xPt: coords[k], yPt: pageH - coords[k + 1] });
+          const vis = pdfToVisualPoint(coords[k], coords[k + 1], transform);
+          if (Number.isFinite(vis.xPt) && Number.isFinite(vis.yPt)) {
+            pts.push({ pageIndex, xPt: vis.xPt, yPt: vis.yPt });
+          }
         }
         return pts;
       };

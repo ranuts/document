@@ -11,6 +11,11 @@ export interface PdfMeasureSessionState {
   measurements: CompletedMeasurement[];
   scale: MeasureScale;
   loadedFromPdf: boolean;
+  /** True if the opened PDF had persisted measurements (so clearing them still writes removal on save). */
+  hadPersistedAnnotations: boolean;
+  /** Monotonic revision incremented on user edits to persisted measurement state. */
+  revision: number;
+  savedRevision: number;
 }
 
 type StateListener = (state: PdfMeasureSessionState) => void;
@@ -21,6 +26,9 @@ let state: PdfMeasureSessionState = {
   measurements: [],
   scale: createDefaultScale('mm'),
   loadedFromPdf: false,
+  hadPersistedAnnotations: false,
+  revision: 0,
+  savedRevision: 0,
 };
 const listeners = new Set<StateListener>();
 
@@ -36,6 +44,9 @@ export function resetPdfMeasureSession(): void {
     measurements: [],
     scale: createDefaultScale('mm'),
     loadedFromPdf: false,
+    hadPersistedAnnotations: false,
+    revision: 0,
+    savedRevision: 0,
   };
   emit();
 }
@@ -45,13 +56,24 @@ export function getPdfMeasureSession(): PdfMeasureSessionState {
 }
 
 export function updatePdfMeasureSession(
-  patch: Partial<Pick<PdfMeasureSessionState, 'measurements' | 'scale' | 'loadedFromPdf'>>,
+  patch: Partial<Pick<PdfMeasureSessionState, 'measurements' | 'scale' | 'loadedFromPdf' | 'hadPersistedAnnotations'>>,
+  markDirtyRevision = false,
 ): void {
   state = {
     ...state,
     ...patch,
+    ...(markDirtyRevision ? { revision: state.revision + 1 } : {}),
   };
   emit();
+}
+
+export function markPdfMeasurementsSaved(savedRev: number): void {
+  if (savedRev <= state.savedRevision) return;
+  state = {
+    ...state,
+    savedRevision: savedRev,
+    hadPersistedAnnotations: state.measurements.length > 0,
+  };
 }
 
 export function subscribePdfMeasureSession(listener: StateListener): () => void {
@@ -59,8 +81,14 @@ export function subscribePdfMeasureSession(listener: StateListener): () => void 
   return () => listeners.delete(listener);
 }
 
-export function hasActivePdfMeasurements(): boolean {
-  return state.measurements.length > 0;
+/** True when PDF export should run the ISO 32000-1 measurement sync (adding, updating, or removing). */
+export function needsPdfMeasurementSync(): boolean {
+  return state.measurements.length > 0 || state.hadPersistedAnnotations;
+}
+
+/** True when user has measurement edits not yet written to disk. */
+export function hasUnsavedPdfMeasurements(): boolean {
+  return state.revision !== state.savedRevision;
 }
 
 /**

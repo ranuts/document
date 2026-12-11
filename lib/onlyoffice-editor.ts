@@ -40,7 +40,7 @@ import {
   resetCompactLayoutState,
   syncCompactLayout,
 } from './onlyoffice/viewport';
-import { resetPdfMeasureSession } from './pdf-measure/store';
+import { hasUnsavedPdfMeasurements, resetPdfMeasureSession } from './pdf-measure/store';
 
 /**
  * Editor lifecycle: mount a document in the vendor's v9 build, rebuild it for
@@ -277,7 +277,7 @@ function createPersonalEditorInstance(config: {
         if (modified === false) {
           // The SDK says there is nothing to save: a fresh document, or undo
           // walked the history back to the state it was opened in.
-          markDocumentSaved();
+          if (!hasUnsavedPdfMeasurements()) markDocumentSaved();
         } else {
           markDocumentDirty();
         }

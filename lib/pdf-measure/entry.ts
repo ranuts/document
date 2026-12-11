@@ -113,19 +113,23 @@ export function createPdfMeasureEntry() {
   };
   const onResize = () => syncMount();
 
+  const dispose = () => {
+    disposed = true;
+    window.removeEventListener('document:content-ready', onReady);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('pagehide', dispose);
+    overlay?.dispose();
+    overlay = null;
+    removeButton();
+  };
+
   window.addEventListener('document:content-ready', onReady);
   window.addEventListener('resize', onResize);
+  window.addEventListener('pagehide', dispose);
 
   return {
     toggle: () => void toggle(),
     sync: syncMount,
-    dispose: () => {
-      disposed = true;
-      window.removeEventListener('document:content-ready', onReady);
-      window.removeEventListener('resize', onResize);
-      overlay?.dispose();
-      overlay = null;
-      removeButton();
-    },
+    dispose,
   };
 }

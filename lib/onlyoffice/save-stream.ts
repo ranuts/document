@@ -8,7 +8,12 @@ import { isEmbedMode } from '../embed-mode';
 import { markDocumentSaved } from '../unsaved-guard';
 import type { SaveOutcome } from '../save-target';
 import { captureSavePoint, commitSavePoint, isSavePointCurrent } from './save-point';
-import { getPdfMeasureSession, hasActivePdfMeasurements } from '../pdf-measure/store';
+import {
+  getPdfMeasureSession,
+  hasUnsavedPdfMeasurements,
+  markPdfMeasurementsSaved,
+  needsPdfMeasurementSync,
+} from '../pdf-measure/store';
 
 /**
  * Notified when bytes actually reach the user's disk.
@@ -233,7 +238,11 @@ export function installSaveStreamTracking(win: Window): boolean {
   return true;
 }
 
-function routeSavedFile(file: File, state: ReturnType<typeof standaloneExportState>): void {
+function routeSavedFile(
+  file: File,
+  state: ReturnType<typeof standaloneExportState>,
+  syncedMeasureRevision?: number,
+): void {
   if (!state.isCurrent()) return;
   if (state.request) {
     const request = state.request;
@@ -271,7 +280,12 @@ function routeSavedFile(file: File, state: ReturnType<typeof standaloneExportSta
     // Clearing dirty also makes reload look safe. Retain the saved bytes before
     // publishing completion, then recheck for edits made while storage waited.
     // A PDF or other-format export does not save the editable source.
-    if (regularSave && state.isCurrent() && commitSavePoint(state.point)) markDocumentSaved();
+    if (regularSave && syncedMeasureRevision !== undefined && state.isCurrent()) {
+      markPdfMeasurementsSaved(syncedMeasureRevision);
+    }
+    if (regularSave && state.isCurrent() && commitSavePoint(state.point) && !hasUnsavedPdfMeasurements()) {
+      markDocumentSaved();
+    }
   };
 
   // Write back to the document's own file where that is possible, and download
@@ -351,15 +365,15 @@ function handleFileStreamMessage(event: MessageEvent): void {
   }
 
   const savedName = `${baseName}.${ext}`;
-  if (ext === 'pdf' && hasActivePdfMeasurements()) {
-    const { measurements, scale } = getPdfMeasureSession();
+  if (ext === 'pdf' && needsPdfMeasurementSync()) {
+    const { measurements, scale, revision } = getPdfMeasureSession();
     void (async () => {
       try {
         const { embedMeasurementsInPdf } = await import('../pdf-measure/pdf-persist');
         const annotated = await embedMeasurementsInPdf(new Uint8Array(buffer), measurements, scale);
         const outBytes = new Uint8Array(annotated.byteLength);
         outBytes.set(annotated);
-        routeSavedFile(new File([outBytes], savedName, { type: getSavedFileMimeType(savedName) }), state);
+        routeSavedFile(new File([outBytes], savedName, { type: getSavedFileMimeType(savedName) }), state, revision);
       } catch (error) {
         console.error('Failed to embed PDF measurements on save, keeping original PDF:', error);
         routeSavedFile(new File([buffer], savedName, { type: getSavedFileMimeType(savedName) }), state);

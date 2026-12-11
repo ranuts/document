@@ -1,4 +1,5 @@
 import { markDocumentDirty } from '../unsaved-guard';
+import { getReadonlyMode } from '../onlyoffice/readonly';
 import {
   MEASURE_UNITS,
   type MeasurePoint,
@@ -161,6 +162,9 @@ const OVERLAY_CSS = `
   color: #d4d4d8;
   font-size: 12px;
   white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pdf-measure-loupe {
   position: fixed;
@@ -214,28 +218,29 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   let activeSnap: SnapPoint | null = null;
   let snapProvider: VectorSnapProvider | null = null;
   let snapSessionId = -1;
-  let snapInitInFlight = false;
+  let snapInitRequestId = 0;
 
   const syncToSession = (dirty = true) => {
-    updatePdfMeasureSession({ measurements: [...completed], scale });
-    if (dirty) markDocumentDirty();
+    const shouldDirty = dirty && !getReadonlyMode();
+    updatePdfMeasureSession({ measurements: [...completed], scale }, shouldDirty);
+    if (shouldDirty) markDocumentDirty();
   };
 
   const disposeSnapProvider = () => {
+    snapInitRequestId += 1;
     snapProvider?.dispose();
     snapProvider = null;
     snapSessionId = -1;
-    snapInitInFlight = false;
   };
 
   const ensurePdfAssetsLoaded = () => {
     const sess = getPdfMeasureSession();
     const targetSessionId = sess.sessionId;
     const needsLoadMeasures = !sess.loadedFromPdf;
-    const needsSnap = snapEnabled && snapSessionId !== targetSessionId && !snapInitInFlight;
+    const needsSnap = snapEnabled && snapSessionId !== targetSessionId;
     if (!needsLoadMeasures && !needsSnap) return;
 
-    if (needsSnap) snapInitInFlight = true;
+    const reqId = needsSnap ? ++snapInitRequestId : snapInitRequestId;
     void (async () => {
       try {
         const bytes = await readCurrentPdfSourceBytes();
@@ -253,16 +258,27 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
           }
           if (extracted.measurements.length > 0 && completed.length === 0) {
             completed = extracted.measurements;
-            syncToSession(false);
+            updatePdfMeasureSession({
+              measurements: [...completed],
+              scale,
+              hadPersistedAnnotations: true,
+            });
             if (opened) render();
           }
         }
 
-        if (needsSnap && snapEnabled) {
+        if (needsSnap && snapEnabled && reqId === snapInitRequestId) {
           const { createPdfVectorSnapProvider } = await import('./snap');
-          if (disposed || getPdfMeasureSession().sessionId !== targetSessionId) return;
-          disposeSnapProvider();
-          snapProvider = await createPdfVectorSnapProvider(bytes);
+          if (disposed || !snapEnabled || reqId !== snapInitRequestId || getPdfMeasureSession().sessionId !== targetSessionId) {
+            return;
+          }
+          const provider = await createPdfVectorSnapProvider(bytes);
+          if (disposed || !snapEnabled || reqId !== snapInitRequestId || getPdfMeasureSession().sessionId !== targetSessionId) {
+            provider.dispose();
+            return;
+          }
+          snapProvider?.dispose();
+          snapProvider = provider;
           snapSessionId = targetSessionId;
           if (snapshot?.pages.length) {
             snapProvider.ensurePage(snapshot.pages[0].pageIndex);
@@ -270,8 +286,6 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
         }
       } catch {
         /* Ignore unreadable PDFs; manual measurement still works normally. */
-      } finally {
-        snapInitInFlight = false;
       }
     })();
   };
@@ -287,7 +301,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       pendingCalibration = null;
       activeSnap = null;
       disposeSnapProvider();
-      if (opened) render();
+      if (opened) close();
     }
   });
 
@@ -303,6 +317,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
   const bar = document.createElement('div');
   bar.className = 'pdf-measure-bar';
+  bar.tabIndex = -1;
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'PDF measurement tools');
 
@@ -477,6 +492,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     isDraft: boolean,
   ) => {
     if (pagePts.length === 0) return;
+    if (snap.pages.length > 0 && !snap.pages.some((p) => p.pageIndex === pagePts[0].pageIndex)) return;
     const pts = pagePts.map((p) => pagePtToStage(p, snap));
     const color =
       kind === 'calibrate' ? '#f59e0b' : kind === 'area' ? '#10b981' : kind === 'angle' ? '#a855f7' : '#3b82f6';
@@ -939,7 +955,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     const val = Number(ratioSelect.value);
     if (Number.isFinite(val) && val > 0) {
       scale = createScaleFromRatio(val, unitSelect.value as MeasureUnit);
-      syncToSession();
+      syncToSession(completed.length > 0);
       render();
     }
   });
@@ -947,7 +963,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   unitSelect.addEventListener('change', () => {
     const nextUnit = unitSelect.value as MeasureUnit;
     scale = convertScaleUnit(scale, nextUnit);
-    syncToSession();
+    syncToSession(completed.length > 0);
     render();
   });
 
@@ -962,7 +978,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     scale = next;
     pendingCalibration = null;
     mode = 'distance';
-    syncToSession();
+    syncToSession(completed.length > 0);
     render();
   };
 
@@ -981,18 +997,19 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
       pendingCalibration = null;
     } else if (completed.length > 0) {
       completed.pop();
-      syncToSession();
+      syncToSession(true);
     }
     render();
   };
 
   btnUndo.addEventListener('click', undo);
   btnClear.addEventListener('click', () => {
+    const hadAny = completed.length > 0;
     activePoints = [];
     cursorPoint = null;
     completed = [];
     pendingCalibration = null;
-    syncToSession();
+    syncToSession(hadAny);
     render();
   });
 
@@ -1043,6 +1060,11 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     }
   };
 
+  const onWindowBlur = () => {
+    stage.classList.remove('is-panning');
+    hideLoupe();
+  };
+
   const open = () => {
     if (disposed || opened) return;
     opened = true;
@@ -1054,6 +1076,8 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     ensurePdfAssetsLoaded();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
+    bar.focus({ preventScroll: true });
     rafId = window.requestAnimationFrame(watchViewport);
     onVisibilityChange?.(true);
   };
@@ -1071,6 +1095,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     root.hidden = true;
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onWindowBlur);
     onVisibilityChange?.(false);
   };
 

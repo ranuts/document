@@ -54,4 +54,23 @@ describe('pdf-measure vector snap index', () => {
     const midHit = index.findNearest(105, 400, 3);
     expect(midHit).toMatchObject({ kind: 'midpoint', xPt: 105, yPt: 400 });
   });
+
+  it('applies viewportTransform for rotated and cropped pages', () => {
+    // Simulated 90° CW rotated page with CropBox (50, 40, 500, 700):
+    // visual x = pdfY - 40, visual y = pdfX - 50 -> matrix [0, 1, 1, 0, -40, -50]
+    const pts = extractSnapPointsFromOps(
+      [OPS.moveTo, OPS.lineTo],
+      [
+        [150, 240], // visual (200, 100)
+        [150, 440], // visual (400, 100), midpoint (300, 100)
+      ],
+      OPS,
+      0,
+      700,
+      [0, 1, 1, 0, -40, -50],
+    );
+    const index = new PageSnapIndex(pts);
+    expect(index.findNearest(201, 99, 5)).toMatchObject({ kind: 'endpoint', xPt: 200, yPt: 100 });
+    expect(index.findNearest(300, 101, 5)).toMatchObject({ kind: 'midpoint', xPt: 300, yPt: 100 });
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, degrees } from 'pdf-lib';
 import { embedMeasurementsInPdf, extractMeasurementsFromPdf } from '../../lib/pdf-measure/pdf-persist';
 import type { MeasureScale } from '../../lib/pdf-measure/geometry';
 import type { CompletedMeasurement } from '../../lib/pdf-measure/store';
@@ -105,5 +105,39 @@ describe('pdf-measure ISO 32000-1 §12.9 persistence', () => {
     expect(restored.measurements).toHaveLength(1);
     expect(restored.measurements[0].points[0].xPt).toBeCloseTo(20, 3);
     expect(restored.measurements[0].points[1].xPt).toBeCloseTo(220, 3);
+
+    // Clearing all measurements must strip previously persisted Ranuts annotations on save.
+    const cleared = await embedMeasurementsInPdf(savedTwice, [], scale);
+    const restoredCleared = await extractMeasurementsFromPdf(cleared);
+    expect(restoredCleared.measurements).toHaveLength(0);
+  });
+
+  it('round-trips accurately across rotated pages (90/180/270) and non-zero CropBox origins', async () => {
+    const doc = await PDFDocument.create();
+    const rotations = [0, 90, 180, 270];
+    for (const angle of rotations) {
+      const p = doc.addPage([600, 800]);
+      p.setCropBox(50, 40, 500, 700);
+      p.setRotation(degrees(angle));
+    }
+    const basePdf = await doc.save();
+    const scale: MeasureScale = { unitsPerPt: 0.25, unit: 'm', calibrated: true };
+    const items: CompletedMeasurement[] = rotations.map((_, pageIndex) => ({
+      kind: 'distance',
+      points: [
+        { pageIndex, xPt: 120, yPt: 180 },
+        { pageIndex, xPt: 320, yPt: 260 },
+      ],
+    }));
+
+    const saved = await embedMeasurementsInPdf(basePdf, items, scale);
+    const restored = await extractMeasurementsFromPdf(saved);
+    expect(restored.measurements).toHaveLength(4);
+    for (let i = 0; i < rotations.length; i++) {
+      expect(restored.measurements[i].points[0].xPt).toBeCloseTo(120, 3);
+      expect(restored.measurements[i].points[0].yPt).toBeCloseTo(180, 3);
+      expect(restored.measurements[i].points[1].xPt).toBeCloseTo(320, 3);
+      expect(restored.measurements[i].points[1].yPt).toBeCloseTo(260, 3);
+    }
   });
 });

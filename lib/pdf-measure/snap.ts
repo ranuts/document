@@ -6,11 +6,13 @@ export interface SnapPoint extends PagePoint {
   kind: SnapPointKind;
 }
 
-type Matrix2D = [number, number, number, number, number, number];
+export type Matrix2D = [number, number, number, number, number, number];
 
 const IDENTITY: Matrix2D = [1, 0, 0, 1, 0, 0];
 const CELL_SIZE_PT = 24;
 const MAX_POINTS_PER_PAGE = 20_000;
+const MAX_CACHED_PAGES = 10;
+const MAX_CTM_STACK_DEPTH = 256;
 
 function multiplyMatrix(m1: Matrix2D, m2: Matrix2D): Matrix2D {
   return [
@@ -43,7 +45,8 @@ export interface PdfOpCodes {
 
 /**
  * Pure PDF operator-list vector extractor: walks save/restore/transform + path ops
- * and emits deduplicated vector endpoints & segment midpoints in top-left page coordinates.
+ * and emits deduplicated vector endpoints & segment midpoints in visual top-left page coordinates
+ * using `viewportTransform` (which accounts for /Rotate, /CropBox origin, and Y-flip).
  */
 export function extractSnapPointsFromOps(
   fnArray: readonly number[],
@@ -51,7 +54,9 @@ export function extractSnapPointsFromOps(
   ops: PdfOpCodes,
   pageIndex: number,
   pageHeightPt: number,
+  viewportTransform?: Matrix2D,
 ): SnapPoint[] {
+  const vpMatrix: Matrix2D = viewportTransform ?? [1, 0, 0, -1, 0, pageHeightPt];
   const stack: Matrix2D[] = [];
   let ctm: Matrix2D = [...IDENTITY];
   const points: SnapPoint[] = [];
@@ -59,8 +64,7 @@ export function extractSnapPointsFromOps(
 
   const pushPoint = (pdfX: number, pdfY: number, kind: SnapPointKind) => {
     if (points.length >= MAX_POINTS_PER_PAGE) return;
-    const xPt = pdfX;
-    const yPt = pageHeightPt - pdfY;
+    const [xPt, yPt] = applyMatrix(vpMatrix, pdfX, pdfY);
     if (!Number.isFinite(xPt) || !Number.isFinite(yPt)) return;
     const key = `${kind[0]}:${Math.round(xPt * 4)},${Math.round(yPt * 4)}`;
     if (seen.has(key)) return;
@@ -82,7 +86,7 @@ export function extractSnapPointsFromOps(
   let subStartY = 0;
   let hasCur = false;
 
-  const handlePathOp = (op: number, vals: readonly number[], offset: number): number => {
+  const handlePathOp = (op: number, vals: ArrayLike<number>, offset: number): number => {
     if (op === ops.moveTo) {
       const [x, y] = applyMatrix(ctm, vals[offset], vals[offset + 1]);
       curX = x;
@@ -153,7 +157,7 @@ export function extractSnapPointsFromOps(
     const fn = fnArray[i];
     const args = argsArray[i] as unknown[];
     if (fn === ops.save) {
-      stack.push([...ctm] as Matrix2D);
+      if (stack.length < MAX_CTM_STACK_DEPTH) stack.push([...ctm] as Matrix2D);
     } else if (fn === ops.restore) {
       ctm = stack.pop() ?? [...IDENTITY];
     } else if (fn === ops.transform && Array.isArray(args) && args.length >= 6) {
@@ -166,7 +170,6 @@ export function extractSnapPointsFromOps(
         Number(args[5]),
       ]);
     } else if (fn === ops.constructPath && Array.isArray(args)) {
-      // PDF.js v5/v6 constructPath: args = [opsOrOp, [coordsFloat32Array], minMax] or [subOpsArray, flatCoords]
       const first = args[0];
       const second = args[1];
       if (Array.isArray(first) && Array.isArray(second)) {
@@ -184,19 +187,15 @@ export function extractSnapPointsFromOps(
         while (idx < buf.length && points.length < MAX_POINTS_PER_PAGE) {
           const drawOp = buf[idx++];
           if (drawOp === 0) {
-            idx += handlePathOp(ops.moveTo, [buf[idx], buf[idx + 1]], 0);
+            idx += handlePathOp(ops.moveTo, buf, idx);
           } else if (drawOp === 1) {
-            idx += handlePathOp(ops.lineTo, [buf[idx], buf[idx + 1]], 0);
+            idx += handlePathOp(ops.lineTo, buf, idx);
           } else if (drawOp === 2) {
-            idx += handlePathOp(
-              ops.curveTo,
-              [buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3], buf[idx + 4], buf[idx + 5]],
-              0,
-            );
+            idx += handlePathOp(ops.curveTo, buf, idx);
           } else if (drawOp === 3) {
-            idx += handlePathOp(ops.curveTo2, [buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3]], 0);
+            idx += handlePathOp(ops.curveTo2, buf, idx);
           } else if (drawOp === 4) {
-            handlePathOp(ops.closePath, [], 0);
+            handlePathOp(ops.closePath, buf, idx);
           } else {
             break;
           }
@@ -271,7 +270,7 @@ export class PageSnapIndex {
 
 /**
  * Lazily parses vector paths from a PDF using the already-bundled `pdfjs-dist`
- * and builds per-page spatial snap indexes on demand.
+ * and builds an LRU-bounded per-page spatial snap index on demand.
  */
 export async function createPdfVectorSnapProvider(bytes: Uint8Array): Promise<{
   findSnap(pageIndex: number, xPt: number, yPt: number, radiusPt: number): SnapPoint | null;
@@ -290,7 +289,16 @@ export async function createPdfVectorSnapProvider(bytes: Uint8Array): Promise<{
     useWorkerFetch: false,
   });
 
-  const pdf = await task.promise;
+  let pdf: Awaited<typeof task.promise>;
+  try {
+    pdf = await task.promise;
+  } catch (err) {
+    void task.destroy().catch(() => undefined);
+    worker.destroy();
+    port.terminate();
+    throw err;
+  }
+
   const pageIndexes = new Map<number, PageSnapIndex>();
   const loading = new Set<number>();
   let disposed = false;
@@ -309,6 +317,15 @@ export async function createPdfVectorSnapProvider(bytes: Uint8Array): Promise<{
     constructPath: pdfjs.OPS.constructPath,
   };
 
+  const cachePageIndex = (pageIndex: number, idx: PageSnapIndex) => {
+    pageIndexes.delete(pageIndex);
+    pageIndexes.set(pageIndex, idx);
+    if (pageIndexes.size > MAX_CACHED_PAGES) {
+      const oldest = pageIndexes.keys().next().value;
+      if (oldest !== undefined) pageIndexes.delete(oldest);
+    }
+  };
+
   const ensurePage = (pageIndex: number) => {
     if (disposed || pageIndexes.has(pageIndex) || loading.has(pageIndex)) return;
     if (pageIndex < 0 || pageIndex >= pdf.numPages) return;
@@ -320,8 +337,15 @@ export async function createPdfVectorSnapProvider(bytes: Uint8Array): Promise<{
         const viewport = page.getViewport({ scale: 1 });
         const opList = await page.getOperatorList();
         if (disposed) return;
-        const pts = extractSnapPointsFromOps(opList.fnArray, opList.argsArray, ops, pageIndex, viewport.height);
-        pageIndexes.set(pageIndex, new PageSnapIndex(pts));
+        const pts = extractSnapPointsFromOps(
+          opList.fnArray,
+          opList.argsArray,
+          ops,
+          pageIndex,
+          viewport.height,
+          viewport.transform as Matrix2D,
+        );
+        cachePageIndex(pageIndex, new PageSnapIndex(pts));
         page.cleanup();
       })
       .catch(() => {
@@ -340,6 +364,9 @@ export async function createPdfVectorSnapProvider(bytes: Uint8Array): Promise<{
         ensurePage(pageIndex);
         return null;
       }
+      // Refresh LRU position on hit.
+      pageIndexes.delete(pageIndex);
+      pageIndexes.set(pageIndex, idx);
       return idx.findNearest(xPt, yPt, radiusPt);
     },
     dispose: () => {
