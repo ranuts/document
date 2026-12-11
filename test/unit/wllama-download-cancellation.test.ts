@@ -111,13 +111,17 @@ it.each(['delete', 'write'] as const)(
 it.each([1, 2])('rejects cancellation during downloaded file write stage %i', async (stage) => {
   const controller = new AbortController();
   let release!: () => void;
-  const write = vi.fn(() =>
-    write.mock.calls.length === stage
-      ? new Promise<void>((resolve) => {
-          release = resolve;
-        })
-      : Promise.resolve(),
-  );
+  const write = vi.fn(async (_name?: string, stream?: ReadableStream) => {
+    if (write.mock.calls.length === stage) {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return;
+    }
+    if (stream) {
+      await new Response(stream).arrayBuffer();
+    }
+  });
   const backend = {
     isSupported: () => true,
     read: async () => null,

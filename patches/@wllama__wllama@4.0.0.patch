@@ -1,5 +1,5 @@
 diff --git a/esm/huggingface.d.ts b/esm/huggingface.d.ts
-index 74b84bea0b12eec684891bef4cecacb52d1ab7c9..b1329abde08861e4aac57522da7fff052b6d2022 100644
+index e2b86ac793f741280ffb784ea6764db57f1f14ce..9267067dc5686ebeaf8ed8990e2cc2296d551850 100644
 --- a/esm/huggingface.d.ts
 +++ b/esm/huggingface.d.ts
 @@ -28,4 +28,4 @@ export interface HuggingFaceParams {
@@ -9,25 +9,10 @@ index 74b84bea0b12eec684891bef4cecacb52d1ab7c9..b1329abde08861e4aac57522da7fff05
 -export declare function getHFFileSHA256(url: string, headers: Record<string, string>): Promise<string | undefined>;
 +export declare function getHFFileSHA256(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<string | undefined>;
 diff --git a/esm/index.cjs b/esm/index.cjs
-index 67111315191e00b90e8e3eb077ace5e9cb21fea9..ac680eff544c649a2233bbfede5fb262e2baa570 100644
+index 53c6074f02423296c0e7b246d7f709395a7cb78a..c6fc66dca7dc83448e21713012eaf0c7c1614dd2 100644
 --- a/esm/index.cjs
 +++ b/esm/index.cjs
-@@ -1276,12 +1276,8 @@ var isSupportWebGPU = () => {
- };
- var isSupportMem64 = () => {
-   try {
--    new WebAssembly.Memory({
--      address: "i64",
--      initial: /* @__PURE__ */ BigInt("1")
--      // 1 page (64 KiB)
--    });
--    return true;
-+    // Constructor options can be accepted while actual memory64 modules fail to compile.
-+    return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 3, 1, 4, 1]));
-   } catch (e) {
-     return false;
-   }
-@@ -1443,7 +1439,12 @@ var ProxyToWorker = class {
+@@ -2360,7 +2360,12 @@ var ProxyToWorker = class {
        ].join(";\n\n");
        this.worker = createWorker(completeCode);
        this.worker.onmessage = this.onRecvMsg.bind(this);
@@ -41,84 +26,66 @@ index 67111315191e00b90e8e3eb077ace5e9cb21fea9..ac680eff544c649a2233bbfede5fb262
        const res = yield this.pushTask({
          verb: "module.init",
          args: [
-@@ -1502,7 +1503,9 @@ var ProxyToWorker = class {
-     return __async(this, null, function* () {
-       if (this.worker) {
-         this.worker.terminate();
-+        this.worker = void 0;
-       }
-+      this.abort("Wllama worker terminated", "");
-     });
-   }
-   wllamaDebug() {
-@@ -1593,6 +1596,7 @@ var ProxyToWorker = class {
+@@ -2534,6 +2539,7 @@ var ProxyToWorker = class {
     * Push a new task to taskQueue
     */
    pushTask(param, buffers) {
 +    if (this.failure) return Promise.reject(this.failure);
      return new Promise((resolve, reject) => {
-       this.taskQueue.push({ resolve, reject, param, buffers });
-       this.runTaskLoop();
-@@ -1640,26 +1644,23 @@ var ProxyToWorker = class {
+       if (this.exited) {
+         reject(new WllamaError("The model was unloaded", "model_not_loaded"));
+@@ -2584,23 +2590,21 @@ var ProxyToWorker = class {
        return;
      } else if (verb === "signal.abort") {
        const [signalType, message, rawStack, originalErr] = args;
 -      if (originalErr) {
 -        this.logger.error(originalErr);
-+      // Native abort messages can be Error objects; settle tasks before diagnostics.
-+      const rawMessage = typeof message === "string" ? message : typeof message?.message === "string" ? message.message : "Wllama runtime aborted";
+-      }
+-      let stack = "";
+-      let newMsg = String(message).replace(
+-        "Build with -sASSERTIONS for more info.",
+-        ""
+-      );
++      const rawMessage = typeof message === "string" ? message : typeof (message == null ? void 0 : message.message) === "string" ? message.message : "Wllama runtime aborted";
 +      let newMsg = rawMessage.replace("Build with -sASSERTIONS for more info.", "");
 +      let stack = typeof rawStack === "string" ? rawStack : "";
-+      if (signalType === "abort") {
-+        newMsg = `(ABORT) ${newMsg}`;
+       if (signalType === "abort") {
+         newMsg = `(ABORT) ${newMsg}`;
+-        stack = rawStack.replace(/\|/g, "\n");
+-      } else if (signalType === "exception") {
+-        stack = rawStack;
 +        stack = stack.replace(/\|/g, "\n");
-+      }
+       }
+-      this.logger.error(`Stack trace (${signalType}):
+-` + stack);
 +      this.worker?.terminate();
 +      this.worker = void 0;
-+      this.abort(newMsg, stack);
+       this.abort(newMsg, stack);
 +      try {
 +        if (originalErr) this.logger.error(originalErr);
 +        this.logger.error(`Stack trace (${signalType}):\n` + stack);
 +      } catch {
-+        // Optional logging must not interfere with task rejection.
-       }
--      (() => __async(this, null, function* () {
--        let stack = "";
--        let newMsg = message.replace(
--          "Build with -sASSERTIONS for more info.",
--          ""
--        );
--        if (signalType === "abort") {
--          newMsg = `(ABORT) ${newMsg}`;
--          stack = rawStack.replace(/\|/g, "\n");
--        } else if (signalType === "exception") {
--          stack = rawStack;
--        }
--        const decoded = yield Debug.decodeStackTrace(stack, isCompatBuild);
--        this.logger.error(`Stack trace (${signalType}):
--` + decoded);
--        this.abort(newMsg, decoded);
--      }))();
++      }
        return;
      }
      if (verb === FILE_READ_REQ_EVENT) {
-@@ -1689,6 +1690,8 @@ var ProxyToWorker = class {
-       text.length == 0 ? "(unknown error)" : text,
-       stack
+@@ -2631,6 +2635,8 @@ var ProxyToWorker = class {
      );
+   }
+   rejectAll(error) {
 +    this.failure = error;
 +    this.busy = false;
      while (this.resultQueue.length > 0) {
        const waitingTask = this.resultQueue.pop();
        if (!waitingTask) break;
-@@ -1778,15 +1781,17 @@ function getHFModelSource(config) {
+@@ -2720,15 +2726,17 @@ function getHFModelSource(config) {
      return source;
    });
  }
 -function getHFFileSHA256(url, headers) {
 +function getHFFileSHA256(url, headers, signal) {
    return __async(this, null, function* () {
-+    signal?.throwIfAborted();
++    signal == null ? void 0 : signal.throwIfAborted();
      if (!url.includes("/resolve/")) return void 0;
      const rawUrl = url.replace("/resolve/", "/raw/");
      try {
@@ -127,63 +94,75 @@ index 67111315191e00b90e8e3eb077ace5e9cb21fea9..ac680eff544c649a2233bbfede5fb262
        const match = text.match(/^oid sha256:([0-9a-f]{64})$/m);
        return match ? match[1] : void 0;
      } catch (e) {
-+      signal?.throwIfAborted();
++      signal == null ? void 0 : signal.throwIfAborted();
        return void 0;
      }
    });
-@@ -2074,18 +2079,22 @@ var CacheManager = class {
+@@ -2916,15 +2924,18 @@ var CacheManager = class {
    download(_0) {
      return __async(this, arguments, function* (url, options = {}) {
-       var _a, _b, _c, _d;
-+      options.signal?.throwIfAborted();
+       var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p;
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
        const fileKey = yield urlToFileName(url, "");
 -      const sha256 = yield getHFFileSHA256(url, (_a = options.headers) != null ? _a : {});
 +      const sha256 = yield getHFFileSHA256(url, (_a = options.headers) != null ? _a : {}, options.signal);
        const hint = sha256 ? { sha256 } : void 0;
+       const canResume = (_d = (_c = (_b = this.sb).canWriteAt) == null ? void 0 : _c.call(_b, hint)) != null ? _d : false;
+       let offset = 0;
+       let etag = "";
        const cachedSize = yield this.sb.getSize(fileKey, hint);
-+      options.signal?.throwIfAborted();
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
        if (cachedSize !== -1) {
          const metadata2 = yield this.readMetadata(fileKey);
-+        options.signal?.throwIfAborted();
++        options.signal == null ? void 0 : options.signal.throwIfAborted();
          if ((metadata2 == null ? void 0 : metadata2.originalURL) === url && metadata2.originalSize === cachedSize) {
-           return;
+           const updated = __spreadValues(__spreadValues({}, metadata2), (_e = options.metadataAdditional) != null ? _e : {});
+           if (JSON.stringify(updated) !== JSON.stringify(metadata2)) {
+@@ -2939,8 +2950,10 @@ var CacheManager = class {
+           etag = partial.etag;
+         } else {
+           const head = yield fetch(url, __spreadValues({
+-            method: "HEAD"
++            method: "HEAD",
++            signal: options.signal
+           }, options.headers ? { headers: options.headers } : {}));
++          options.signal == null ? void 0 : options.signal.throwIfAborted();
+           const originalSize = parseInt(
+             (_g = head.headers.get("content-length")) != null ? _g : "0",
+             10
+@@ -2954,10 +2967,13 @@ var CacheManager = class {
+               etag: headEtag,
+               sha256
+             }, (_h = options.metadataAdditional) != null ? _h : {}));
++            options.signal == null ? void 0 : options.signal.throwIfAborted();
+             return;
+           }
+           yield this.sb.delete(fileKey);
++          options.signal == null ? void 0 : options.signal.throwIfAborted();
+           yield this.sb.delete(`${PREFIX_METADATA}${fileKey}`);
++          options.signal == null ? void 0 : options.signal.throwIfAborted();
          }
-         const head = yield fetch(url, __spreadValues({
--          method: "HEAD"
-+          method: "HEAD", signal: options.signal
-         }, options.headers ? { headers: options.headers } : {}));
-+        options.signal?.throwIfAborted();
-         const originalSize = parseInt(
-           (_b = head.headers.get("content-length")) != null ? _b : "0",
-           10
-@@ -2101,12 +2110,16 @@ var CacheManager = class {
-             etag: etag2,
-             sha256
-           }, (_c = options.metadataAdditional) != null ? _c : {}));
-+          options.signal?.throwIfAborted();
-           return;
-         }
-         yield this.sb.delete(fileKey);
-+        options.signal?.throwIfAborted();
-         yield this.sb.delete(`${PREFIX_METADATA}${fileKey}`);
-+        options.signal?.throwIfAborted();
        }
-       const response = yield fetch(url, __spreadValues(__spreadValues({}, options.headers ? { headers: options.headers } : {}), options.signal ? { signal: options.signal } : {}));
-+      options.signal?.throwIfAborted();
-       if (!response.ok || !response.body) {
-         throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
+       const maxRetries = (_i = options.retries) != null ? _i : DEFAULT_RETRIES;
+@@ -3076,6 +3092,7 @@ var CacheManager = class {
+             hint,
+             offset
+           );
++          options.signal == null ? void 0 : options.signal.throwIfAborted();
+           if (total > 0 && loaded < total) {
+             throw new Error(`Incomplete download: ${loaded} of ${total} bytes`);
+           }
+@@ -3110,7 +3127,9 @@ var CacheManager = class {
+       if (sha256) {
+         metadata.sha256 = sha256;
        }
-@@ -2148,7 +2161,9 @@ var CacheManager = class {
-         response.body.pipeThrough(progressStream),
-         hint
-       );
-+      options.signal?.throwIfAborted();
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
        yield this.writeMetadata(fileKey, metadata);
-+      options.signal?.throwIfAborted();
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
+       yield this.sb.delete(`${PREFIX_METADATA}${PREFIX_PARTIAL}${fileKey}`);
      });
    }
-   /**
-@@ -2418,7 +2433,7 @@ var Model = class {
+@@ -3517,7 +3536,7 @@ var Model = class {
        }));
        this.modelManager.logger.debug("Downloading model files:", urls);
        const nParallel = (_a = this.modelManager.params.parallelDownloads) != null ? _a : DEFAULT_PARALLEL_DOWNLOADS;
@@ -192,14 +171,14 @@ index 67111315191e00b90e8e3eb077ace5e9cb21fea9..ac680eff544c649a2233bbfede5fb262
        const loadedSize = [];
        const worker = () => __async(this, null, function* () {
          while (works.length > 0) {
-@@ -2480,10 +2495,11 @@ var Model = class {
-     );
+@@ -3591,10 +3610,11 @@ var Model = class {
+     }
      return allFiles;
    }
 -  getTotalDownloadSize(urls) {
 +  getTotalDownloadSize(urls, options = {}) {
      return __async(this, null, function* () {
-+      options.signal?.throwIfAborted();
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
        const responses = yield Promise.all(
 -        urls.map((url) => fetch(url, { method: "HEAD" }))
 +        urls.map((url) => fetch(url, { method: "HEAD", headers: options.headers, signal: options.signal }))
@@ -207,25 +186,10 @@ index 67111315191e00b90e8e3eb077ace5e9cb21fea9..ac680eff544c649a2233bbfede5fb262
        const sizes = responses.map(
          (res) => Number(res.headers.get("content-length") || "0")
 diff --git a/esm/index.js b/esm/index.js
-index 17d611fd17a71ef2dfe1fb9d0d3ef2ec4a94dbaa..6f63351ea7e148bc7e2e798a934a2d135787e628 100644
+index 9ef8fb474ac6b067c5631158964d4dcb2b751b54..da1b71fcbfa05c0c8f565690797af62bcdfbae6a 100644
 --- a/esm/index.js
 +++ b/esm/index.js
-@@ -1241,12 +1241,8 @@ var isSupportWebGPU = () => {
- };
- var isSupportMem64 = () => {
-   try {
--    new WebAssembly.Memory({
--      address: "i64",
--      initial: /* @__PURE__ */ BigInt("1")
--      // 1 page (64 KiB)
--    });
--    return true;
-+    // Constructor options can be accepted while actual memory64 modules fail to compile.
-+    return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 3, 1, 4, 1]));
-   } catch (e) {
-     return false;
-   }
-@@ -1408,7 +1404,12 @@ var ProxyToWorker = class {
+@@ -2317,7 +2317,12 @@ var ProxyToWorker = class {
        ].join(";\n\n");
        this.worker = createWorker(completeCode);
        this.worker.onmessage = this.onRecvMsg.bind(this);
@@ -239,84 +203,66 @@ index 17d611fd17a71ef2dfe1fb9d0d3ef2ec4a94dbaa..6f63351ea7e148bc7e2e798a934a2d13
        const res = yield this.pushTask({
          verb: "module.init",
          args: [
-@@ -1467,7 +1468,9 @@ var ProxyToWorker = class {
-     return __async(this, null, function* () {
-       if (this.worker) {
-         this.worker.terminate();
-+        this.worker = void 0;
-       }
-+      this.abort("Wllama worker terminated", "");
-     });
-   }
-   wllamaDebug() {
-@@ -1558,6 +1561,7 @@ var ProxyToWorker = class {
+@@ -2491,6 +2496,7 @@ var ProxyToWorker = class {
     * Push a new task to taskQueue
     */
    pushTask(param, buffers) {
 +    if (this.failure) return Promise.reject(this.failure);
      return new Promise((resolve, reject) => {
-       this.taskQueue.push({ resolve, reject, param, buffers });
-       this.runTaskLoop();
-@@ -1605,26 +1609,23 @@ var ProxyToWorker = class {
+       if (this.exited) {
+         reject(new WllamaError("The model was unloaded", "model_not_loaded"));
+@@ -2541,23 +2547,21 @@ var ProxyToWorker = class {
        return;
      } else if (verb === "signal.abort") {
        const [signalType, message, rawStack, originalErr] = args;
 -      if (originalErr) {
 -        this.logger.error(originalErr);
-+      // Native abort messages can be Error objects; settle tasks before diagnostics.
-+      const rawMessage = typeof message === "string" ? message : typeof message?.message === "string" ? message.message : "Wllama runtime aborted";
+-      }
+-      let stack = "";
+-      let newMsg = String(message).replace(
+-        "Build with -sASSERTIONS for more info.",
+-        ""
+-      );
++      const rawMessage = typeof message === "string" ? message : typeof (message == null ? void 0 : message.message) === "string" ? message.message : "Wllama runtime aborted";
 +      let newMsg = rawMessage.replace("Build with -sASSERTIONS for more info.", "");
 +      let stack = typeof rawStack === "string" ? rawStack : "";
-+      if (signalType === "abort") {
-+        newMsg = `(ABORT) ${newMsg}`;
+       if (signalType === "abort") {
+         newMsg = `(ABORT) ${newMsg}`;
+-        stack = rawStack.replace(/\|/g, "\n");
+-      } else if (signalType === "exception") {
+-        stack = rawStack;
 +        stack = stack.replace(/\|/g, "\n");
-+      }
+       }
+-      this.logger.error(`Stack trace (${signalType}):
+-` + stack);
 +      this.worker?.terminate();
 +      this.worker = void 0;
-+      this.abort(newMsg, stack);
+       this.abort(newMsg, stack);
 +      try {
 +        if (originalErr) this.logger.error(originalErr);
 +        this.logger.error(`Stack trace (${signalType}):\n` + stack);
 +      } catch {
-+        // Optional logging must not interfere with task rejection.
-       }
--      (() => __async(this, null, function* () {
--        let stack = "";
--        let newMsg = message.replace(
--          "Build with -sASSERTIONS for more info.",
--          ""
--        );
--        if (signalType === "abort") {
--          newMsg = `(ABORT) ${newMsg}`;
--          stack = rawStack.replace(/\|/g, "\n");
--        } else if (signalType === "exception") {
--          stack = rawStack;
--        }
--        const decoded = yield Debug.decodeStackTrace(stack, isCompatBuild);
--        this.logger.error(`Stack trace (${signalType}):
--` + decoded);
--        this.abort(newMsg, decoded);
--      }))();
++      }
        return;
      }
      if (verb === FILE_READ_REQ_EVENT) {
-@@ -1654,6 +1655,8 @@ var ProxyToWorker = class {
-       text.length == 0 ? "(unknown error)" : text,
-       stack
+@@ -2588,6 +2592,8 @@ var ProxyToWorker = class {
      );
+   }
+   rejectAll(error) {
 +    this.failure = error;
 +    this.busy = false;
      while (this.resultQueue.length > 0) {
        const waitingTask = this.resultQueue.pop();
        if (!waitingTask) break;
-@@ -1743,15 +1746,17 @@ function getHFModelSource(config) {
+@@ -2677,15 +2683,17 @@ function getHFModelSource(config) {
      return source;
    });
  }
 -function getHFFileSHA256(url, headers) {
 +function getHFFileSHA256(url, headers, signal) {
    return __async(this, null, function* () {
-+    signal?.throwIfAborted();
++    signal == null ? void 0 : signal.throwIfAborted();
      if (!url.includes("/resolve/")) return void 0;
      const rawUrl = url.replace("/resolve/", "/raw/");
      try {
@@ -325,63 +271,75 @@ index 17d611fd17a71ef2dfe1fb9d0d3ef2ec4a94dbaa..6f63351ea7e148bc7e2e798a934a2d13
        const match = text.match(/^oid sha256:([0-9a-f]{64})$/m);
        return match ? match[1] : void 0;
      } catch (e) {
-+      signal?.throwIfAborted();
++      signal == null ? void 0 : signal.throwIfAborted();
        return void 0;
      }
    });
-@@ -2039,18 +2044,22 @@ var CacheManager = class {
+@@ -2873,15 +2881,18 @@ var CacheManager = class {
    download(_0) {
      return __async(this, arguments, function* (url, options = {}) {
-       var _a, _b, _c, _d;
-+      options.signal?.throwIfAborted();
+       var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p;
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
        const fileKey = yield urlToFileName(url, "");
 -      const sha256 = yield getHFFileSHA256(url, (_a = options.headers) != null ? _a : {});
 +      const sha256 = yield getHFFileSHA256(url, (_a = options.headers) != null ? _a : {}, options.signal);
        const hint = sha256 ? { sha256 } : void 0;
+       const canResume = (_d = (_c = (_b = this.sb).canWriteAt) == null ? void 0 : _c.call(_b, hint)) != null ? _d : false;
+       let offset = 0;
+       let etag = "";
        const cachedSize = yield this.sb.getSize(fileKey, hint);
-+      options.signal?.throwIfAborted();
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
        if (cachedSize !== -1) {
          const metadata2 = yield this.readMetadata(fileKey);
-+        options.signal?.throwIfAborted();
++        options.signal == null ? void 0 : options.signal.throwIfAborted();
          if ((metadata2 == null ? void 0 : metadata2.originalURL) === url && metadata2.originalSize === cachedSize) {
-           return;
+           const updated = __spreadValues(__spreadValues({}, metadata2), (_e = options.metadataAdditional) != null ? _e : {});
+           if (JSON.stringify(updated) !== JSON.stringify(metadata2)) {
+@@ -2896,8 +2907,10 @@ var CacheManager = class {
+           etag = partial.etag;
+         } else {
+           const head = yield fetch(url, __spreadValues({
+-            method: "HEAD"
++            method: "HEAD",
++            signal: options.signal
+           }, options.headers ? { headers: options.headers } : {}));
++          options.signal == null ? void 0 : options.signal.throwIfAborted();
+           const originalSize = parseInt(
+             (_g = head.headers.get("content-length")) != null ? _g : "0",
+             10
+@@ -2911,10 +2924,13 @@ var CacheManager = class {
+               etag: headEtag,
+               sha256
+             }, (_h = options.metadataAdditional) != null ? _h : {}));
++            options.signal == null ? void 0 : options.signal.throwIfAborted();
+             return;
+           }
+           yield this.sb.delete(fileKey);
++          options.signal == null ? void 0 : options.signal.throwIfAborted();
+           yield this.sb.delete(`${PREFIX_METADATA}${fileKey}`);
++          options.signal == null ? void 0 : options.signal.throwIfAborted();
          }
-         const head = yield fetch(url, __spreadValues({
--          method: "HEAD"
-+          method: "HEAD", signal: options.signal
-         }, options.headers ? { headers: options.headers } : {}));
-+        options.signal?.throwIfAborted();
-         const originalSize = parseInt(
-           (_b = head.headers.get("content-length")) != null ? _b : "0",
-           10
-@@ -2066,12 +2075,16 @@ var CacheManager = class {
-             etag: etag2,
-             sha256
-           }, (_c = options.metadataAdditional) != null ? _c : {}));
-+          options.signal?.throwIfAborted();
-           return;
-         }
-         yield this.sb.delete(fileKey);
-+        options.signal?.throwIfAborted();
-         yield this.sb.delete(`${PREFIX_METADATA}${fileKey}`);
-+        options.signal?.throwIfAborted();
        }
-       const response = yield fetch(url, __spreadValues(__spreadValues({}, options.headers ? { headers: options.headers } : {}), options.signal ? { signal: options.signal } : {}));
-+      options.signal?.throwIfAborted();
-       if (!response.ok || !response.body) {
-         throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
+       const maxRetries = (_i = options.retries) != null ? _i : DEFAULT_RETRIES;
+@@ -3033,6 +3049,7 @@ var CacheManager = class {
+             hint,
+             offset
+           );
++          options.signal == null ? void 0 : options.signal.throwIfAborted();
+           if (total > 0 && loaded < total) {
+             throw new Error(`Incomplete download: ${loaded} of ${total} bytes`);
+           }
+@@ -3067,7 +3084,9 @@ var CacheManager = class {
+       if (sha256) {
+         metadata.sha256 = sha256;
        }
-@@ -2113,7 +2126,9 @@ var CacheManager = class {
-         response.body.pipeThrough(progressStream),
-         hint
-       );
-+      options.signal?.throwIfAborted();
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
        yield this.writeMetadata(fileKey, metadata);
-+      options.signal?.throwIfAborted();
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
+       yield this.sb.delete(`${PREFIX_METADATA}${PREFIX_PARTIAL}${fileKey}`);
      });
    }
-   /**
-@@ -2383,7 +2398,7 @@ var Model = class {
+@@ -3474,7 +3493,7 @@ var Model = class {
        }));
        this.modelManager.logger.debug("Downloading model files:", urls);
        const nParallel = (_a = this.modelManager.params.parallelDownloads) != null ? _a : DEFAULT_PARALLEL_DOWNLOADS;
@@ -390,14 +348,14 @@ index 17d611fd17a71ef2dfe1fb9d0d3ef2ec4a94dbaa..6f63351ea7e148bc7e2e798a934a2d13
        const loadedSize = [];
        const worker = () => __async(this, null, function* () {
          while (works.length > 0) {
-@@ -2445,10 +2460,11 @@ var Model = class {
-     );
+@@ -3548,10 +3567,11 @@ var Model = class {
+     }
      return allFiles;
    }
 -  getTotalDownloadSize(urls) {
 +  getTotalDownloadSize(urls, options = {}) {
      return __async(this, null, function* () {
-+      options.signal?.throwIfAborted();
++      options.signal == null ? void 0 : options.signal.throwIfAborted();
        const responses = yield Promise.all(
 -        urls.map((url) => fetch(url, { method: "HEAD" }))
 +        urls.map((url) => fetch(url, { method: "HEAD", headers: options.headers, signal: options.signal }))
@@ -405,10 +363,10 @@ index 17d611fd17a71ef2dfe1fb9d0d3ef2ec4a94dbaa..6f63351ea7e148bc7e2e798a934a2d13
        const sizes = responses.map(
          (res) => Number(res.headers.get("content-length") || "0")
 diff --git a/src/cache-manager.ts b/src/cache-manager.ts
-index 9796d0c27d186c1222bd67dae067ca25173a1ed6..5315ab7b87bcb719a964ca2c446d5911b8766886 100644
+index be9dec7b86f7a955a98401f53c1509eb8a7b886a..e0957e215e765fd148ad2b55ed0c2102b705f4e5 100644
 --- a/src/cache-manager.ts
 +++ b/src/cache-manager.ts
-@@ -122,16 +122,19 @@ export class CacheManager {
+@@ -147,11 +147,12 @@ export class CacheManager {
    }
  
    async download(url: string, options: DownloadOptions = {}): Promise<void> {
@@ -420,6 +378,10 @@ index 9796d0c27d186c1222bd67dae067ca25173a1ed6..5315ab7b87bcb719a964ca2c446d5911
 -    const sha256 = await getHFFileSHA256(url, options.headers ?? {});
 +    const sha256 = await getHFFileSHA256(url, options.headers ?? {}, options.signal);
      const hint = sha256 ? { sha256 } : undefined;
+     const canResume = this.sb.canWriteAt?.(hint) ?? false;
+ 
+@@ -160,8 +161,10 @@ export class CacheManager {
+     let etag = ''; // exact ETag of the bytes on disk
  
      const cachedSize = await this.sb.getSize(fileKey, hint);
 +    options.signal?.throwIfAborted();
@@ -429,50 +391,50 @@ index 9796d0c27d186c1222bd67dae067ca25173a1ed6..5315ab7b87bcb719a964ca2c446d5911
        if (
          metadata?.originalURL === url &&
          metadata.originalSize === cachedSize
-@@ -141,8 +144,10 @@ export class CacheManager {
-       // no metadata, file maybe partial; ask server for the real size
-       const head = await fetch(url, {
-         method: 'HEAD',
-+        signal: options.signal,
-         ...(options.headers ? { headers: options.headers } : {}),
-       });
-+      options.signal?.throwIfAborted();
-       const originalSize = parseInt(
-         head.headers.get('content-length') ?? '0',
-         10
-@@ -159,11 +164,14 @@ export class CacheManager {
-           sha256,
-           ...(options.metadataAdditional ?? {}),
+@@ -190,8 +193,10 @@ export class CacheManager {
+         // no metadata, file maybe partial; ask server for the real size
+         const head = await fetch(url, {
+           method: 'HEAD',
++          signal: options.signal,
+           ...(options.headers ? { headers: options.headers } : {}),
          });
 +        options.signal?.throwIfAborted();
-         return;
+         const originalSize = parseInt(
+           head.headers.get('content-length') ?? '0',
+           10
+@@ -208,11 +213,14 @@ export class CacheManager {
+             sha256,
+             ...(options.metadataAdditional ?? {}),
+           });
++          options.signal?.throwIfAborted();
+           return;
+         }
+         // size mismatch, drop the file and download it again
+         await this.sb.delete(fileKey);
++        options.signal?.throwIfAborted();
+         await this.sb.delete(`${PREFIX_METADATA}${fileKey}`);
++        options.signal?.throwIfAborted();
        }
-       // size mismatch, drop the file and download it again
-       await this.sb.delete(fileKey);
-+      options.signal?.throwIfAborted();
-       await this.sb.delete(`${PREFIX_METADATA}${fileKey}`);
-+      options.signal?.throwIfAborted();
      }
  
-     const response = await fetch(url, {
-@@ -171,6 +179,7 @@ export class CacheManager {
-       ...(options.signal ? { signal: options.signal } : {}),
-     });
- 
-+    options.signal?.throwIfAborted();
-     if (!response.ok || !response.body) {
-       throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
+@@ -368,6 +376,7 @@ export class CacheManager {
+           hint,
+           offset
+         );
++        options.signal?.throwIfAborted();
+         // the server can send less than the requested range
+         if (total > 0 && loaded < total) {
+           throw new Error(`Incomplete download: ${loaded} of ${total} bytes`);
+@@ -411,7 +420,9 @@ export class CacheManager {
+     if (sha256) {
+       metadata.sha256 = sha256;
      }
-@@ -218,7 +227,9 @@ export class CacheManager {
-       response.body.pipeThrough(progressStream),
-       hint
-     );
 +    options.signal?.throwIfAborted();
      await this.writeMetadata(fileKey, metadata);
 +    options.signal?.throwIfAborted();
+     await this.sb.delete(`${PREFIX_METADATA}${PREFIX_PARTIAL}${fileKey}`);
    }
  
-   /**
 diff --git a/src/huggingface.ts b/src/huggingface.ts
 index 4329f29c4840d56a5d871469ac008951ce08f15d..ad2c8cc310152fb5b7842c7eab1f5eb3c20905d5 100644
 --- a/src/huggingface.ts
@@ -499,10 +461,10 @@ index 4329f29c4840d56a5d871469ac008951ce08f15d..ad2c8cc310152fb5b7842c7eab1f5eb3
    }
  }
 diff --git a/src/model-manager.ts b/src/model-manager.ts
-index d408332812ba9b373cdb80de9a46a37f0bfde205..e49b20e65bad1413e3954ffaacf24b7f36732fe4 100644
+index 89beb52d405dc2b68accb8c8654548b04a03a22e..d59538157fa431217ea9937df506c44bcd206233 100644
 --- a/src/model-manager.ts
 +++ b/src/model-manager.ts
-@@ -169,7 +169,7 @@ export class Model {
+@@ -173,7 +173,7 @@ export class Model {
      this.modelManager.logger.debug('Downloading model files:', urls);
      const nParallel =
        this.modelManager.params.parallelDownloads ?? DEFAULT_PARALLEL_DOWNLOADS;
@@ -511,7 +473,7 @@ index d408332812ba9b373cdb80de9a46a37f0bfde205..e49b20e65bad1413e3954ffaacf24b7f
      const loadedSize: number[] = [];
      const worker = async () => {
        while (works.length > 0) {
-@@ -231,9 +231,10 @@ export class Model {
+@@ -247,9 +247,10 @@ export class Model {
      return allFiles;
    }
  
@@ -525,48 +487,61 @@ index d408332812ba9b373cdb80de9a46a37f0bfde205..e49b20e65bad1413e3954ffaacf24b7f
      const sizes = responses.map((res) =>
        Number(res.headers.get('content-length') || '0')
 diff --git a/src/worker.ts b/src/worker.ts
-index 3cdc7c9aacf47a51292b3f10191f8267662cedc7..0b2d04f45d4a557a7d88bf2899df3d8b9f10d06c 100644
+index 36047b9ce6aef7b99672ec92a109b5af374f2a65..915bf0dc1fab80d1d6e5b3ffcfbdb5e8818b5232 100644
 --- a/src/worker.ts
 +++ b/src/worker.ts
-@@ -385,25 +385,23 @@ export class ProxyToWorker {
+@@ -240,7 +240,12 @@ export class ProxyToWorker {
+     ].join(';\n\n');
+     this.worker = createWorker(completeCode);
+     this.worker.onmessage = this.onRecvMsg.bind(this);
+-    this.worker.onerror = this.logger.error;
++    this.worker.onerror = (event: ErrorEvent) => {
++      const message = typeof event.message === 'string' && event.message ? event.message : 'Wllama worker failed';
++      this.worker?.terminate();
++      this.worker = undefined;
++      this.abort(message, '');
++    };
+ 
+     const res = await this.pushTask({
+       verb: 'module.init',
+@@ -488,26 +493,26 @@ export class ProxyToWorker {
+     } else if (verb === 'signal.abort') {
+       const [signalType, message, rawStack, originalErr] = args as [
          string,
+-        string,
+-        string,
++        any,
++        any,
          any,
        ];
 -      if (originalErr) {
 -        this.logger.error(originalErr);
-+      // Native abort messages can be Error objects; settle tasks before diagnostics.
-+      const rawMessage = typeof message === 'string' ? message : typeof (message as any)?.message === 'string' ? (message as any).message : 'Wllama runtime aborted';
+-      }
+-      let stack = '';
+-      let newMsg = String(message).replace(
+-        'Build with -sASSERTIONS for more info.',
+-        ''
+-      );
++      const rawMessage = typeof message === 'string' ? message : typeof message?.message === 'string' ? message.message : 'Wllama runtime aborted';
 +      let newMsg = rawMessage.replace('Build with -sASSERTIONS for more info.', '');
 +      let stack = typeof rawStack === 'string' ? rawStack : '';
-+      if (signalType === 'abort') {
-+        newMsg = `(ABORT) ${newMsg}`;
+       if (signalType === 'abort') {
+         newMsg = `(ABORT) ${newMsg}`;
+-        stack = rawStack.replace(/\|/g, '\n');
+-      } else if (signalType === 'exception') {
+-        stack = rawStack;
 +        stack = stack.replace(/\|/g, '\n');
-+      }
+       }
+-      this.logger.error(`Stack trace (${signalType}):\n` + stack);
 +      this.worker?.terminate();
 +      this.worker = undefined;
-+      this.abort(newMsg, stack);
+       this.abort(newMsg, stack);
 +      try {
 +        if (originalErr) this.logger.error(originalErr);
 +        this.logger.error(`Stack trace (${signalType}):\n` + stack);
 +      } catch {
 +        // Optional logging must not interfere with task rejection.
-       }
--      (async () => {
--        let stack = '';
--        let newMsg = message.replace(
--          'Build with -sASSERTIONS for more info.',
--          ''
--        );
--        if (signalType === 'abort') {
--          newMsg = `(ABORT) ${newMsg}`;
--          stack = rawStack.replace(/\|/g, '\n');
--        } else if (signalType === 'exception') {
--          stack = rawStack;
--        }
--        const decoded = await Debug.decodeStackTrace(stack, isCompatBuild);
--        this.logger.error(`Stack trace (${signalType}):\n` + decoded);
--        this.abort(newMsg, decoded);
--      })();
++      }
        return;
      }
  

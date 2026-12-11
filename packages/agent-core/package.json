@@ -43,8 +43,8 @@
     "@cfworker/json-schema": "^4.1.8",
     "@mlc-ai/web-llm": "0.2.89",
     "@streamparser/json": "0.0.26",
-    "@wllama/wllama": "3.6.1",
-    "@wllama/wllama-compat": "3.6.1"
+    "@wllama/wllama": "4.0.0",
+    "@wllama/wllama-compat": "4.0.0"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
