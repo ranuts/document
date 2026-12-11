@@ -19,9 +19,9 @@ appDescription: 'WebMCP tools let browser agents open, read, convert and export 
 3. Ask your browser's AI agent to open, read, convert or export a document.
 4. WebMCP tools perform editing and conversion locally, but a browser agent can receive document text or exported files and may send them to its own AI service. Check the agent’s data policy before sharing confidential content.
 
-Most web apps are opaque to an AI agent. It sees a page of buttons and has to guess which one converts a file, then hope the click landed. WebMCP — a proposal from the W3C Web Machine Learning Community Group — lets a page skip that entirely by declaring what it can do as structured, callable tools with typed inputs. This editor declares eleven of them.
+Most web apps are opaque to an AI agent. It sees a page of buttons and has to guess which one converts a file, then hope the click landed. WebMCP — a proposal from the W3C Web Machine Learning Community Group — lets a page skip that entirely by declaring what it can do as structured, callable tools with typed inputs. This editor declares thirteen of them.
 
-open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. WebMCP tools perform editing and conversion locally, but a browser agent can receive document text or exported files and may send them to its own AI service. Check the agent’s data policy before sharing confidential content.
+open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. WebMCP tools perform editing and conversion locally, but a browser agent can receive document text or exported files and may send them to its own AI service. Check the agent’s data policy before sharing confidential content.
 
 Off by default · This browser only. [How to use it](/ai-document-assistant). An embedding host can receive exported files and upload them according to its own policy.
 
@@ -35,7 +35,7 @@ A proposal from the W3C Web Machine Learning Community Group that lets a web pag
 
 ### Which tools does this editor register?
 
-Eleven: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_selection, set_readonly, get_document_state. They cover opening from a URL or from bytes, creating a new document, exporting or converting, reading content across Word/Excel/PowerPoint/PDF and the current selection, toggling read-only, and reporting the current state.
+Thirteen: open_document_url, open_document_buffer, create_document, save_document, get_document_text, get_range, get_presentation_text, get_pdf_text, get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. They cover opening from a URL or from bytes, creating a new document, exporting or converting, reading content across Word/Excel/PowerPoint/PDF and the current selection, toggling read-only, and reporting the current state.
 
 ### Which browsers support it?
 

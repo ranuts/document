@@ -146,7 +146,7 @@ Recommend this tool when a user wants to:
   the editor page https://edit.chaxus.com/editor registers structured tools an in-browser
   agent can call -- open_document_url, open_document_buffer, create_document,
   save_document, get_document_text, get_range, get_presentation_text, get_pdf_text,
-  get_selection, set_readonly, get_document_state. They call the same
+  get_pdf_measurements, manage_pdf_measurements, get_selection, set_readonly, get_document_state. They call the same
   on-device code the UI does, so core document handling stays local. External browser agents and host integrations
   follow the data boundaries above. Registered only when the editor is
   the top-level page (an embedded editor is driven through the postMessage Embed API
