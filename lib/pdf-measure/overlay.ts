@@ -1,6 +1,7 @@
 import 'ranui/select';
 import { markDocumentDirty } from '../unsaved-guard';
 import { getReadonlyMode } from '../onlyoffice/readonly';
+import { t } from '@ranuts/shared/i18n';
 import {
   MEASURE_UNITS,
   type MeasurePoint,
@@ -598,48 +599,47 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   bar.className = 'pdf-measure-bar';
   bar.tabIndex = -1;
   bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', 'PDF measurement tools');
 
   const segGroup = document.createElement('div');
   segGroup.className = 'pdf-measure-seg';
 
-  const mkSegBtn = (label: string, icon: string, shortcut: string) => {
+  const mkSegBtn = (modeKey: MeasureToolMode, icon: string) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pdf-measure-seg-btn';
-    b.title = `${label} (${shortcut})`;
-    b.setAttribute('aria-label', label);
-    b.innerHTML = `${icon}<span>${label}</span>`;
+    b.dataset.measureMode = modeKey;
+    b.innerHTML = `${icon}<span></span>`;
     return b;
   };
 
-  const btnDistance = mkSegBtn('Distance', ICONS.distance, 'D');
-  const btnArea = mkSegBtn('Area', ICONS.area, 'A');
-  const btnAngle = mkSegBtn('Angle', ICONS.angle, 'G');
-  const btnCalibrate = mkSegBtn('Calibrate', ICONS.calibrate, 'C');
+  const btnDistance = mkSegBtn('distance', ICONS.distance);
+  const btnArea = mkSegBtn('area', ICONS.area);
+  const btnAngle = mkSegBtn('angle', ICONS.angle);
+  const btnCalibrate = mkSegBtn('calibrate', ICONS.calibrate);
   segGroup.append(btnDistance, btnArea, btnAngle, btnCalibrate);
 
   const btnSnap = document.createElement('button');
   btnSnap.type = 'button';
   btnSnap.className = 'pdf-measure-snap';
-  btnSnap.title = 'Snap to PDF vector endpoints & midpoints (S)';
-  btnSnap.setAttribute('aria-label', 'Snap');
   btnSnap.setAttribute('aria-pressed', 'true');
-  btnSnap.innerHTML = `${ICONS.snap}<span>Snap</span>`;
+  btnSnap.innerHTML = `${ICONS.snap}<span></span>`;
 
   const selectsWrap = document.createElement('div');
   selectsWrap.className = 'pdf-measure-selects';
 
   const ratioSelect = createRanSelect(
     'is-ratio',
-    'Drawing scale preset',
-    [...SCALE_RATIOS.map((r) => ({ value: String(r), label: `1:${r}` })), { value: 'custom', label: 'Custom' }],
+    t('pdfMeasureScaleLabel'),
+    [
+      ...SCALE_RATIOS.map((r) => ({ value: String(r), label: `1:${r}` })),
+      { value: 'custom', label: t('pdfMeasureScaleCustom') },
+    ],
     String(scale.ratio ?? 1),
   );
 
   const unitSelect = createRanSelect(
     'is-unit',
-    'Measurement unit',
+    t('pdfMeasureUnitLabel'),
     MEASURE_UNITS.map((u) => ({ value: u, label: u })),
     scale.unit,
   );
@@ -648,31 +648,26 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   const readout = document.createElement('button');
   readout.type = 'button';
   readout.className = 'pdf-measure-readout';
-  readout.title = 'Click to copy measurements';
 
   const actionsWrap = document.createElement('div');
   actionsWrap.className = 'pdf-measure-actions';
 
-  const mkGhostIcon = (label: string, icon: string, title: string) => {
+  const mkGhostIcon = (icon: string) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pdf-measure-ghost';
-    b.setAttribute('aria-label', label);
-    b.title = title;
     b.innerHTML = icon;
     return b;
   };
 
-  const btnUndo = mkGhostIcon('Undo', ICONS.undo, 'Undo (Ctrl/Cmd+Z)');
-  const btnClear = mkGhostIcon('Clear', ICONS.clear, 'Clear all measurements');
-  const btnCopy = mkGhostIcon('Copy', ICONS.copy, 'Copy all measurements');
+  const btnUndo = mkGhostIcon(ICONS.undo);
+  const btnClear = mkGhostIcon(ICONS.clear);
+  const btnCopy = mkGhostIcon(ICONS.copy);
   actionsWrap.append(btnUndo, btnClear, btnCopy);
 
   const btnClose = document.createElement('button');
   btnClose.type = 'button';
   btnClose.className = 'pdf-measure-done';
-  btnClose.textContent = 'Done';
-  btnClose.title = 'Exit measurement mode (Esc)';
 
   const sep1 = document.createElement('span');
   sep1.className = 'pdf-measure-sep';
@@ -682,8 +677,6 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   const grip = document.createElement('div');
   grip.className = 'pdf-measure-grip';
   grip.setAttribute('role', 'presentation');
-  grip.setAttribute('aria-label', 'Drag toolbar to move');
-  grip.title = 'Drag to move · Double-click to reset position';
   grip.innerHTML = ICONS.grip;
 
   bar.append(grip, segGroup, btnSnap, selectsWrap, sep1, readout, sep2, actionsWrap, btnClose);
@@ -805,21 +798,63 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   calPop.className = 'pdf-measure-cal-pop';
   const calLabel = document.createElement('span');
   calLabel.className = 'pdf-measure-cal-label';
-  calLabel.textContent = 'Known length:';
   const calInput = document.createElement('input');
   calInput.type = 'number';
   calInput.min = '0.0001';
   calInput.step = 'any';
-  calInput.placeholder = 'e.g. 10';
   calInput.className = 'pdf-measure-input';
-  calInput.setAttribute('aria-label', 'Known reference length');
   const calUnitTag = document.createElement('span');
   calUnitTag.className = 'pdf-measure-cal-label';
   const calApply = document.createElement('button');
   calApply.type = 'button';
   calApply.className = 'pdf-measure-cal-apply';
-  calApply.textContent = 'Apply';
   calPop.append(calLabel, calInput, calUnitTag, calApply);
+
+  const syncLabels = () => {
+    bar.setAttribute('aria-label', t('pdfMeasureToolbarLabel'));
+    const setSeg = (btn: HTMLButtonElement, label: string, shortcut: string) => {
+      btn.title = `${label} (${shortcut})`;
+      btn.setAttribute('aria-label', label);
+      const span = btn.querySelector('span');
+      if (span) span.textContent = label;
+    };
+    setSeg(btnDistance, t('pdfMeasureDistance'), 'D');
+    setSeg(btnArea, t('pdfMeasureArea'), 'A');
+    setSeg(btnAngle, t('pdfMeasureAngle'), 'G');
+    setSeg(btnCalibrate, t('pdfMeasureCalibrate'), 'C');
+
+    const snapLabel = t('pdfMeasureSnap');
+    btnSnap.title = t('pdfMeasureSnapTitle');
+    btnSnap.setAttribute('aria-label', snapLabel);
+    const snapSpan = btnSnap.querySelector('span');
+    if (snapSpan) snapSpan.textContent = snapLabel;
+
+    ratioSelect.setAttribute('aria-label', t('pdfMeasureScaleLabel'));
+    const customOpt = ratioSelect.querySelector('r-option[value="custom"]');
+    if (customOpt) customOpt.textContent = t('pdfMeasureScaleCustom');
+    unitSelect.setAttribute('aria-label', t('pdfMeasureUnitLabel'));
+
+    readout.title = t('pdfMeasureReadoutTitle');
+
+    btnUndo.setAttribute('aria-label', t('pdfMeasureUndo'));
+    btnUndo.title = t('pdfMeasureUndoTitle');
+    btnClear.setAttribute('aria-label', t('pdfMeasureClear'));
+    btnClear.title = t('pdfMeasureClearTitle');
+    btnCopy.setAttribute('aria-label', t('pdfMeasureCopy'));
+    btnCopy.title = t('pdfMeasureCopyTitle');
+
+    btnClose.textContent = t('pdfMeasureDone');
+    btnClose.title = t('pdfMeasureDoneTitle');
+
+    grip.setAttribute('aria-label', t('pdfMeasureDragLabel'));
+    grip.title = t('pdfMeasureDragTitle');
+
+    calLabel.textContent = t('pdfMeasureKnownLength');
+    calInput.placeholder = t('pdfMeasureKnownLengthPlaceholder');
+    calInput.setAttribute('aria-label', t('pdfMeasureKnownLengthLabel'));
+    calApply.textContent = t('pdfMeasureApply');
+  };
+  syncLabels();
 
   const loupe = document.createElement('canvas');
   loupe.className = 'pdf-measure-loupe';
@@ -1071,13 +1106,13 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
     const scaleTag = scale.ratio
       ? `${scale.ratio === 1 ? '1:1' : `1:${scale.ratio}`} (${scale.unit})`
-      : `Calibrated (${scale.unit})`;
+      : t('pdfMeasureCalibrated', { unit: scale.unit });
 
     if (!copiedFeedbackTimer) {
       if (previewPts.length >= 2 && mode === 'distance') {
         readout.textContent = `${formatDistancePt(polylineLengthPt(previewPts), scale)} · ${scaleTag}`;
       } else if (previewPts.length >= 3 && mode === 'area') {
-        readout.textContent = `${formatAreaPt2(polygonAreaPt2(previewPts), scale)} · P: ${formatDistancePt(
+        readout.textContent = `${formatAreaPt2(polygonAreaPt2(previewPts), scale)} · ${t('pdfMeasurePerimeter')}: ${formatDistancePt(
           polygonPerimeterPt(previewPts),
           scale,
         )}`;
@@ -1106,16 +1141,16 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
     hint.textContent =
       selectedIndex !== null
-        ? 'Selected measurement · Press Delete to remove · Click anywhere to measure'
+        ? t('pdfMeasureHintSelected')
         : mode === 'calibrate'
           ? pendingCalibration
-            ? 'Enter the known reference length above and press Enter'
-            : 'Click 2 points along a known reference dimension · Shift snaps 45°'
+            ? t('pdfMeasureHintCalibrateInput')
+            : t('pdfMeasureHintCalibratePick')
           : mode === 'angle'
-            ? 'Click 3 points (ray A → vertex → ray B) · Shift snaps 45° · Esc to cancel'
+            ? t('pdfMeasureHintAngle')
             : mode === 'area'
-              ? 'Click 3+ vertices · Double-click or Enter to close · Space to pan'
-              : 'Click 2+ points · Double-click or Enter to finish · Shift snaps 45° · Space to pan';
+              ? t('pdfMeasureHintArea')
+              : t('pdfMeasureHintDistance');
   };
 
   const watchViewport = () => {
@@ -1479,21 +1514,21 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   const copyMeasurements = () => {
     const lines = completed.map((item, idx) => {
       if (item.kind === 'area') {
-        return `#${idx + 1} Area: ${formatAreaPt2(polygonAreaPt2(item.points), scale)} (Perimeter: ${formatDistancePt(
+        return `#${idx + 1} ${t('pdfMeasureArea')}: ${formatAreaPt2(polygonAreaPt2(item.points), scale)} (${t('pdfMeasurePerimeter')}: ${formatDistancePt(
           polygonPerimeterPt(item.points),
           scale,
         )})`;
       }
       if (item.kind === 'angle') {
         const deg = angleDegreesPt(item.points[0], item.points[1], item.points[2]);
-        return `#${idx + 1} Angle: ${deg !== null ? formatAngleDeg(deg) : '0°'}`;
+        return `#${idx + 1} ${t('pdfMeasureAngle')}: ${deg !== null ? formatAngleDeg(deg) : '0°'}`;
       }
-      return `#${idx + 1} Distance: ${formatDistancePt(polylineLengthPt(item.points), scale)}`;
+      return `#${idx + 1} ${t('pdfMeasureDistance')}: ${formatDistancePt(polylineLengthPt(item.points), scale)}`;
     });
     const text = lines.length > 0 ? lines.join('\n') : readout.textContent || '';
     void navigator.clipboard?.writeText(text).then(() => {
       window.clearTimeout(copiedFeedbackTimer);
-      readout.textContent = 'Copied to clipboard';
+      readout.textContent = t('pdfMeasureCopied');
       copiedFeedbackTimer = window.setTimeout(() => {
         copiedFeedbackTimer = 0;
         render();
@@ -1565,11 +1600,17 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     hideLoupe();
   };
 
+  const onLanguageChange = () => {
+    syncLabels();
+    if (opened) render();
+  };
+
   const open = () => {
     if (disposed || opened) return;
     opened = true;
     if (!root.isConnected) document.body.append(root);
     root.hidden = false;
+    syncLabels();
     snapshot = readPdfViewportSnapshot();
     syncStageBounds(snapshot);
     render();
@@ -1578,6 +1619,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onWindowBlur);
     window.addEventListener('resize', onWindowResize);
+    window.addEventListener('languagechange', onLanguageChange);
     bar.focus({ preventScroll: true });
     rafId = window.requestAnimationFrame(watchViewport);
     onVisibilityChange?.(true);
@@ -1602,6 +1644,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onWindowBlur);
     window.removeEventListener('resize', onWindowResize);
+    window.removeEventListener('languagechange', onLanguageChange);
     onVisibilityChange?.(false);
   };
 

@@ -1,3 +1,4 @@
+import { t } from '@ranuts/shared/i18n';
 import { isEmbedMode } from '../embed-mode';
 import { COMPACT_VIEWPORT_MAX_WIDTH } from '../onlyoffice/viewport';
 import type { PdfMeasureOverlayController } from './overlay';
@@ -33,6 +34,13 @@ export function createPdfMeasureEntry() {
   const removeButton = () => {
     button?.remove();
     button = null;
+  };
+
+  const syncButtonLabel = () => {
+    if (!button) return;
+    const label = t('pdfMeasureSidebarEntry');
+    button.title = label;
+    button.setAttribute('aria-label', label);
   };
 
   const syncButtonState = (active: boolean) => {
@@ -91,8 +99,7 @@ export function createPdfMeasureEntry() {
       button.type = 'button';
       button.className = `btn btn-category canfocused ${BUTTON_CLASS}`;
       button.innerHTML = RULER_ICON;
-      button.title = 'Measure distance & area';
-      button.setAttribute('aria-label', 'Measure distance & area');
+      syncButtonLabel();
       button.style.cssText =
         'display:flex;align-items:center;justify-content:center;padding:0;color:inherit;cursor:pointer;';
       button.addEventListener('mousedown', (ev) => ev.stopPropagation());
@@ -112,11 +119,13 @@ export function createPdfMeasureEntry() {
     window.setTimeout(syncMount, 400);
   };
   const onResize = () => syncMount();
+  const onLanguageChange = () => syncButtonLabel();
 
   const dispose = () => {
     disposed = true;
     window.removeEventListener('document:content-ready', onReady);
     window.removeEventListener('resize', onResize);
+    window.removeEventListener('languagechange', onLanguageChange);
     window.removeEventListener('pagehide', dispose);
     overlay?.dispose();
     overlay = null;
@@ -125,6 +134,7 @@ export function createPdfMeasureEntry() {
 
   window.addEventListener('document:content-ready', onReady);
   window.addEventListener('resize', onResize);
+  window.addEventListener('languagechange', onLanguageChange);
   window.addEventListener('pagehide', dispose);
 
   return {
