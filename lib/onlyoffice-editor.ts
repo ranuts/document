@@ -40,6 +40,7 @@ import {
   resetCompactLayoutState,
   syncCompactLayout,
 } from './onlyoffice/viewport';
+import { resetPdfMeasureSession } from './pdf-measure/store';
 
 /**
  * Editor lifecycle: mount a document in the vendor's v9 build, rebuild it for
@@ -132,6 +133,7 @@ function createPersonalEditorInstance(config: {
     currentDocumentBlobUrl = null;
   }
   resetOpenState();
+  resetPdfMeasureSession();
 
   let url: string | undefined;
   if (binData instanceof ArrayBuffer && binData.byteLength > 0) {

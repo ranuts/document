@@ -8,6 +8,7 @@ import { isEmbedMode } from '../embed-mode';
 import { markDocumentSaved } from '../unsaved-guard';
 import type { SaveOutcome } from '../save-target';
 import { captureSavePoint, commitSavePoint, isSavePointCurrent } from './save-point';
+import { getPdfMeasureSession, hasActivePdfMeasurements } from '../pdf-measure/store';
 
 /**
  * Notified when bytes actually reach the user's disk.
@@ -350,6 +351,22 @@ function handleFileStreamMessage(event: MessageEvent): void {
   }
 
   const savedName = `${baseName}.${ext}`;
+  if (ext === 'pdf' && hasActivePdfMeasurements()) {
+    const { measurements, scale } = getPdfMeasureSession();
+    void (async () => {
+      try {
+        const { embedMeasurementsInPdf } = await import('../pdf-measure/pdf-persist');
+        const annotated = await embedMeasurementsInPdf(new Uint8Array(buffer), measurements, scale);
+        const outBytes = new Uint8Array(annotated.byteLength);
+        outBytes.set(annotated);
+        routeSavedFile(new File([outBytes], savedName, { type: getSavedFileMimeType(savedName) }), state);
+      } catch (error) {
+        console.error('Failed to embed PDF measurements on save, keeping original PDF:', error);
+        routeSavedFile(new File([buffer], savedName, { type: getSavedFileMimeType(savedName) }), state);
+      }
+    })();
+    return;
+  }
   routeSavedFile(new File([buffer], savedName, { type: getSavedFileMimeType(savedName) }), state);
 }
 
