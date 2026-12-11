@@ -33,9 +33,10 @@ gh pr merge --auto --rebase      # 检查全绿后自动 rebase 合并（约 15 
 
 ## 过程日志与 Changelog 规范
 
-- 每次功能开发、重要缺陷修复、性能优化或 CI/依赖加固落地后，均须按 [`docs/changelogs/README.md`](docs/changelogs/README.md) 规范在 `docs/changelogs/` 新增 `YYYY-MM-DD-<short-english-slug>.md` 过程日志，并更新 `docs/changelogs/README.md` 索引表。
+- 每次功能开发、重要缺陷修复、性能优化或 CI/依赖加固均须**随同一 PR 同步提交**（不要等合并后再后补）：按 [`docs/changelogs/README.md`](docs/changelogs/README.md) 规范在 `docs/changelogs/` 新增 `YYYY-MM-DD-<short-english-slug>.md` 过程日志，并更新 `docs/changelogs/README.md` 索引表。
 - 每篇过程日志必须包含完整 6 个章节（**Context / Thinking and evaluation 方案对比表 / Approach / Problems and fixes / Verification / Leftovers**），严禁只写一行摘要，严禁写入任何 token、密钥、个人邮箱、账号 ID 或原始 Cookie。
 - 若改动对用户可见，同步在根目录 `CHANGELOG.md` 的 `## [Unreleased]` 补充简洁条目。
+- 自动化门禁：`.github/workflows/changelog-guard.yml` 会在 PR 阶段强制校验代码/依赖/配置改动是否附带 `docs/changelogs/` 与索引更新（纯 `docs:` / `style:` / `test:` / `ci:` PR 或带 `skip-changelog` 标签可跳过）；`test/unit/changelog-index.test.ts` 校验所有过程日志均已登记在索引表中。
 
 ## 开发命令
 

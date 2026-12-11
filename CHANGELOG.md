@@ -16,7 +16,11 @@ notes. Entries describe what users experience, not internal refactors.
   standard ISO 32000-1 §12.9 measurement annotations (`/Measure` + appearance
   streams) that render in Chrome, Preview, and Acrobat and reload automatically
   when reopened ([#341](https://github.com/ranuts/document/pull/341),
-  [#342](https://github.com/ranuts/document/pull/342)).
+  [#342](https://github.com/ranuts/document/pull/342)). Includes a light/dark
+  frosted-glass toolbar with single-key shortcuts (`D`/`A`/`G`/`C`/`S`),
+  click-to-copy readouts, and WebMCP tools (`get_pdf_measurements`,
+  `manage_pdf_measurements`) for browser AI agents
+  ([#344](https://github.com/ranuts/document/pull/344)).
 - WebMCP browser-agent tools now cover reading all document families and the
   current selection: `get_range` (spreadsheets), `get_presentation_text` (slides),
   `get_pdf_text` (selectable PDF page text), and `get_selection`. `get_document_state`
@@ -29,6 +33,13 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Changed
 
+- Static landing pages now load `ranui@1.0.0` via native ES Modules with
+  deduplicated shared chunks and immutable chunk caching, cutting homepage UI
+  component JavaScript by ~53% ([#348](https://github.com/ranuts/document/pull/348)).
+- Upgraded on-device AI runtimes (`@wllama/wllama@4.0.0`,
+  `@mlc-ai/web-llm@0.2.89`, `@anthropic-ai/sdk@1.19.0`) for improved WebAssembly
+  and WebGPU stability ([#346](https://github.com/ranuts/document/pull/346),
+  [#347](https://github.com/ranuts/document/pull/347)).
 - PDF and font engine binaries (`drawingfile.wasm`, `cmap.bin`, `fonts.wasm`) now ship with immutable browser caching and wire compression for faster repeat PDF opens; the AI assistant loads the Anthropic SDK on demand and the offline precache skips online-only install/cloud packages.
 - Opening a Word or PowerPoint file downloads only the font faces the document
   actually uses (regular / bold / italic), instead of every face of every
