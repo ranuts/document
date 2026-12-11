@@ -1,4 +1,4 @@
-import { ButtonBuilder, Div, Span, View } from 'ranui/builder';
+import { ButtonBuilder, Div, Span, View } from '@alixex/ranview';
 
 /** Selection disclosure owns presentation only; toggling never reads or changes the editor. */
 export function createComposerSelection() {

@@ -1,5 +1,5 @@
 import { localStorageGetItem, localStorageSetItem } from 'ranuts/utils';
-import { Div } from 'ranui/builder';
+import { Div } from '@alixex/ranview';
 import { t, type I18nMessages } from '@ranuts/shared/i18n';
 import type { createConversationStore } from './sessions';
 

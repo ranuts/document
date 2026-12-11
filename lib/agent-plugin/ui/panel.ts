@@ -31,7 +31,7 @@ import 'ranui/button';
 import 'ranui/input';
 import 'ranui/select';
 import 'ranui/checkbox';
-import { ButtonBuilder, Div, Label, Span, View, createEffect, signal } from 'ranui/builder';
+import { ButtonBuilder, Div, Label, Span, View, createEffect, signal } from '@alixex/ranview';
 import { localStorageGetItem, localStorageSetItem } from 'ranuts/utils';
 import { getLanguage, t } from '@ranuts/shared/i18n';
 import { getReadonlyMode } from '../../onlyoffice/readonly';

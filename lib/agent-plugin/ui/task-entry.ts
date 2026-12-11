@@ -1,4 +1,4 @@
-import { ButtonBuilder, Div, Span, View } from 'ranui/builder';
+import { ButtonBuilder, Div, Span, View } from '@alixex/ranview';
 import { t, getLanguage } from '@ranuts/shared/i18n';
 import { WRITING_LANGUAGES, type WritingLanguage } from '@ranuts/agent-core/llm/writing-task';
 import type { ComposerContext } from './composer-context';

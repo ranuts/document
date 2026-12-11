@@ -17,6 +17,9 @@ importers:
 
   .:
     dependencies:
+      '@alixex/ranview':
+        specifier: ^0.2.6
+        version: 0.2.6
       '@khmyznikov/pwa-install':
         specifier: ^0.7.0
         version: 0.7.0(@lit/react@1.0.8(@types/react@19.2.15))(@types/dom-chromium-installation-events@101.0.4)(@types/web-app-manifest@1.0.9)(lit@3.3.3)
@@ -106,6 +109,9 @@ importers:
 
   packages/chat-ui:
     dependencies:
+      '@alixex/ranview':
+        specifier: ^0.2.6
+        version: 0.2.6
       marked:
         specifier: 18.4.1
         version: 18.4.1
@@ -150,6 +156,10 @@ packages:
 
   '@alixex/ranview@0.2.5':
     resolution: {integrity: sha512-xVg3hKNxxUdQiCYVehqBFsGjz4c9F7LQJfz+EGCgN6pFwSXzOgpf8Y8Wc/phJT5kM2XrxeqVoRhAfE69cZFHAg==}
+    engines: {node: '>=24.0.0'}
+
+  '@alixex/ranview@0.2.6':
+    resolution: {integrity: sha512-JrSciVqnYlM9rvOjpPT3NEFjsrFm9hxGUKtzjQmyWvO4SnG7RIfuKnDOQPycHJBWo2Ol65OqEzBxhGhpHtu/Gg==}
     engines: {node: '>=24.0.0'}
 
   '@anthropic-ai/sdk@1.19.0':
@@ -1408,6 +1418,10 @@ snapshots:
   '@alixex/ranview@0.2.5':
     dependencies:
       ranuts: 0.5.6
+
+  '@alixex/ranview@0.2.6':
+    dependencies:
+      ranuts: 0.5.8
 
   '@anthropic-ai/sdk@1.19.0':
     dependencies:

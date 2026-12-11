@@ -1,7 +1,7 @@
 import { createViewHeader, labelViewBack } from './view-header';
 import { sourcePreview } from './source-preview';
 import { sourceMatches } from '../references/reference-search';
-import { Div, View } from 'ranui/builder';
+import { Div, View } from '@alixex/ranview';
 import { ReferenceSources, readLocalReference } from '../references/reference-sources';
 
 export interface SourcesLabels {

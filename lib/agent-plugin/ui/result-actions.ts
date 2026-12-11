@@ -1,3 +1,4 @@
+import { ButtonBuilder, Section, View } from '@alixex/ranview';
 import type { ChatMessage, ChatMessageAction } from '@ranuts/chat-ui';
 export interface ResultActionLabels {
   shorter: string;
@@ -21,8 +22,7 @@ export function createResultActions(options: {
   onStage(): void;
   labels(): ResultActionLabels;
 }) {
-  const el = document.createElement('section');
-  el.className = 'agent-result-choice';
+  const el = Section().class('agent-result-choice').build();
   el.hidden = true;
   let disposed = false;
   let composing = false;
@@ -52,34 +52,32 @@ export function createResultActions(options: {
   function render(): void {
     if (!pending) return;
     const labels = options.labels();
-    const hint = document.createElement('p');
-    hint.setAttribute('role', 'status');
-    hint.textContent = labels.conflict;
-    const preview = document.createElement('p');
-    preview.className = 'agent-result-choice-preview';
-    preview.textContent = pending.text.split('\n\n')[0];
-    const replace = document.createElement('button');
-    replace.type = 'button';
-    replace.dataset.action = 'replace';
-    replace.textContent = labels.replace;
-    const keep = document.createElement('button');
-    keep.type = 'button';
-    keep.dataset.action = 'keep';
-    keep.textContent = labels.keep;
-    replace.addEventListener('click', () => {
-      if (disposed || composing || !pending) return;
-      if (pending.session !== options.session()) return cancel();
-      if (pending.draft !== options.getInput()) {
-        pending.draft = options.getInput();
-        render();
-        return;
-      }
-      stage(pending.text);
-    });
-    keep.addEventListener('click', () => {
-      cancel();
-      options.focus();
-    });
+    const hint = View('p').attr('role', 'status').text(labels.conflict).build();
+    const preview = View('p').class('agent-result-choice-preview').text(pending.text.split('\n\n')[0]).build();
+    const replace = ButtonBuilder()
+      .attr('type', 'button')
+      .attr('data-action', 'replace')
+      .text(labels.replace)
+      .on('click', () => {
+        if (disposed || composing || !pending) return;
+        if (pending.session !== options.session()) return cancel();
+        if (pending.draft !== options.getInput()) {
+          pending.draft = options.getInput();
+          render();
+          return;
+        }
+        stage(pending.text);
+      })
+      .build();
+    const keep = ButtonBuilder()
+      .attr('type', 'button')
+      .attr('data-action', 'keep')
+      .text(labels.keep)
+      .on('click', () => {
+        cancel();
+        options.focus();
+      })
+      .build();
     el.replaceChildren(hint, preview, replace, keep);
     el.hidden = false;
   }
