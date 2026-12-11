@@ -111,7 +111,7 @@ body {
 }
 
 /* Pre-upgrade fallbacks: the static localized pages register components via
-   the deferred /ranui-iife/<name>.iife.js bundles, so :not(:defined) keeps the
+   the deferred /ranui/<name>.js ESM modules, so :not(:defined) keeps the
    CTAs styled and clickable before (or without) them — progressive enhancement,
    not a parallel hand-built component set. */
 #landing-hero .cta a {

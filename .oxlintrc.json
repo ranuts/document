@@ -11,7 +11,7 @@
     "public/web-apps/**",
     "public/fonts/**",
     "public/libs/sheetjs/xlsx.full.min.js",
-    "public/ranui-iife/**",
+    "public/ranui/**",
     "public/ran-iife/**",
     "public/help/**",
     "public/changelog/**",

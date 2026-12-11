@@ -49,8 +49,10 @@
   Cache-Control: no-cache
 /theme-presentation.js
   Cache-Control: no-cache
-/ranui-iife/*
+/ranui/*
   Cache-Control: no-cache
+/ranui/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
 /libs/sheetjs/convert.worker.js
   Cache-Control: no-cache
 

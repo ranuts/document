@@ -1,0 +1,1 @@
+var e=[!1,`false`,null,void 0],t=t=>{let n=t.hasAttribute(`disabled`),r=t.getAttribute(`disabled`);return!(!n||e.includes(r))};export{t as n,e as t};
