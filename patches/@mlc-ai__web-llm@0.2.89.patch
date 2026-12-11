@@ -1,8 +1,8 @@
 diff --git a/lib/index.js b/lib/index.js
-index 77e7eaf23b079e775f20d58f43c65d803ae3c9b1..9d63eeea87db0aacd3a3accbc415a6ab71da9925 100644
+index 5223acf746b1a2268bbbfaa4d7fa6cc70a4194cb..fcc6ed5e311c497a241e1bea65bd5a860cfb6602 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -6026,7 +6026,7 @@ fn fragment_clear(@location(0) uv : vec2<f32>) -> @location(0) vec4<f32> {
+@@ -6799,7 +6799,7 @@ fn fragment_clear(@location(0) uv : vec2<f32>) -> @location(0) vec4<f32> {
  		                }
  		                if (result != null && typeof result === "object" && "data" in result) {
  		                    // `storetype` not used here because the data stored in indexedDB is already in that type
@@ -11,7 +11,7 @@ index 77e7eaf23b079e775f20d58f43c65d803ae3c9b1..9d63eeea87db0aacd3a3accbc415a6ab
  		                }
  		                throw Error("ArtifactIndexedDBCache failed to fetch: " + url);
  		            });
-@@ -6054,8 +6054,12 @@ fn fragment_clear(@location(0) uv : vec2<f32>) -> @location(0) vec4<f32> {
+@@ -6827,8 +6827,12 @@ fn fragment_clear(@location(0) uv : vec2<f32>) -> @location(0) vec4<f32> {
  		                        return;
  		                    }
  		                    const store = transaction.objectStore('urls');
