@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { RequestQueue } from '../../lib/agent-plugin/ui/request-queue';
 import type { TurnResult } from '../../lib/agent-plugin/ui/controller';

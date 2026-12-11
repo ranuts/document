@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { validatePayload } from '../../lib/agent-plugin/artifacts/payload';
 import { exportPayload } from '../../lib/agent-plugin/artifacts/export';

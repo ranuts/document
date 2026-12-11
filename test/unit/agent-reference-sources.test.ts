@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { ReferenceSources, readLocalReference } from '../../lib/agent-plugin/references/reference-sources';
 

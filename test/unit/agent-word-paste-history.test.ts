@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { beginWordPasteHistory } from '../../lib/agent-plugin/word-paste-history';
 import type { RedoHistory } from '../../lib/agent-plugin/native-redo';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OpenAIProvider } from '../../packages/agent-core/src/llm/openai';
 import { clearApiKey, setApiKey } from '../../packages/agent-core/src/llm/keys';

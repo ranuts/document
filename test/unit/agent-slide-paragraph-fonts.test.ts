@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { preserveSlideParagraphEndFonts } from '../../lib/agent-plugin/slide-paragraph-fonts';
 

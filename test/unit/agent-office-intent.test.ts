@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { parseDirectDocumentIntent } from '../../lib/agent-plugin/direct-intent';
 it('requires explicit range, key column, order and header policy for sorting', () => {

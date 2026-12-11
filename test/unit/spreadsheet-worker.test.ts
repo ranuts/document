@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import { runSpreadsheetWorker } from '../../packages/converter/src/spreadsheet-worker';
 class FakeWorker {

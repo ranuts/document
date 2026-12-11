@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
