@@ -29,25 +29,12 @@ fi
 
 # Keep the vendored ranui component bundles in sync (same idea as the token layer
 # above: static pages under $PUBLIC_DIR/ have no bundler, so they <script defer>
-# these to register <r-button>/<r-card>/<r-select>). ranui ships official
-# standalone per-component IIFEs since 0.2.0-alpha.2; re-copy on every build so
-# they never drift from the installed version. Registration is guarded upstream,
-# so loading several files together is safe. The file list is derived from the
-# pages' <script src="/ranui-iife/..."> tags, so the pages stay the single
-# source of truth — adding a component to a page automatically adds it to the sync.
-RAN_IIFE_SRC="node_modules/ranui/dist/iife"
-if [ -d "$RAN_IIFE_SRC" ]; then
-    mkdir -p "$PUBLIC_DIR/ranui-iife"
-    REFS=$(grep -rhoE 'ranui-iife/[a-z-]+\.iife\.js' "$PUBLIC_DIR" --include='*.html' | sort -u)
-    if [ -n "$REFS" ]; then
-        echo "$REFS" | while read -r ref; do
-            cp "$RAN_IIFE_SRC/$(basename "$ref")" "$PUBLIC_DIR/ranui-iife/"
-        done
-    fi
-    echo "Synced ranui component bundles -> $PUBLIC_DIR/ranui-iife/"
-else
-    echo "Warning: $RAN_IIFE_SRC not found, using existing $PUBLIC_DIR/ranui-iife/."
-fi
+# these to register <r-button>/<r-card>/<r-popover>). ranui@1.0.0 removed its
+# prebuilt dist/iife/ directory in favour of ESM component entrypoints, so
+# bin/sync-ranui-iife.mjs bundles only the components referenced by $PUBLIC_DIR/
+# HTML into $PUBLIC_DIR/ranui-iife/ on every build so they never drift from the
+# installed version.
+node bin/sync-ranui-iife.mjs
 
 # Keep the vendored Geist faces in sync (same idea: ranui ships them as
 # dist/fonts/ since 0.2.0-alpha.3 — fonts.css + variable woff2 + OFL license).
