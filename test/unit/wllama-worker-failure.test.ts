@@ -63,8 +63,11 @@ it.each(
     'canUseAsyncFileRead',
     'JSPI_STUB',
     'LLAMA_CPP_WORKER_CODE',
+    'WEBGPU_POLL_PATCH_CODE',
+    'RPC_TRANSPORT_WORKER_CODE',
     'createWorker',
     'isSafariMobile',
+    'WllamaError',
     'WllamaRuntimeError',
     `return (${code});`,
   )(
@@ -75,8 +78,11 @@ it.each(
     () => false,
     '',
     '',
+    '',
+    '',
     () => worker,
     () => false,
+    Error,
     Error,
   );
   const proxy = new Proxy({ wasmPath: '/local.wasm' }, 0, false, {
@@ -84,6 +90,7 @@ it.each(
       message.replace('Build with -sASSERTIONS for more info.', '');
     },
   });
+  proxy.compileWasm = async () => ({});
   proxy.getModuleCode = async () => 'var Module = {};';
   const result = await Promise.race([
     proxy.moduleInit([]).then(
@@ -95,7 +102,7 @@ it.each(
   const expected = operation.startsWith('abort-')
     ? `(ABORT) ${operation === 'abort-unknown' ? 'Wllama runtime aborted' : 'WASM compilation failed'}`
     : operation === 'exit'
-      ? 'Wllama worker terminated'
+      ? 'The model was unloaded'
       : 'WASM compilation failed';
   expect(result).toBe(expected);
   expect(terminated).toBe(true);
