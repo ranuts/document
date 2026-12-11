@@ -52,9 +52,12 @@ test('PDF measure tool calibrates scale, measures distance/area/angle, and stays
   await bar.getByRole('button', { name: 'Calibrate' }).click();
   await page.mouse.click(ox, oy);
   await page.mouse.click(ox + 100, oy);
-  await bar.locator('select[aria-label="Measurement unit"]').selectOption('m');
-  await bar.locator('.pdf-measure-input').fill('10');
-  await bar.getByRole('button', { name: 'Apply' }).click();
+  await bar.locator('r-select[aria-label="Measurement unit"]').click();
+  await page.locator('r-dropdown[role="listbox"]:visible').getByText('m', { exact: true }).click();
+  const calPop = page.locator('.pdf-measure-cal-pop');
+  await expect(calPop).toBeVisible();
+  await calPop.locator('.pdf-measure-input').fill('10');
+  await calPop.getByRole('button', { name: 'Apply' }).click();
   await expect(bar.locator('.pdf-measure-readout')).toContainText('Calibrated (m)');
 
   // 2. Measure distance: 50 px -> 5 m
