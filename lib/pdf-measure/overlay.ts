@@ -72,6 +72,7 @@ const ICONS = {
   clear:
     '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10"/><path d="M6 4.5V3h4v1.5"/><path d="M4.5 4.5 5 13h6l.5-8.5"/></svg>',
   copy: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.8A1.3 1.3 0 0 0 9.2 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8v5.4a1.3 1.3 0 0 0 1.3 1.3h1.7"/></svg>',
+  grip: '<svg viewBox="0 0 10 16" width="10" height="14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3.5" r="1.15"/><circle cx="7" cy="3.5" r="1.15"/><circle cx="3" cy="8" r="1.15"/><circle cx="7" cy="8" r="1.15"/><circle cx="3" cy="12.5" r="1.15"/><circle cx="7" cy="12.5" r="1.15"/></svg>',
 };
 
 const OVERLAY_CSS = `
@@ -103,7 +104,7 @@ const OVERLAY_CSS = `
 }
 .pdf-measure-bar {
   position: fixed;
-  top: 64px;
+  bottom: 46px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 9510;
@@ -123,6 +124,35 @@ const OVERLAY_CSS = `
   font-size: 12px;
   max-width: calc(100vw - 24px);
   outline: none;
+}
+.pdf-measure-bar.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pdf-measure-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 28px;
+  margin-left: -1px;
+  margin-right: -2px;
+  border-radius: 6px;
+  color: var(--ran-color-text-secondary, #52525b);
+  opacity: 0.55;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+  transition: opacity 120ms ease, background 120ms ease;
+}
+.pdf-measure-grip:hover {
+  opacity: 1;
+  background: var(--ran-color-bg-subtle, rgba(0, 0, 0, 0.05));
+}
+.pdf-measure-bar.is-dragging .pdf-measure-grip {
+  opacity: 1;
+  cursor: grabbing;
 }
 .pdf-measure-seg {
   display: inline-flex;
@@ -282,9 +312,6 @@ const OVERLAY_CSS = `
 }
 .pdf-measure-cal-pop {
   position: fixed;
-  top: 112px;
-  left: 50%;
-  transform: translateX(-50%);
   z-index: 9512;
   pointer-events: auto;
   display: none;
@@ -336,7 +363,7 @@ const OVERLAY_CSS = `
 }
 .pdf-measure-hint {
   position: fixed;
-  bottom: 14px;
+  bottom: 98px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 9510;
@@ -652,7 +679,126 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   const sep2 = document.createElement('span');
   sep2.className = 'pdf-measure-sep';
 
-  bar.append(segGroup, btnSnap, selectsWrap, sep1, readout, sep2, actionsWrap, btnClose);
+  const grip = document.createElement('div');
+  grip.className = 'pdf-measure-grip';
+  grip.setAttribute('role', 'presentation');
+  grip.setAttribute('aria-label', 'Drag toolbar to move');
+  grip.title = 'Drag to move · Double-click to reset position';
+  grip.innerHTML = ICONS.grip;
+
+  bar.append(grip, segGroup, btnSnap, selectsWrap, sep1, readout, sep2, actionsWrap, btnClose);
+
+  const BAR_EDGE_MARGIN = 8;
+  let barCustomPos: { left: number; top: number } | null = null;
+  let barDragState: { pointerId: number; offsetX: number; offsetY: number } | null = null;
+
+  const clampBarPos = (left: number, top: number) => {
+    const rect = bar.getBoundingClientRect();
+    const maxLeft = Math.max(BAR_EDGE_MARGIN, window.innerWidth - rect.width - BAR_EDGE_MARGIN);
+    const maxTop = Math.max(BAR_EDGE_MARGIN, window.innerHeight - rect.height - BAR_EDGE_MARGIN);
+    return {
+      left: Math.min(maxLeft, Math.max(BAR_EDGE_MARGIN, left)),
+      top: Math.min(maxTop, Math.max(BAR_EDGE_MARGIN, top)),
+    };
+  };
+
+  const positionCalPop = () => {
+    if (calPop.style.display === 'none') return;
+    const barRect = bar.getBoundingClientRect();
+    const popRect = calPop.getBoundingClientRect();
+    const popWidth = popRect.width || 240;
+    const popHeight = popRect.height || 40;
+    const gap = 8;
+    const openAbove = barRect.top > window.innerHeight / 2;
+    const rawTop = openAbove ? barRect.top - popHeight - gap : barRect.bottom + gap;
+    const rawLeft = barRect.left + (barRect.width - popWidth) / 2;
+    const clampedTop = Math.min(
+      Math.max(BAR_EDGE_MARGIN, rawTop),
+      Math.max(BAR_EDGE_MARGIN, window.innerHeight - popHeight - BAR_EDGE_MARGIN),
+    );
+    const clampedLeft = Math.min(
+      Math.max(BAR_EDGE_MARGIN, rawLeft),
+      Math.max(BAR_EDGE_MARGIN, window.innerWidth - popWidth - BAR_EDGE_MARGIN),
+    );
+    calPop.style.left = `${Math.round(clampedLeft)}px`;
+    calPop.style.top = `${Math.round(clampedTop)}px`;
+  };
+
+  const applyBarPosition = (left: number, top: number) => {
+    const clamped = clampBarPos(left, top);
+    barCustomPos = clamped;
+    bar.style.left = `${Math.round(clamped.left)}px`;
+    bar.style.top = `${Math.round(clamped.top)}px`;
+    bar.style.bottom = 'auto';
+    bar.style.transform = 'none';
+    positionCalPop();
+  };
+
+  const resetBarPosition = () => {
+    barCustomPos = null;
+    bar.style.left = '';
+    bar.style.top = '';
+    bar.style.bottom = '';
+    bar.style.transform = '';
+    positionCalPop();
+  };
+
+  const onBarPointerDown = (ev: PointerEvent) => {
+    if (ev.button !== 0) return;
+    const target = ev.target as HTMLElement | null;
+    if (!target) return;
+    const fromGrip = target.closest('.pdf-measure-grip') !== null;
+    const fromInteractive = target.closest('button, r-select, input, select, textarea, a') !== null;
+    if (!fromGrip && fromInteractive) return;
+    ev.preventDefault();
+    const rect = bar.getBoundingClientRect();
+    barDragState = {
+      pointerId: ev.pointerId,
+      offsetX: ev.clientX - rect.left,
+      offsetY: ev.clientY - rect.top,
+    };
+    bar.classList.add('is-dragging');
+    try {
+      bar.setPointerCapture(ev.pointerId);
+    } catch {
+      // jsdom / synthetic PointerEvents may not support pointer capture
+    }
+  };
+
+  const onBarPointerMove = (ev: PointerEvent) => {
+    if (!barDragState || ev.pointerId !== barDragState.pointerId) return;
+    applyBarPosition(ev.clientX - barDragState.offsetX, ev.clientY - barDragState.offsetY);
+  };
+
+  const endBarDrag = (ev?: PointerEvent) => {
+    if (!barDragState) return;
+    if (ev && ev.pointerId !== barDragState.pointerId) return;
+    const pid = barDragState.pointerId;
+    barDragState = null;
+    bar.classList.remove('is-dragging');
+    try {
+      if (bar.hasPointerCapture?.(pid)) bar.releasePointerCapture(pid);
+    } catch {
+      // ignore
+    }
+  };
+
+  const onWindowResize = () => {
+    if (barCustomPos) {
+      applyBarPosition(barCustomPos.left, barCustomPos.top);
+    } else {
+      positionCalPop();
+    }
+  };
+
+  bar.addEventListener('pointerdown', onBarPointerDown);
+  bar.addEventListener('pointermove', onBarPointerMove);
+  bar.addEventListener('pointerup', endBarDrag);
+  bar.addEventListener('pointercancel', endBarDrag);
+  grip.addEventListener('dblclick', (ev) => {
+    ev.preventDefault();
+    resetBarPosition();
+  });
 
   // Floating calibration popover positioned below toolbar so the toolbar never jumps in width.
   const calPop = document.createElement('div');
@@ -918,6 +1064,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     btnCalibrate.setAttribute('aria-pressed', String(mode === 'calibrate'));
     btnSnap.setAttribute('aria-pressed', String(snapEnabled));
     calPop.style.display = pendingCalibration ? 'inline-flex' : 'none';
+    if (pendingCalibration) positionCalPop();
     calUnitTag.textContent = scale.unit;
     setRanSelectValue(ratioSelect, scale.ratio ? String(scale.ratio) : 'custom');
     setRanSelectValue(unitSelect, scale.unit);
@@ -1430,6 +1577,7 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('resize', onWindowResize);
     bar.focus({ preventScroll: true });
     rafId = window.requestAnimationFrame(watchViewport);
     onVisibilityChange?.(true);
@@ -1446,12 +1594,14 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     pendingCalibration = null;
     selectedIndex = null;
     activeSnap = null;
+    endBarDrag();
     hideLoupe();
     stage.classList.remove('is-panning');
     root.hidden = true;
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onWindowBlur);
+    window.removeEventListener('resize', onWindowResize);
     onVisibilityChange?.(false);
   };
 
