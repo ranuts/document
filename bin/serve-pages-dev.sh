@@ -36,7 +36,7 @@ failures=0
 while true; do
   started=$(date +%s)
 
-  if pnpm dlx wrangler@latest pages dev dist \
+  if pnpm exec wrangler pages dev dist \
     --port "$PORT" \
     --ip 127.0.0.1 \
     --compatibility-date "$COMPATIBILITY_DATE"; then
