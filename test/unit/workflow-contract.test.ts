@@ -183,9 +183,11 @@ describe('bin/serve-pages-dev.sh', () => {
     expect(script).toMatch(/failed to start/);
   });
 
-  it('is the only way the suite starts wrangler', () => {
+  it('is the only way the suite starts wrangler and uses the pinned devDependency', () => {
     expect(config).toMatch(/bin\/serve-pages-dev\.sh/);
     expect(config).not.toMatch(/wrangler@latest pages dev/);
+    expect(script).toMatch(/pnpm exec wrangler pages dev/);
+    expect(script).not.toMatch(/pnpm dlx wrangler/);
   });
 
   it('makes the tests wait for the restart the loop performs', () => {
