@@ -7,7 +7,13 @@ import { createArtifactsView } from './artifacts-view';
 import { createArtifactRequestOwner, type ArtifactRequestBinding } from './artifact-request';
 import { ReferenceSources } from '../references/reference-sources';
 import { createSourcesView } from './sources-view';
-import { sourcesLabels, artifactLabels, artifactWorkflowLabels, resultActionLabels } from './workspace-labels';
+import {
+  sourcesLabels,
+  artifactLabels,
+  artifactWorkflowLabels,
+  resultActionLabels,
+  chatViewLabels,
+} from './workspace-labels';
 import { runDocumentTask } from '../document-task';
 import { readReceipt } from './read-receipt';
 import type { ReviewOutcome } from '../review-outcome';
@@ -110,23 +116,7 @@ import { createPanelWorkspace, type PanelWorkspaceView } from './panel-workspace
 import { createPanelSettingsView } from './settings-view';
 import { generateDocumentDraft } from './document-draft';
 import { listCachedGGUF, rememberModelSource, rememberedModelSources } from '@ranuts/agent-core/llm/model-cache';
-
-function compactSelect(
-  className: string,
-  options: Array<{ value: string; label: string }>,
-  value: string,
-): HTMLSelectElement {
-  const select = document.createElement('select');
-  select.className = className;
-  for (const item of options) {
-    const option = document.createElement('option');
-    option.value = item.value;
-    option.textContent = item.label;
-    select.append(option);
-  }
-  select.value = value;
-  return select;
-}
+import { compactSelect, createPanelDisableControl, createPanelHistoryChrome, extractModelName } from './panel-chrome';
 
 /**
  * Singleton handle to the live panel, so external triggers (the AI button
@@ -438,39 +428,7 @@ export function createAgentPanel(
   let loadingBackend: 'webllm' | 'wllama' | undefined;
   let evidenceBaseline: unknown;
   let resultMetadata: Readonly<Record<string, unknown>> | undefined;
-  const chatLabels = (): ChatViewLabels => ({
-    saveMessage: t('agentArtifactSaveResult'),
-    savingMessage: t('agentResultSaving'),
-    savedMessage: t('agentResultSaved'),
-    saveFailed: t('agentResultSaveFailed'),
-    conversation: t('agentTitle'),
-    send: t('agentSend'),
-    queue: t('agentQueueAction'),
-    stop: t('agentStop'),
-    stopping: t('agentStopping'),
-    placeholder: t(proposalMode && writingSelect.value !== 'tools' ? 'agentWritingHint' : 'agentComposeHint'),
-    empty: t('agentWelcome'),
-    copy: t('agentCopy'),
-    copied: t('agentCopied'),
-    copyFailed: t('agentCopyFailed'),
-    restore: t('agentRestoreRequest'),
-    documentDraft: t('agentDocumentDraft'),
-    incomplete: t('agentIncompleteResponse'),
-    loadEarlier: t('agentLoadEarlierMessages'),
-    expandMessage: t('agentShowFullMessage'),
-    waiting: t('agentWaiting'),
-    routing: t('agentRoutingRequest'),
-    elapsed: (seconds) => t('agentWaitElapsed', { seconds: new Intl.NumberFormat(getLanguage()).format(seconds) }),
-    reading: t('agentReadingContent'),
-    planning: t('agentPreparingTask'),
-    reviewing: t('agentPlanReady'),
-    scrollLatest: t('agentScrollLatest'),
-    applyMessage: t('agentWriteReply'),
-    applyTip: t('agentWriteReplyTip'),
-    applying: t('agentWritingReply'),
-    applied: t('agentReplyWritten'),
-    checkDocument: t('agentCheckDocument'),
-  });
+  const chatLabels = (): ChatViewLabels => chatViewLabels(proposalMode && writingSelect.value !== 'tools');
   const directIntent = (text: string) => {
     const intent = parseDirectDocumentIntent(resolveContextCommand(text, captureDocumentContext()));
     const provider = useEndpointForChat() ? endpointConnection.current : webllmProvider;
@@ -590,11 +548,10 @@ export function createAgentPanel(
     onStop: () => requestQueue?.pause(conversations.activeId),
     labels: chatLabels(),
   });
-  const readiness = document.createElement('div');
+  const readiness = Div().class('agent-readiness').build();
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) chat.dispose();
   });
-  readiness.className = 'agent-readiness';
   const readinessText = Span().id('agent-readiness').attr('role', 'status').build();
   const prepareAction = ButtonBuilder().class('agent-prepare-action').attr('type', 'button').build();
   function prepareSelectedSource(requestText = chat.getInput() || pendingWritingText()): void {
@@ -723,9 +680,7 @@ export function createAgentPanel(
     syncRuntimeStatus();
   });
   speech = mountSpeechInput(chat, () => enabled);
-  const welcomeHint = document.createElement('p');
-  welcomeHint.className = 'agent-welcome-hint';
-  welcomeHint.textContent = t('agentWelcomeHint');
+  const welcomeHint = View('p').class('agent-welcome-hint').text(t('agentWelcomeHint')).build();
   const taskEntry = createTaskEntry({
     getInput: () => chat.getInput(),
     setInput: (text) => chat.setInput(text),
@@ -774,10 +729,8 @@ export function createAgentPanel(
   const { el: quoteContext, label: quoteSummary, text: quoteText } = selectionContext;
   quoteContext.hidden = true;
   chat.contextEl.append(quoteContext);
-  const stagedGuidance = document.createElement('p');
-  stagedGuidance.className = 'agent-staged-guidance';
+  const stagedGuidance = View('p').class('agent-staged-guidance').attr('role', 'status').build();
   stagedGuidance.hidden = true;
-  stagedGuidance.setAttribute('role', 'status');
   chat.contextEl.append(stagedGuidance);
   const refinement = new ProposalContext();
   const refinementRow = Div().class('agent-refinement-context').build();
@@ -1158,13 +1111,7 @@ export function createAgentPanel(
   });
   loadStoredKeyIntoForm();
   syncEndpointForm();
-  const modelName = (url: string): string => {
-    try {
-      return decodeURIComponent(new URL(url, location.href).pathname.split('/').pop() || url);
-    } catch {
-      return url;
-    }
-  };
+  const modelName = extractModelName;
   function syncRuntimeStatus(): void {
     syncOfflineSettings();
     const offline = navigator.onLine === false;
@@ -2932,11 +2879,6 @@ export function createAgentPanel(
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) sourceView.dispose();
   });
-  const historyBtn = document.createElement('button');
-  historyBtn.type = 'button';
-  historyBtn.className = 'agent-history-toggle';
-  historyBtn.innerHTML =
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v6l4 2"/></svg>';
   const settingsView = createPanelSettingsView({
     modelSelect,
     modelMemory,
@@ -2961,9 +2903,10 @@ export function createAgentPanel(
   });
   const { settingsHeading, modelActions, localCard, serviceCard, advanced, settingsHero, sourcePicker, offlineHint } =
     settingsView;
-  const settingsBack = document.createElement('button');
-  settingsBack.type = 'button';
-  settingsBack.addEventListener('click', () => showView('chat'));
+  const settingsBack = ButtonBuilder()
+    .attr('type', 'button')
+    .on('click', () => showView('chat'))
+    .build();
   settingsHero.replaceChildren(createViewHeader(settingsHeading, settingsBack));
   syncOfflineSettings = () => {
     settingsView.setOnline(navigator.onLine !== false);
@@ -3010,25 +2953,11 @@ export function createAgentPanel(
   modelActions.append(modelCacheSettings.release);
   syncSource();
   settings.replaceChildren(settingsHero, sourcePicker, offlineHint, localCard, serviceCard, cacheList, note, advanced);
-  const disableRow = document.createElement('div');
-  disableRow.className = 'agent-enable-row';
-  const disableLabel = document.createElement('span');
-  const disableHint = document.createElement('p');
-  disableHint.className = 'agent-entry-note';
-  const disable = document.createElement('button');
-  disable.type = 'button';
-  disable.className = 'agent-enable-switch agent-disable-switch';
-  disable.setAttribute('role', 'switch');
-  disable.setAttribute('aria-checked', 'true');
-  disable.addEventListener('click', () => {
+  const disableControl = createPanelDisableControl(() => {
     if (options.onDisable) void options.onDisable();
     else void panelHandle?.setEnabled(false);
   });
-  disableRow.append(disableLabel, disable);
-  advanced.append(disableRow, disableHint);
-  const historyView = document.createElement('section');
-  historyView.className = 'agent-history-view';
-  historyView.hidden = true;
+  advanced.append(disableControl.row, disableControl.hint);
   conversationList = createConversationList({
     store: conversations,
     pendingConversations: () => [
@@ -3043,11 +2972,8 @@ export function createAgentPanel(
     },
     onDelete: (id, trigger) => historyControls?.requestDelete(id, trigger),
   });
-  const historyBack = document.createElement('button');
-  historyBack.type = 'button';
-  historyBack.addEventListener('click', () => showView('chat'));
-  const historyHeading = conversationList.el.querySelector('h2')!;
-  historyView.append(createViewHeader(historyHeading, historyBack), conversationList.el, historyControls.el);
+  const historyChrome = createPanelHistoryChrome(conversationList.el, historyControls.el, () => showView('chat'));
+  const { historyBtn, historyView } = historyChrome;
   header.insertBefore(artifactsBtn, settingsBtn);
   header.insertBefore(historyBtn, settingsBtn);
   header.insertBefore(clearBtn, settingsBtn);
@@ -3085,7 +3011,7 @@ export function createAgentPanel(
   const syncProductLabels = () => {
     settingsView.syncLabels();
     labelViewBack(settingsBack, t('agentBackToChat'));
-    labelViewBack(historyBack, t('agentBackToChat'));
+    historyChrome.syncLabels();
     sourceView.setLabels(sourcesLabels());
     artifactsView.setLabels(artifactLabels());
     artifactsView.setRefinementLabels(artifactWorkflowLabels());
@@ -3096,11 +3022,7 @@ export function createAgentPanel(
       '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>';
     refinementLabel.textContent = t('agentRefiningProposal');
     refinementCancel.textContent = t('agentPlanCancel');
-    disableLabel.textContent = t('agentEnable');
-    disableHint.textContent = t('agentOffNote');
-    disable.setAttribute('aria-label', t('agentEnable'));
-    historyBtn.title = t('agentConversations');
-    historyBtn.setAttribute('aria-label', t('agentConversations'));
+    disableControl.syncLabels();
   };
   syncProductLabels();
   window.addEventListener('languagechange', syncProductLabels);
