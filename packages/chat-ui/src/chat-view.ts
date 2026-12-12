@@ -1,8 +1,18 @@
-import { ButtonBuilder, Div, Span, View } from '@alixex/ranview';
+import { ButtonBuilder, Div, Li, Span, View } from '@alixex/ranview';
 import { throttle } from 'ranuts/utils';
 import { ensureChatUiStyles } from './styles';
 import { renderMarkdown } from './markdown';
 import { StreamingMarkdown, STREAMING_MARKDOWN_LIMIT } from './streaming-markdown';
+import { ICON_DOWN, ICON_SEND, ICON_STOP } from './icons';
+import {
+  appendToolActivityRow,
+  buildMessageActions,
+  updateCopyButton,
+  updateResultPresentation,
+  updateSaveButton,
+  type MessageActionsHost,
+} from './message-renderer';
+import { captureChatNavigation, isElementPresentedInViewport, restoreChatNavigation } from './navigation';
 import type {
   ChatNavigationSnapshot,
   ChatMessage,
@@ -11,30 +21,8 @@ import type {
   RestoreHistoryOptions,
 } from './types';
 
-const ICON_SEND =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
-const ICON_STOP =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>';
-const ICON_DOWN =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>';
-const ICON_COPY =
-  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>';
-const ICON_COPIED =
-  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>';
-const ICON_COPY_ERROR =
-  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg>';
-const ICON_DRAFT =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>';
-
 /** Distance (px) from the bottom within which we keep auto-scrolling on new content. */
 const STICK_THRESHOLD = 60;
-
-// Compact identity for ephemeral presentation snapshots; never persisted or used for authorization.
-function navigationFingerprint(text: string): string {
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index++) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
-  return `${text.length}:${hash >>> 0}`;
-}
 
 /**
  * A framework-free chat UI: a scrolling message list with streaming support and
@@ -315,38 +303,7 @@ export class ChatView {
     const preview = restored && message.text.length > 8000;
     const visibleText = preview ? message.text.slice(0, 8000) : message.text;
     if (message.role === 'tool') {
-      const last = destination.lastElementChild;
-      let group = last?.matches('.cui-activity') ? last : document.createElement('div');
-      const item = Span().text(visibleText).build();
-      if (group !== last) {
-        group.className = 'cui-activity';
-        if (restored) {
-          group = document.createElement('details');
-          group.className = 'cui-activity';
-          const summary = document.createElement('summary');
-          summary.append(item);
-          group.append(summary, document.createElement('ul'));
-        } else group.append(item);
-        destination.append(group);
-      } else {
-        let previous: Element;
-        if (group.tagName !== 'DETAILS') {
-          previous = group.firstElementChild!;
-          const details = document.createElement('details');
-          details.className = 'cui-activity';
-          details.append(document.createElement('summary'), document.createElement('ul'));
-          this.resizeObserver?.unobserve(group);
-          group.replaceWith(details);
-          group = details;
-        } else {
-          previous = group.querySelector('summary')!.firstElementChild!;
-        }
-        const li = document.createElement('li');
-        li.append(previous);
-        group.querySelector('ul')!.append(li);
-        group.querySelector('summary')!.replaceChildren(item);
-      }
-      this.resizeObserver?.observe(group);
+      const item = appendToolActivityRow(destination, visibleText, restored, this.resizeObserver);
       if (preview) this.addHistoryExpansion(item, item, message, false);
       return item;
     }
@@ -368,151 +325,35 @@ export class ChatView {
     const row = Div().class(`cui-msg cui-msg-${message.role}`).attr('data-role', message.role).children(bubble).build();
 
     this.messageMetadata.set(row, message.metadata);
-    const actions = Div().class('cui-message-actions').build();
-    if (message.role === 'agent') {
-      const copy = ButtonBuilder().class('cui-copy').attr('type', 'button').build();
-      this.updateCopyButton(copy);
-      copy.addEventListener('click', async () => {
-        if (this.disposed || copy.disabled) return;
-        clearTimeout(this.copyTimers.get(copy));
-        this.copyTimers.delete(copy);
-        this.feedbackEl.textContent = '';
-        copy.disabled = true;
-        let state: 'copied' | 'failed';
-        try {
-          await navigator.clipboard.writeText(row.dataset.source ?? message.text);
-          state = 'copied';
-        } catch {
-          state = 'failed';
-        } finally {
-          copy.disabled = false;
-        }
-        if (this.disposed || !this.messagesEl.contains(row)) return;
-        copy.dataset.state = state;
-        this.updateCopyButton(copy);
-        this.feedbackEl.textContent = copy.title;
-        this.copyTimers.set(
-          copy,
-          setTimeout(() => {
-            this.copyTimers.delete(copy);
-            delete copy.dataset.state;
-            this.updateCopyButton(copy);
-          }, 1800),
-        );
-      });
-      actions.append(copy);
-      if (this.options.onSaveMessage && !message.interrupted) {
-        const save = ButtonBuilder()
-          .class('cui-save')
-          .attr('type', 'button')
-          .text(this.labels.saveMessage ?? 'Save result')
-          .build();
-        save.addEventListener('click', async () => {
-          const text = row.dataset.source ?? message.text;
-          if (this.disposed || this.running || save.disabled || !text.trim()) return;
-          save.disabled = true;
-          save.dataset.state = 'pending';
-          this.updateSaveButton(save);
-          let outcome: 'saved' | 'failed' | 'cancelled' | void;
-          try {
-            outcome = await this.options.onSaveMessage!(text, message.metadata);
-          } catch {
-            outcome = 'failed';
-          }
-          if (this.disposed || !this.messagesEl.contains(row)) return;
-          save.dataset.state = outcome === 'saved' || outcome === 'failed' ? outcome : '';
-          save.disabled = false;
-          this.updateSaveButton(save);
-          if (outcome === 'saved' || outcome === 'failed') this.feedbackEl.textContent = save.textContent;
-        });
-        actions.append(save);
-      }
-      if (!message.interrupted && !message.copyOnly) {
-        for (const action of (this.options.getMessageActions?.(message) ?? []).slice(0, 2)) {
-          const button = ButtonBuilder().class('cui-follow-up').attr('type', 'button').text(action.label).build();
-          this.actionLabels.set(
-            button,
-            () =>
-              this.options.getMessageActions?.(message).find((item) => item.id === action.id)?.label ?? action.label,
-          );
-          button.addEventListener('click', () => {
-            if (
-              this.composing ||
-              this.disposed ||
-              this.running ||
-              row.hasAttribute('data-interrupted') ||
-              !this.messagesEl.contains(row)
-            )
-              return;
-            const source = row.dataset.source ?? message.text;
-            if (source.trim()) action.run(source);
-          });
-          actions.append(button);
-        }
-      }
-      if (
-        this.options.onApplyMessage &&
-        (this.options.canApplyMessage?.() ?? true) &&
-        (!this.options.requireDocumentArtifact || message.documentArtifact === true) &&
-        !message.interrupted &&
-        !message.copyOnly
-      ) {
-        const apply = ButtonBuilder().class('cui-apply').attr('type', 'button').build();
-        apply.textContent = this.labels.applyMessage ?? 'Write to document';
-        apply.title = this.labels.applyTip ?? 'Insert at the cursor or replace the selected text';
-        apply.addEventListener('click', async () => {
-          const source = row.dataset.source ?? message.text;
-          if (apply.disabled || this.running || !source.trim()) return;
-          apply.disabled = true;
-          apply.dataset.state = 'pending';
-          apply.textContent = this.labels.applying ?? 'Writing…';
-          let result: 'verified' | 'sent' | 'retry' | 'failed';
-          try {
-            result = await this.options.onApplyMessage!(source);
-          } catch {
-            result = 'failed';
-          }
-          apply.dataset.state = result;
-          apply.textContent =
-            result === 'verified'
-              ? (this.labels.applied ?? 'Written')
-              : result === 'retry'
-                ? (this.labels.applyMessage ?? 'Write to document')
-                : (this.labels.checkDocument ?? 'Check document');
-          apply.disabled = result !== 'retry' || this.running;
-          if (result !== 'retry' && row.contains(apply)) {
-            const receipt = Span().class('cui-apply-status').attr('role', 'status').text(apply.textContent).build();
-            receipt.dataset.state = result;
-            const restoreFocus = document.activeElement === apply;
-            apply.replaceWith(receipt);
-            if (restoreFocus && row.isConnected && !this.disposed) copy.focus();
-          }
-        });
-        actions.prepend(apply);
-      }
-    }
-    if ((message.role === 'error' || message.role === 'status') && request) {
-      const draft = request;
-      const restore = ButtonBuilder().class('cui-restore').attr('type', 'button').build();
-      restore.textContent = this.labels.restore ?? 'Restore request';
-      restore.addEventListener('click', () => {
-        if (this.running || this.input.value.trim()) return;
-        this.setInput(draft);
-        this.focus();
-      });
-      actions.append(restore);
-    }
+    const actions = buildMessageActions(this.messageActionsHost(), row, message, request);
     if (preview) this.addHistoryExpansion(row, bubble, message, message.role === 'agent');
     if (actions.childElementCount) row.append(actions);
     row.dataset.source = message.text;
     if (message.documentArtifact) row.dataset.documentArtifact = 'true';
     if (message.interrupted) row.dataset.interrupted = 'true';
-    if (message.role === 'agent') this.updateResultPresentation(row);
+    if (message.role === 'agent') updateResultPresentation(row, this.labels);
 
     destination.appendChild(row);
     this.resizeObserver?.observe(row);
     this.updateRestoreState(row);
     return bubble;
+  }
+
+  private messageActionsHost(): MessageActionsHost {
+    return {
+      options: this.options,
+      labels: () => this.labels,
+      isDisposed: () => this.disposed,
+      isRunning: () => this.running,
+      isComposing: () => this.composing,
+      hasInputDraft: () => !!this.input.value.trim(),
+      messagesEl: this.messagesEl,
+      feedbackEl: this.feedbackEl,
+      copyTimers: this.copyTimers,
+      actionLabels: this.actionLabels,
+      setInput: (text) => this.setInput(text),
+      focus: () => this.focus(),
+    };
   }
 
   /** Replace presentation with a bounded recent window; full source stays available. */
@@ -583,7 +424,7 @@ export class ChatView {
   private prependHistoryWindow(): void {
     const end = this.historyStart;
     const start = Math.max(0, end - this.historyPageSize);
-    const fragment = document.createElement('div');
+    const fragment = Div().build();
     let request = this.priorHistoryRequest(start);
     for (let index = start; index < end; index++) {
       const message = this.restoredHistory[index];
@@ -594,7 +435,7 @@ export class ChatView {
     const next = this.earlierButton?.nextElementSibling;
     if (previous?.matches('details.cui-activity') && next?.matches('details.cui-activity')) {
       const priorItems = previous.querySelector('ul')!;
-      const summaryItem = document.createElement('li');
+      const summaryItem = Li().build();
       summaryItem.append(...Array.from(previous.querySelector('summary')!.childNodes));
       priorItems.append(summaryItem);
       next.querySelector('ul')!.prepend(...Array.from(priorItems.children));
@@ -728,7 +569,7 @@ export class ChatView {
     row.dataset.interrupted = 'true';
     row.querySelector('.cui-apply')?.remove();
     row.querySelectorAll('.cui-save, .cui-follow-up').forEach((action) => action.remove());
-    this.updateResultPresentation(row);
+    updateResultPresentation(row, this.labels);
     row.classList.remove('cui-streaming', 'cui-streaming-markdown');
     this.liveMsg = null;
     this.liveNode = null;
@@ -781,35 +622,6 @@ export class ChatView {
       if (work.timer !== undefined) clearTimeout(work.timer);
     }
     this.interruptedRenders.clear();
-  }
-
-  /** Result identity follows host metadata, never model prose or tool receipts. */
-  private updateSaveButton(button: HTMLButtonElement): void {
-    button.textContent =
-      button.dataset.state === 'saved'
-        ? (this.labels.savedMessage ?? 'Saved')
-        : button.dataset.state === 'failed'
-          ? (this.labels.saveFailed ?? 'Save failed · Retry')
-          : button.dataset.state === 'pending'
-            ? (this.labels.savingMessage ?? 'Saving…')
-            : (this.labels.saveMessage ?? 'Save result');
-  }
-
-  private updateResultPresentation(row: HTMLElement): void {
-    if (!row.hasAttribute('data-document-artifact') && !row.hasAttribute('data-interrupted')) return;
-    let header = row.querySelector<HTMLElement>('.cui-result-header');
-    if (!header) {
-      const icon = Span().class('cui-result-icon').attr('aria-hidden', 'true').build();
-      icon.innerHTML = ICON_DRAFT;
-      header = Div().class('cui-result-header').children(icon, Span().class('cui-result-label').build()).build();
-      row.prepend(header);
-    }
-    const label = row.hasAttribute('data-interrupted')
-      ? (this.labels.incomplete ?? 'Incomplete response')
-      : (this.labels.documentDraft ?? 'Document draft');
-    header.querySelector<HTMLElement>('.cui-result-label')!.textContent = label;
-    row.setAttribute('role', 'article');
-    row.setAttribute('aria-label', label);
   }
 
   /** Mount a host-owned review card in chronological conversation order. */
@@ -939,90 +751,42 @@ export class ChatView {
 
   /** Capture reader attachment and draft selection without taking ownership of draft text. */
   captureNavigation(): ChatNavigationSnapshot {
-    const rows = Array.from(this.messagesEl.querySelectorAll<HTMLElement>('.cui-msg[data-source]'));
-    const bounds = this.messagesEl.getBoundingClientRect();
-    const anchor = rows.find((row) => row.getBoundingClientRect().bottom > bounds.top) ?? rows[0];
-    const key = (row: HTMLElement) => navigationFingerprint(`${row.dataset.role}:${row.dataset.source}`);
-    const fingerprint = anchor ? key(anchor) : undefined;
-    const snapshot: ChatNavigationSnapshot = {
-      composer: {
-        fingerprint: navigationFingerprint(this.input.value),
-        scrollTop: this.input.scrollTop,
-        start: this.input.selectionStart,
-        end: this.input.selectionEnd,
-        direction: this.input.selectionDirection,
-        focused: document.activeElement === this.input,
-      },
-      transcript: {
-        focused: this.messagesEl.contains(document.activeElement),
-        following: this.following,
-        interrupted: this.nativeScrollInterrupted,
-        top: this.messagesEl.scrollTop,
-        historyStart: this.historyStart,
-        historyLength: this.restoredHistory.length,
-        anchor:
-          anchor && fingerprint
-            ? {
-                fingerprint,
-                occurrence: rows.slice(0, rows.indexOf(anchor)).filter((row) => key(row) === fingerprint).length,
-                offset: anchor.getBoundingClientRect().top - bounds.top,
-              }
-            : undefined,
-      },
-    };
-    if (anchor) this.navigationAnchors.set(snapshot, anchor);
-    return snapshot;
+    return captureChatNavigation({
+      messagesEl: this.messagesEl,
+      input: this.input,
+      following: this.following,
+      nativeScrollInterrupted: this.nativeScrollInterrupted,
+      historyStart: this.historyStart,
+      historyLength: this.restoredHistory.length,
+      navigationAnchors: this.navigationAnchors,
+    });
   }
 
   /** Restore only matching content. Focus is explicit; active IME composition is untouched. */
   restoreNavigation(snapshot: ChatNavigationSnapshot, options: { focus?: boolean } = {}): void {
     if (this.disposed || this.el.closest('[hidden]') || !this.messagesEl.clientHeight) return;
-    const { composer, transcript } = snapshot;
-    if (!this.composing && composer.fingerprint === navigationFingerprint(this.input.value)) {
-      this.input.setSelectionRange(
-        Math.min(composer.start, this.input.value.length),
-        Math.min(composer.end, this.input.value.length),
-        composer.direction,
-      );
-      if (options.focus && composer.focused) this.input.focus({ preventScroll: true });
-      this.input.scrollTop = composer.scrollTop;
-    }
-    if (options.focus && !this.composing && !composer.focused) this.messagesEl.focus({ preventScroll: true });
-    this.resetNativeScroll();
-    if (transcript.following) {
-      this.scrollToEnd();
-      return;
-    }
-    // Recreate only the already visited history window, never fetch additional host data.
-    if (transcript.historyLength === this.restoredHistory.length)
-      while (this.historyStart > transcript.historyStart) this.prependHistoryWindow();
-    const rows = Array.from(this.messagesEl.querySelectorAll<HTMLElement>('.cui-msg[data-source]'));
-    const anchor = transcript.anchor;
-    const mountedAnchor = this.navigationAnchors.get(snapshot);
-    const row =
-      mountedAnchor && this.messagesEl.contains(mountedAnchor)
-        ? mountedAnchor
-        : anchor
-          ? rows.filter(
-              (row) => navigationFingerprint(`${row.dataset.role}:${row.dataset.source}`) === anchor.fingerprint,
-            )[anchor.occurrence]
-          : undefined;
-    if (!row) return;
-    this.following = false;
-    // Stale native scroll delivery must not reattach a restored historical reader.
-    this.nativeScrollInterrupted = true;
-    const bounds = this.messagesEl.getBoundingClientRect();
-    const delta = row.getBoundingClientRect().top - bounds.top - anchor!.offset;
-    const measured = row.getBoundingClientRect().height > 0;
-    this.messagesEl.scrollTop = Math.max(
-      0,
-      Math.min(
-        this.messagesEl.scrollHeight - this.messagesEl.clientHeight,
-        measured ? this.messagesEl.scrollTop + delta : transcript.top,
-      ),
+    restoreChatNavigation(
+      {
+        messagesEl: this.messagesEl,
+        input: this.input,
+        composing: this.composing,
+        historyStart: () => this.historyStart,
+        historyLength: () => this.restoredHistory.length,
+        navigationAnchors: this.navigationAnchors,
+        resetNativeScroll: () => this.resetNativeScroll(),
+        scrollToEnd: () => this.scrollToEnd(),
+        prependHistoryWindow: () => this.prependHistoryWindow(),
+        setDetached: () => {
+          this.following = false;
+          // Stale native scroll delivery must not reattach a restored historical reader.
+          this.nativeScrollInterrupted = true;
+        },
+        recordScrollGeometry: () => this.recordScrollGeometry(),
+        updateScrollBtn: () => this.updateScrollBtn(),
+      },
+      snapshot,
+      options,
     );
-    this.recordScrollGeometry();
-    this.updateScrollBtn();
   }
 
   /** Refresh host readiness without changing the draft or submitting it. */
@@ -1046,7 +810,7 @@ export class ChatView {
     for (const button of this.messagesEl.querySelectorAll<HTMLButtonElement>('.cui-history-expand'))
       button.textContent = labels.expandMessage ?? 'Show full message';
     for (const button of this.messagesEl.querySelectorAll<HTMLButtonElement>('.cui-copy'))
-      this.updateCopyButton(button);
+      updateCopyButton(button, labels);
     for (const button of this.messagesEl.querySelectorAll<HTMLElement>('.cui-apply, .cui-apply-status')) {
       const state = button.dataset.state;
       button.title = labels.applyTip ?? 'Insert at the cursor or replace the selected text';
@@ -1062,11 +826,11 @@ export class ChatView {
     for (const button of this.messagesEl.querySelectorAll<HTMLButtonElement>('.cui-follow-up'))
       button.textContent = this.actionLabels.get(button)?.() ?? button.textContent;
     for (const button of this.messagesEl.querySelectorAll<HTMLButtonElement>('.cui-save'))
-      this.updateSaveButton(button);
+      updateSaveButton(button, labels);
     for (const button of this.messagesEl.querySelectorAll('.cui-restore'))
       button.textContent = labels.restore ?? 'Restore request';
     for (const header of this.messagesEl.querySelectorAll<HTMLElement>('.cui-result-header'))
-      this.updateResultPresentation(header.parentElement!);
+      updateResultPresentation(header.parentElement!, labels);
     this.updateSendState();
     if (this.emptyEl.parentElement) this.emptyTitle.textContent = labels.empty ?? '';
   }
@@ -1238,61 +1002,10 @@ export class ChatView {
       document.visibilityState !== 'visible'
     )
       return;
-    try {
-      if (typeof candidate.checkVisibility === 'function') {
-        if (
-          !candidate.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
-        )
-          return;
-      } else {
-        // Older engines: cap ancestor work and leave deeper/unobservable trees unmeasured.
-        let ancestor: HTMLElement | null = candidate;
-        for (let visited = 0; ancestor && visited < 16; visited++, ancestor = ancestor.parentElement) {
-          const style = getComputedStyle(ancestor);
-          if (
-            style.visibility === 'hidden' ||
-            style.visibility === 'collapse' ||
-            style.display === 'none' ||
-            style.opacity === '0'
-          )
-            return;
-        }
-        if (ancestor) return;
-      }
-      const viewport = this.messagesEl.getBoundingClientRect();
-      const left = Math.max(0, viewport.left);
-      const top = Math.max(0, viewport.top);
-      const right = Math.min(window.innerWidth, viewport.right);
-      const bottom = Math.min(window.innerHeight, viewport.bottom);
-      if (left >= right || top >= bottom) return;
-      // Conservative bounded probe: never create a Range spanning a growing reply.
-      const text = document.createTreeWalker(candidate, NodeFilter.SHOW_TEXT);
-      for (let visited = 0, node = text.nextNode(); node && visited < 16; visited++, node = text.nextNode()) {
-        const sample = (node as Text).data.slice(0, 64);
-        const start = sample.search(/\S/);
-        if (start < 0) continue;
-        const range = document.createRange();
-        range.setStart(node, start);
-        range.setEnd(node, sample.length);
-        for (const rect of range.getClientRects()) {
-          if (
-            rect.width <= 0 ||
-            rect.height <= 0 ||
-            rect.right <= left ||
-            rect.left >= right ||
-            rect.bottom <= top ||
-            rect.top >= bottom
-          )
-            continue;
-          this.presentationCallback = undefined;
-          this.presentationCandidate = undefined;
-          callback();
-          return;
-        }
-      }
-    } catch {
-      /* Unsupported geometry/diagnostics never affect chat behavior. */
-    }
+    if (!isElementPresentedInViewport(candidate, this.messagesEl)) return;
+    this.presentationCallback = undefined;
+    this.presentationCandidate = undefined;
+    callback();
   }
 
   private flushStream(format = true): void {
@@ -1310,18 +1023,6 @@ export class ChatView {
     for (const timer of this.copyTimers.values()) clearTimeout(timer);
     this.copyTimers.clear();
     this.feedbackEl.textContent = '';
-  }
-
-  private updateCopyButton(button: HTMLButtonElement): void {
-    const state = button.dataset.state;
-    button.innerHTML = state === 'copied' ? ICON_COPIED : state === 'failed' ? ICON_COPY_ERROR : ICON_COPY;
-    button.title =
-      state === 'copied'
-        ? (this.labels.copied ?? 'Copied')
-        : state === 'failed'
-          ? (this.labels.copyFailed ?? 'Could not copy')
-          : (this.labels.copy ?? 'Copy');
-    button.setAttribute('aria-label', button.title);
   }
 
   private nearBottom(): boolean {
