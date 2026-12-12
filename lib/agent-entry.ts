@@ -1,3 +1,4 @@
+import { ButtonBuilder, Div, Header, Label, View } from '@alixex/ranview';
 import { t } from '@ranuts/shared/i18n';
 import { isEmbedMode } from './embed-mode';
 import { readAssistantEnabled, saveAssistantEnabled } from './agent-preferences';
@@ -11,38 +12,27 @@ export function createAgentEntry() {
   let disposed = false;
   let busy = false;
   let runtime: typeof import('./agent-plugin/agent-plugin') | undefined;
-  const shell = document.createElement('aside');
-  shell.className = 'agent-panel agent-onboarding agent-panel-hidden';
-  shell.setAttribute('aria-label', t('agentTitle'));
-  const header = document.createElement('header');
-  header.className = 'agent-panel-header';
-  const title = document.createElement('strong');
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'agent-panel-close';
-  close.textContent = '×';
-  const welcome = document.createElement('div');
-  welcome.className = 'agent-welcome';
-  const heading = document.createElement('h2');
-  const intro = document.createElement('p');
-  const row = document.createElement('div');
-  row.className = 'agent-enable-row';
-  const label = document.createElement('label');
-  label.htmlFor = 'agent-enable';
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.id = 'agent-enable';
-  toggle.className = 'agent-enable-switch';
-  toggle.setAttribute('role', 'switch');
-  const note = document.createElement('p');
-  note.className = 'agent-entry-note';
-  note.setAttribute('role', 'status');
-  const status = document.createElement('p');
-  status.className = 'agent-entry-note';
-  row.append(label, toggle);
-  welcome.append(heading, intro, row, status, note);
-  header.append(title, close);
-  shell.append(header, welcome);
+  const title = View('strong').build();
+  const close = ButtonBuilder().attr('type', 'button').class('agent-panel-close').text('×').build();
+  const header = Header().class('agent-panel-header').children(title, close).build();
+  const heading = View('h2').build();
+  const intro = View('p').build();
+  const label = Label().attr('for', 'agent-enable').build();
+  const toggle = ButtonBuilder()
+    .attr('type', 'button')
+    .id('agent-enable')
+    .class('agent-enable-switch')
+    .attr('role', 'switch')
+    .build();
+  const row = Div().class('agent-enable-row').children(label, toggle).build();
+  const note = View('p').class('agent-entry-note').attr('role', 'status').build();
+  const status = View('p').class('agent-entry-note').build();
+  const welcome = Div().class('agent-welcome').children(heading, intro, row, status, note).build();
+  const shell = View('aside')
+    .class('agent-panel agent-onboarding agent-panel-hidden')
+    .attr('aria-label', t('agentTitle'))
+    .children(header, welcome)
+    .build();
   if (!isEmbedMode()) document.body.append(shell);
   let viewportDispose = mountPanelViewport(shell);
   const mountSidebar = () =>

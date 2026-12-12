@@ -1,3 +1,4 @@
+import { Div, Li, View } from '@alixex/ranview';
 import { Lexer, type Token, type Tokens } from 'marked';
 
 /** Render Markdown tokens into DOM. No model-supplied HTML is parsed or executed. */
@@ -16,10 +17,10 @@ export function renderMarkdownTokens(parent: Node, tokens: Token[], provisional 
     }
     if (token.type === 'list') {
       const list = token as Tokens.List;
-      const el = document.createElement(list.ordered ? 'ol' : 'ul');
+      const el = View(list.ordered ? 'ol' : 'ul').build();
       if (list.ordered && typeof list.start === 'number') el.setAttribute('start', String(list.start));
       for (const item of list.items) {
-        const li = document.createElement('li');
+        const li = Li().build();
         renderMarkdownTokens(li, item.tokens, provisional);
         el.append(li);
       }
@@ -28,14 +29,10 @@ export function renderMarkdownTokens(parent: Node, tokens: Token[], provisional 
     }
     if (token.type === 'table') {
       const table = token as Tokens.Table;
-      const wrapper = document.createElement('div');
-      wrapper.className = 'cui-table';
-      wrapper.tabIndex = 0;
-      const el = document.createElement('table');
+      const el = View('table').build() as HTMLTableElement;
       const head = el.createTHead().insertRow();
       for (const cell of table.header) {
-        const th = document.createElement('th');
-        th.scope = 'col';
+        const th = View('th').attr('scope', 'col').build();
         renderMarkdownTokens(th, cell.tokens, provisional);
         head.append(th);
       }
@@ -44,17 +41,14 @@ export function renderMarkdownTokens(parent: Node, tokens: Token[], provisional 
         const tr = body.insertRow();
         for (const cell of row) renderMarkdownTokens(tr.insertCell(), cell.tokens, provisional);
       }
-      wrapper.append(el);
-      parent.appendChild(wrapper);
+      parent.appendChild(Div().class('cui-table').attr('tabindex', '0').children(el).build());
       continue;
     }
     if (token.type === 'code') {
-      const pre = document.createElement('pre');
-      pre.tabIndex = 0;
-      const code = document.createElement('code');
-      code.textContent = (token as Tokens.Code).text;
-      pre.append(code);
-      parent.appendChild(pre);
+      const code = View('code')
+        .text((token as Tokens.Code).text)
+        .build();
+      parent.appendChild(View('pre').attr('tabindex', '0').children(code).build());
       continue;
     }
     if (token.type === 'html' || token.type === 'image') {
@@ -76,10 +70,7 @@ export function renderMarkdownTokens(parent: Node, tokens: Token[], provisional 
         renderMarkdownTokens(parent, link.tokens, provisional);
         continue;
       }
-      const a = document.createElement('a');
-      a.href = link.href;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
+      const a = View('a').attr('href', link.href).attr('target', '_blank').attr('rel', 'noopener noreferrer').build();
       renderMarkdownTokens(a, link.tokens, provisional);
       parent.appendChild(a);
       continue;
@@ -99,7 +90,7 @@ export function renderMarkdownTokens(parent: Node, tokens: Token[], provisional 
       parent.appendChild(document.createTextNode(token.raw));
       continue;
     }
-    const el = document.createElement(tag);
+    const el = View(tag).build();
     if ('tokens' in token && Array.isArray(token.tokens)) renderMarkdownTokens(el, token.tokens, provisional);
     else if ('text' in token) el.textContent = String(token.text);
     parent.appendChild(el);
