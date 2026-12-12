@@ -1,25 +1,33 @@
-import { ButtonBuilder, Div, Span, View } from '@alixex/ranview';
+import { ButtonBuilder, Div, Span, Svg, View } from '@alixex/ranview';
 
 /** Selection disclosure owns presentation only; toggling never reads or changes the editor. */
 export function createComposerSelection() {
   const el = Div().class('agent-quote-context').attr('data-open', 'false').build();
   const label = Span().class('agent-selection-label').build();
-  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  icon.classList.add('agent-selection-chevron');
-  icon.setAttribute('viewBox', '0 0 20 20');
-  icon.setAttribute('width', '16');
-  icon.setAttribute('height', '16');
-  icon.setAttribute('aria-hidden', 'true');
-  icon.setAttribute('focusable', 'false');
-  icon.innerHTML =
-    '<path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
+  const icon = Svg('svg')
+    .attr('class', 'agent-selection-chevron')
+    .attr('viewBox', '0 0 20 20')
+    .attr('width', '16')
+    .attr('height', '16')
+    .attr('aria-hidden', 'true')
+    .attr('focusable', 'false')
+    .children(
+      Svg('path')
+        .attr('d', 'm6 8 4 4 4-4')
+        .attr('fill', 'none')
+        .attr('stroke', 'currentColor')
+        .attr('stroke-width', '1.4')
+        .attr('stroke-linecap', 'round')
+        .attr('stroke-linejoin', 'round')
+        .build(),
+    )
+    .build();
   const trigger = ButtonBuilder()
     .class('agent-selection-toggle')
     .attr('type', 'button')
     .attr('aria-expanded', 'false')
-    .children(label)
+    .children(label, icon)
     .build();
-  trigger.append(icon);
   const text = View('pre').class('agent-quoted-text').attr('tabindex', '-1').build();
   const reveal = Div()
     .class('agent-selection-reveal')

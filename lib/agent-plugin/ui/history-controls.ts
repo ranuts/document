@@ -1,5 +1,5 @@
 import { localStorageGetItem, localStorageSetItem } from 'ranuts/utils';
-import { Div } from '@alixex/ranview';
+import { ButtonBuilder, Div, InputBuilder, Label, Span, Svg, View } from '@alixex/ranview';
 import { t, type I18nMessages } from '@ranuts/shared/i18n';
 import type { createConversationStore } from './sessions';
 
@@ -23,42 +23,29 @@ export function downloadConversations(json: string): void {
 
 export function createHistoryControls(options: HistoryControlsOptions) {
   const { store } = options;
-  const el = document.createElement('div');
-  el.className = 'agent-history-options';
-  const details = document.createElement('details');
-  details.className = 'agent-history-management';
-  const legend = document.createElement('summary');
-  const label = document.createElement('label');
-  const toggle = document.createElement('input');
-  toggle.type = 'checkbox';
-  toggle.className = 'agent-history-save';
-  const saveText = document.createElement('span');
-  label.append(toggle, saveText);
-  const status = document.createElement('p');
-  status.className = 'agent-history-status';
-  status.setAttribute('role', 'status');
-  const actions = document.createElement('div');
-  actions.className = 'agent-history-actions';
+  const legend = View('summary').build();
+  const toggle = InputBuilder().attr('type', 'checkbox').class('agent-history-save').build();
+  const saveText = Span().build();
+  const label = Label().children(toggle, saveText).build();
+  const status = View('p').class('agent-history-status').attr('role', 'status').build();
   const actionLabels = new Map<HTMLButtonElement, HTMLSpanElement>();
   const button = (className: string, path?: string): HTMLButtonElement => {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = className;
+    const item = ButtonBuilder().attr('type', 'button').class(className).build();
     if (path) {
-      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      icon.setAttribute('viewBox', '0 0 24 24');
-      icon.setAttribute('width', '18');
-      icon.setAttribute('height', '18');
-      icon.setAttribute('fill', 'none');
-      icon.setAttribute('stroke', 'currentColor');
-      icon.setAttribute('stroke-width', '1.6');
-      icon.setAttribute('stroke-linecap', 'round');
-      icon.setAttribute('stroke-linejoin', 'round');
-      icon.setAttribute('aria-hidden', 'true');
-      icon.setAttribute('focusable', 'false');
-      icon.innerHTML = `<path d="${path}"/>`;
-      const text = document.createElement('span');
-      text.className = 'agent-history-action-label';
+      const icon = Svg('svg')
+        .attr('viewBox', '0 0 24 24')
+        .attr('width', '18')
+        .attr('height', '18')
+        .attr('fill', 'none')
+        .attr('stroke', 'currentColor')
+        .attr('stroke-width', '1.6')
+        .attr('stroke-linecap', 'round')
+        .attr('stroke-linejoin', 'round')
+        .attr('aria-hidden', 'true')
+        .attr('focusable', 'false')
+        .children(Svg('path').attr('d', path).build())
+        .build();
+      const text = Span().class('agent-history-action-label').build();
       item.append(icon, text);
       actionLabels.set(item, text);
     }
@@ -73,19 +60,23 @@ export function createHistoryControls(options: HistoryControlsOptions) {
   const labelAction = (item: HTMLButtonElement, key: keyof I18nMessages) => {
     actionLabels.get(item)!.textContent = t(key);
   };
-  actions.append(
-    Div().class('agent-history-transfer-actions').children(restore, recover, legacy, exported).build(),
-    Div().class('agent-history-danger-actions').children(remove, clear).build(),
-  );
-  const confirmation = document.createElement('div');
-  confirmation.className = 'agent-history-confirmation';
-  confirmation.hidden = true;
-  const question = document.createElement('span');
+  const actions = Div()
+    .class('agent-history-actions')
+    .children(
+      Div().class('agent-history-transfer-actions').children(restore, recover, legacy, exported).build(),
+      Div().class('agent-history-danger-actions').children(remove, clear).build(),
+    )
+    .build();
+  const question = Span().build();
   const confirm = button('agent-history-confirm');
   const cancel = button('agent-history-cancel');
-  confirmation.append(question, confirm, cancel);
-  details.append(legend, label, status, actions);
-  el.append(details, confirmation);
+  const confirmation = Div().class('agent-history-confirmation').children(question, confirm, cancel).build();
+  confirmation.hidden = true;
+  const details = View('details')
+    .class('agent-history-management')
+    .children(legend, label, status, actions)
+    .build() as HTMLDetailsElement;
+  const el = Div().class('agent-history-options').children(details, confirmation).build();
   let busy = 0;
   let requestedSaving: boolean | undefined;
   let failure: keyof I18nMessages | undefined;
