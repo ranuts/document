@@ -1,3 +1,4 @@
+import { ButtonBuilder, Div, View } from '@alixex/ranview';
 import { validatePayload, payloadText, type ArtifactPayload } from '../artifacts/payload';
 import { artifactFilename, exportPayload, type ArtifactExportFormat } from '../artifacts/export';
 export interface ArtifactPresentationLabels {
@@ -18,10 +19,8 @@ export function createArtifactPresentation(
   initial?: ArtifactPayload,
   title: () => string = () => 'artifact',
 ) {
-  const el = document.createElement('div');
-  el.className = 'agent-artifact-presentation';
-  const preview = document.createElement('div');
-  preview.className = 'agent-artifact-data-preview';
+  const el = Div().class('agent-artifact-presentation').build();
+  const preview = Div().class('agent-artifact-data-preview').build();
   const abort = new AbortController();
   const kind = initial?.kind ?? 'text';
   let page = 0;
@@ -39,30 +38,33 @@ export function createArtifactPresentation(
     const data = payload();
     if (data.kind === 'table') {
       page = Math.min(page, Math.max(0, Math.ceil(data.rows.length / 10) - 1));
-      const table = document.createElement('table');
-      const head = document.createElement('tr');
+      const head = View('tr').build();
       for (const [columnIndex, column] of data.columns.entries()) {
-        const cell = document.createElement('th');
-        cell.append(
-          field(column, `${labels.preview} · ${columnIndex + 1}`, (value) => {
-            data.columns[columnIndex] = value;
-            commit(data);
-          }),
+        head.append(
+          View('th')
+            .children(
+              field(column, `${labels.preview} · ${columnIndex + 1}`, (value) => {
+                data.columns[columnIndex] = value;
+                commit(data);
+              }),
+            )
+            .build(),
         );
-        head.append(cell);
       }
-      table.append(head);
+      const table = View('table').children(head).build();
       for (const [rowIndex, row] of data.rows.slice(page * 10, page * 10 + 10).entries()) {
-        const tr = document.createElement('tr');
+        const tr = View('tr').build();
         for (const [columnIndex, value] of row.entries()) {
-          const td = document.createElement('td');
-          td.append(
-            field(value, `${data.columns[columnIndex]} · ${page * 10 + rowIndex + 1}`, (value) => {
-              data.rows[page * 10 + rowIndex][columnIndex] = value;
-              commit(data);
-            }),
+          tr.append(
+            View('td')
+              .children(
+                field(value, `${data.columns[columnIndex]} · ${page * 10 + rowIndex + 1}`, (value) => {
+                  data.rows[page * 10 + rowIndex][columnIndex] = value;
+                  commit(data);
+                }),
+              )
+              .build(),
           );
-          tr.append(td);
         }
         table.append(tr);
       }
@@ -93,12 +95,13 @@ export function createArtifactPresentation(
     }
   }
   function field(value: string, label: string, change: (value: string) => void) {
-    const input = document.createElement('textarea');
-    input.className = 'agent-artifact-cell';
+    const input = View('textarea')
+      .class('agent-artifact-cell')
+      .attr('aria-label', label)
+      .build() as HTMLTextAreaElement;
     input.rows = Math.min(4, Math.max(1, Math.ceil(value.length / 60), value.split('\n').length));
     input.disabled = disabled;
     input.value = value;
-    input.setAttribute('aria-label', label);
     input.maxLength = 16384;
     input.addEventListener('input', () => change(input.value));
     return input;
@@ -108,9 +111,7 @@ export function createArtifactPresentation(
       [labels.previous, -1],
       [labels.next, 1],
     ] as const) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = label;
+      const button = ButtonBuilder().attr('type', 'button').text(label).build();
       button.dataset.unavailable = String(page + step < 0 || page + step >= count);
       button.disabled = disabled || button.dataset.unavailable === 'true';
       button.addEventListener('click', () => {
@@ -121,17 +122,12 @@ export function createArtifactPresentation(
     }
     preview.append(document.createTextNode(` ${page + 1} / ${count}`));
   }
-  const disclosure = document.createElement('details'),
-    summary = document.createElement('summary');
-  summary.textContent = labels.export;
-  const hint = document.createElement('p');
-  hint.textContent = labels.structuredHint;
-  disclosure.append(summary);
+  const summary = View('summary').text(labels.export).build();
+  const hint = View('p').text(labels.structuredHint).build();
+  const disclosure = View('details').children(summary).build();
   if (kind !== 'text') disclosure.append(hint);
   for (const format of ['txt', 'md', 'csv', 'json'] as ArtifactExportFormat[]) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = format.toUpperCase();
+    const button = ButtonBuilder().attr('type', 'button').text(format.toUpperCase()).build();
     button.hidden = format === 'csv' && kind !== 'table';
     button.disabled = disabled;
     button.addEventListener('click', () => {
@@ -147,9 +143,7 @@ export function createArtifactPresentation(
                   : 'text/plain;charset=utf-8',
           }),
         );
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = artifactFilename(title(), format);
+        const a = View('a').attr('href', url).attr('download', artifactFilename(title(), format)).build();
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch {

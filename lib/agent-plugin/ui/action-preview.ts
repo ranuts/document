@@ -50,14 +50,14 @@ export class ActionPreview {
   private readonly editButton = View('r-button').attr('type', 'text').class('agent-plan-edit').build();
   private readonly refineButton = View('r-button').attr('type', 'text').class('agent-plan-refine').build();
   private readonly locateButton = View('r-button').attr('type', 'text').class('agent-plan-locate').build();
-  private readonly draft = document.createElement('textarea');
+  private readonly draft = View('textarea').class('agent-plan-draft').build() as HTMLTextAreaElement;
   private readonly saveButton = View('r-button').attr('type', 'primary').class('agent-plan-save').build();
   private readonly discardButton = View('r-button').attr('type', 'text').class('agent-plan-discard').build();
   private readonly editor = Div().class('agent-plan-editor').build();
   private readonly comparison = Div().class('agent-plan-comparison').build();
   private readonly secondary = View('details').class('agent-plan-secondary').build() as HTMLDetailsElement;
   private readonly secondarySummary = View('summary').build();
-  private readonly record = document.createElement('details');
+  private readonly record = View('details').build() as HTMLDetailsElement;
   private action: PreviewAction | null = null;
   private settled = false;
   private refining = false;
@@ -77,7 +77,6 @@ export class ActionPreview {
       onApplyStop?(): void;
     } = {},
   ) {
-    this.draft.className = 'agent-plan-draft';
     this.draft.maxLength = 8000;
     this.editor.hidden = true;
     this.editor.append(
@@ -434,61 +433,54 @@ export class ActionPreview {
     this.comparison.setAttribute('aria-label', t('agentViewChanges'));
     if (!review) return;
     if (review.kind === 'cells') {
-      const table = document.createElement('table');
-      const caption = document.createElement('caption');
-      caption.textContent = t('agentCellImpact').replace('{count}', String(review.total));
-      table.append(caption);
+      const table = View('table')
+        .children(
+          View('caption')
+            .text(t('agentCellImpact').replace('{count}', String(review.total)))
+            .build(),
+        )
+        .build() as HTMLTableElement;
       const head = table.createTHead().insertRow();
       for (const text of [t('agentReviewCell'), t('agentPlanBefore'), t('agentPlanAfter')]) {
-        const th = document.createElement('th');
-        th.scope = 'col';
-        th.textContent = text;
-        head.append(th);
+        head.append(View('th').attr('scope', 'col').text(text).build());
       }
       const body = table.createTBody();
       for (const change of review.rows) {
         const row = body.insertRow();
-        const th = document.createElement('th');
-        th.scope = 'row';
-        th.textContent = change.address;
-        row.append(th);
+        row.append(View('th').attr('scope', 'row').text(change.address).build());
         const before = row.insertCell();
         before.textContent = `${t(change.formula ? 'agentCalculatedValue' : 'agentReviewValue')}: ${change.before || t('agentEmptyCell')}`;
         if (change.formula) {
-          const formula = document.createElement('code');
-          formula.textContent = `${t('agentReviewFormula')}: ${change.formula}`;
-          before.append(document.createElement('br'), formula);
+          before.append(
+            View('br').build(),
+            View('code')
+              .text(`${t('agentReviewFormula')}: ${change.formula}`)
+              .build(),
+          );
         }
         row.insertCell().textContent = `${t('agentReviewValue')}: ${change.after || t('agentEmptyCell')}`;
       }
       this.comparison.append(table);
       if (review.sampled) {
-        const note = document.createElement('p');
-        note.textContent = t('agentReviewSample');
-        this.comparison.append(note);
+        this.comparison.append(View('p').text(t('agentReviewSample')).build());
       }
       this.content.hidden = this.afterLabel.hidden = true;
       this.before.parentElement!.hidden = true;
     } else {
       const diff = textDifference(review.before.slice(0, 8000), review.after.slice(0, 8000));
-      const pre = document.createElement('pre');
-      pre.className = 'agent-plan-diff';
+      const pre = View('pre').class('agent-plan-diff').build();
       pre.append(document.createTextNode(diff.prefix));
       for (const [tag, value, label] of [
         ['del', diff.removed, t('agentRemoved')],
         ['ins', diff.added, t('agentAdded')],
       ]) {
         if (!value) continue;
-        const mark = document.createElement(tag);
-        mark.append(document.createTextNode(`${label}: ${value}`));
-        pre.append(mark);
+        pre.append(View(tag).text(`${label}: ${value}`).build());
       }
       pre.append(document.createTextNode(diff.suffix));
       this.comparison.append(pre);
       if (review.before.length > 8000 || review.after.length > 8000) {
-        const note = document.createElement('p');
-        note.textContent = t('agentReviewSample');
-        this.comparison.append(note);
+        this.comparison.append(View('p').text(t('agentReviewSample')).build());
       }
       // Additions retain a separate selection anchor; they never imply deletion.
       if (review.anchor) this.before.textContent = review.anchor.slice(0, 8000);
@@ -645,19 +637,13 @@ export class ActionPreview {
     this.el.querySelector<HTMLElement>('.agent-plan-primary-buttons')!.hidden = true;
     this.editor.hidden = true;
     this.editor.querySelector<HTMLElement>('.agent-plan-buttons')!.hidden = true;
-    this.record.replaceChildren();
-    const summary = document.createElement('summary');
-    summary.textContent = t('agentViewChanges');
-    this.record.append(summary);
+    this.record.replaceChildren(View('summary').text(t('agentViewChanges')).build());
     this.receiptLocate.hidden = state !== 'verified' || !this.action?.locate;
     this.receiptUndo.hidden = state !== 'verified' || !this.action?.undo;
     this.receiptActions.hidden = this.receiptUndo.hidden && this.receiptLocate.hidden;
     if (state === 'verified' && this.receiptUndo.hidden) this.status.textContent = t('agentChangeVerified');
     if (state === 'verified') {
-      const undo = document.createElement('p');
-      undo.className = 'agent-plan-undo';
-      undo.textContent = t('agentUndoInEditor');
-      this.record.append(undo);
+      this.record.append(View('p').class('agent-plan-undo').text(t('agentUndoInEditor')).build());
       if (this.action?.plan.tool === 'create_slide') {
         const result = this.action.result as { added?: number; page?: number } | undefined;
         if (result?.added) this.status.textContent = t('agentSlidesAdded', { count: result.added });
@@ -672,20 +658,23 @@ export class ActionPreview {
       comparison.hidden = false;
       this.record.append(comparison);
       if (this.action?.review?.kind === 'text' && this.action.review.anchor) {
-        const anchor = document.createElement('p');
-        anchor.textContent = `${t('agentSelectionAnchor')}: ${this.action.review.anchor.slice(0, 8000)}`;
-        this.record.append(anchor);
+        this.record.append(
+          View('p')
+            .text(`${t('agentSelectionAnchor')}: ${this.action.review.anchor.slice(0, 8000)}`)
+            .build(),
+        );
       }
     } else {
       for (const [label, value] of [
         [t('agentPlanBefore'), this.before.textContent],
         [t('agentPlanAfter'), this.content.textContent],
       ]) {
-        const heading = document.createElement('p');
-        heading.textContent = label;
-        const pre = document.createElement('pre');
-        pre.textContent = value;
-        this.record.append(heading, pre);
+        this.record.append(
+          View('p').text(label).build(),
+          View('pre')
+            .text(value ?? '')
+            .build(),
+        );
       }
     }
     this.record.hidden = false;
