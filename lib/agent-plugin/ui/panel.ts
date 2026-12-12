@@ -117,6 +117,8 @@ import { createPanelSettingsView } from './settings-view';
 import { generateDocumentDraft } from './document-draft';
 import { listCachedGGUF, rememberModelSource, rememberedModelSources } from '@ranuts/agent-core/llm/model-cache';
 import { compactSelect, createPanelDisableControl, createPanelHistoryChrome, extractModelName } from './panel-chrome';
+import { syncPanelRuntimeStatus, syncWriteDestinationBanner } from './panel-status';
+import { applyPanelReply, waitForPanelToolReview } from './panel-review';
 
 /**
  * Singleton handle to the live panel, so external triggers (the AI button
@@ -760,79 +762,28 @@ export function createAgentPanel(
   const waitForToolReview = (
     action: DocumentToolAction,
     signal?: AbortSignal,
-  ): Promise<ReviewOutcome<DocumentToolAction>> => {
-    const generation = controllerGeneration;
-    const conversation = conversationRevision;
-    const originStorage = historyStorage;
-    const originSession = conversations.activeId;
-    return new Promise((resolve, reject) => {
-      chat.setActivity('reviewing');
-      const card = createPreview();
-      preview = card;
-      if (requestQueue?.activeId) reviewOwners.set(card, requestQueue.activeId);
-      previews.add(card);
-      const abortReview = () => card.invalidate();
-      let settled = false;
-      const settle = (outcome: import('./action-preview').ReviewOutcome) => {
-        if (settled) return;
-        settled = true;
-        signal?.removeEventListener('abort', abortReview);
-        if (
-          !(outcome.action instanceof DocumentToolAction) ||
-          generation !== controllerGeneration ||
-          conversation !== conversationRevision
-        ) {
-          reject(new Error(t('agentPlanExpired')));
-          return;
-        }
-        chat.setActivity('responding');
-        resolve({ ...outcome, action: outcome.action });
-      };
-      // Refinement ends this execution attempt while retaining the unexecuted suggestion.
-      card.show(
-        action,
-        (outcome, appliedAction) => {
-          if (
-            !settled ||
-            outcome !== 'verified' ||
-            generation !== controllerGeneration ||
-            conversation !== conversationRevision ||
-            !(appliedAction instanceof DocumentToolAction)
-          )
-            return;
-          const id = crypto.randomUUID();
-          const feedback: LLMMessage[] = [
-            {
-              role: 'assistant',
-              content: [
-                { type: 'tool_use', id, name: appliedAction.plan.tool, input: { ...appliedAction.plan.input } },
-              ],
-            },
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'tool_result',
-                  toolUseId: id,
-                  content: JSON.stringify({ status: 'verified', result: appliedAction.result }),
-                },
-              ],
-            },
-          ];
-          if (controller && conversations.activeId === originSession) controller.recordExternalMessages(feedback);
-          else originStorage.save([...originStorage.load(), ...feedback]);
+  ): Promise<ReviewOutcome<DocumentToolAction>> =>
+    waitForPanelToolReview(
+      {
+        getGeneration: () => controllerGeneration,
+        getConversationRevision: () => conversationRevision,
+        getHistoryStorage: () => historyStorage,
+        getActiveSessionId: () => conversations.activeId,
+        getActiveQueueId: () => requestQueue?.activeId,
+        getController: () => controller,
+        setActivity: (activity) => chat.setActivity(activity),
+        createPreview,
+        registerPreview: (card, ownerId) => {
+          preview = card;
+          if (ownerId) reviewOwners.set(card, ownerId);
+          previews.add(card);
         },
-        () => {
-          settle({ status: 'cancelled', action });
-          selectRefinement(card);
-        },
-        settle,
-      );
-      signal?.addEventListener('abort', abortReview, { once: true });
-      if (signal?.aborted) abortReview();
-      chat.appendContent(card.el);
-    });
-  };
+        selectRefinement,
+        appendContent: (el) => chat.appendContent(el),
+      },
+      action,
+      signal,
+    );
   const clearQuote = () => {
     quotedSelection = '';
     quoteText.textContent = '';
@@ -966,44 +917,15 @@ export function createAgentPanel(
   const useEndpointForChat = routing.useEndpointForChat;
   const resolveRoute = routing.writingRoute;
   const syncWriteDestination = (): void => {
-    writeDestination.hidden = false;
-    if (writingSelect.value === 'chat' || writingSelect.value === 'tools') {
-      const endpoint = useEndpointForChat();
-      const ready = endpoint || !!webllmProvider?.isReady();
-      const where =
-        endpoint && configuration.endpointSettings.kind !== 'loopback'
-          ? 'agentWriteDestinationRemote'
-          : 'agentWriteDestinationDevice';
-      const unavailable =
-        endpointConnection.current?.isReady() &&
-        configuration.endpointSettings.kind !== 'loopback' &&
-        navigator.onLine === false;
-      writeDestination.hidden = !ready && !unavailable;
-      writeDestination.textContent = `${t('agentWriteDestinationTitle')}: ${t(ready ? where : unavailable ? 'agentWriteDestinationOfflineUnavailable' : 'agentWriteNeedsDestination')}`;
-      return;
-    }
-    let route: WritingRoute | null = null;
-    try {
-      route = resolveRoute();
-    } catch {
-      route = null;
-    }
-    const title = t('agentWriteDestinationTitle');
-    const offlineNote = navigator.onLine === false ? ` · ${t('agentEndpointOfflineHint')}` : '';
-    if (!route || route.kind === 'blocked') {
-      // "not configured" would be false when a cloud endpoint is configured but
-      // cannot be used right now; say what is actually configured.
-      const configured = endpointConnection.current?.isReady()
-        ? configuredEndpoint(configuration.endpointSettings)
-        : null;
-      writeDestination.hidden = !configured;
-      if (configured && configured.kind !== 'loopback')
-        writeDestination.textContent = `${title}: ${t('agentWriteDestinationOfflineUnavailable')} · ${configured.model}`;
-      else writeDestination.textContent = `${title}: ${t('agentWriteNeedsDestination')}${offlineNote}`;
-      return;
-    }
-    const where = route.dataPath === 'device' ? t('agentWriteDestinationDevice') : t('agentWriteDestinationRemote');
-    writeDestination.textContent = `${title}: ${where}${offlineNote}`;
+    syncWriteDestinationBanner({
+      writeDestination,
+      writingMode: writingSelect.value,
+      useEndpointForChat: useEndpointForChat(),
+      localReady: !!webllmProvider?.isReady(),
+      endpointReady: !!endpointConnection.current?.isReady(),
+      endpointSettings: configuration.endpointSettings,
+      resolveRoute,
+    });
   };
   const syncEndpointForm = (status = ''): void => {
     const kind = endpointKindValue();
@@ -1113,98 +1035,43 @@ export function createAgentPanel(
   syncEndpointForm();
   const modelName = extractModelName;
   function syncRuntimeStatus(): void {
-    syncOfflineSettings();
-    const offline = navigator.onLine === false;
-    const availableLocalCache = currentProvider() === 'webllm' && cachedLocalModel;
-    const localReady = !!webllmProvider?.isReady();
-    const release = settings.querySelector<HTMLElement>('.agent-release-memory');
-    if (release) release.hidden = !localReady;
-    for (const button of [loadBtn, ggufLoad]) {
-      button.textContent = t(modelLoading ? 'agentPreparing' : localReady ? 'agentModelInUse' : 'agentLoadModel');
-      button.toggleAttribute('disabled', modelLoading || localReady || !enabled || cacheBusy);
-      button.hidden =
-        modelLoading ||
-        (offline && (button === loadBtn ? !availableLocalCache || localReady : !ggufFiles.files?.length || localReady));
-    }
-    const ready = localReady || useEndpointForChat();
-    let reason = ready ? '' : t('agentPrepareRequired');
-    if (!enabled) reason = t('agentOffNote');
-    else if (runtimeCleanupFailed) reason = t('agentModelCleanupFailed');
-    else if (runtimeCleanup) reason = t('agentModelReleasing');
-    else if (cacheBusy) reason = t('agentCacheBusy');
-    else if (endpointConnection.pending) reason = t('agentEndpointConnecting');
-    else if (modelLoading) reason = t('agentPreparing');
-    else if (!ready && offline) reason = t('agentOfflineFeaturesHint');
-    else if (!ready && selectedSource === 'service' && endpointStatus.textContent) reason = endpointStatus.textContent;
-    let writingBlocked = false;
-    if (needsWritingSetup(chat.getInput() || pendingWritingText())) {
-      try {
-        const route = resolveRoute();
-        if (route.kind === 'blocked') {
-          writingBlocked = true;
-          reason = t(
-            route.reason === 'offline-needs-device-destination'
-              ? 'agentWritingOfflineNeedsDevice'
-              : 'agentWritingNeedsLocalService',
-          );
-        }
-      } catch {
-        reason = t('agentPrepareRequired');
-      }
-    }
-    readinessText.textContent = reason;
-    // The runtime row already announces loading and offers cancellation.
-    readiness.hidden = !reason || modelLoading;
-    const waiting = modelLoading || !!endpointConnection.pending || !!runtimeCleanup || cacheBusy;
-    const endpoint = configuredEndpoint(configuration.endpointSettings);
-    const canReconnect = !!(
-      endpoint &&
-      (!offline || endpoint.kind === 'loopback') &&
-      (!isCloudEndpointKind(endpoint.kind) || getEndpointKey(endpointKeySlot(endpoint.kind)))
-    );
-    prepareAction.textContent =
-      ready && !writingBlocked
-        ? ''
-        : t(
-            writingBlocked
-              ? 'agentSettings'
-              : selectedSource === 'service' && canReconnect
-                ? 'agentReconnectService'
-                : selectedSource === 'local' &&
-                    (hasConfiguration || availableLocalCache) &&
-                    (!offline || availableLocalCache || !!ggufFiles.files?.length)
-                  ? availableLocalCache
-                    ? 'agentResumeModel'
-                    : 'agentLoadModel'
-                  : 'agentSettings',
-          );
-    prepareAction.hidden =
-      (ready && !writingBlocked) ||
-      !enabled ||
-      waiting ||
-      runtimeCleanupFailed ||
-      (!!chat.getInput().trim() && !writingBlocked);
-    chat.refreshSendAvailability();
-    loadingStatus.textContent = modelLoading
-      ? [
-          t('agentPreparing'),
-          t('agentUseDevice'),
-          loadingFraction === undefined ? '' : `${Math.round(loadingFraction * 100)}%`,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : webllmProvider?.isReady()
-        ? t('agentUseDevice')
-        : '';
-    syncWriteDestination();
-    runtimeRow.hidden = !loadingStatus.textContent || (panel.dataset.view === 'settings' && !modelLoading);
-    note.hidden =
-      selectedSource !== 'local' ||
-      (modelLoading && panel.dataset.view === 'settings') ||
-      (offline && !availableLocalCache && !localReady && !ggufFiles.files?.length);
-    loadProgress.hidden = !modelLoading;
-    if (loadingFraction === undefined) loadProgress.removeAttribute('value');
-    else loadProgress.value = loadingFraction;
+    syncPanelRuntimeStatus({
+      panel,
+      settings,
+      loadBtn,
+      ggufLoad,
+      ggufFiles,
+      endpointStatus,
+      readiness,
+      readinessText,
+      prepareAction,
+      loadingStatus,
+      runtimeRow,
+      note,
+      loadProgress,
+      enabled,
+      cacheBusy,
+      modelLoading,
+      loadingFraction,
+      runtimeCleanup: !!runtimeCleanup,
+      runtimeCleanupFailed,
+      endpointPending: !!endpointConnection.pending,
+      hasConfiguration,
+      cachedLocalModel,
+      currentProvider: currentProvider(),
+      selectedSource,
+      localReady: !!webllmProvider?.isReady(),
+      useEndpointForChat: useEndpointForChat(),
+      endpointSettings: configuration.endpointSettings,
+      inputText: chat.getInput(),
+      pendingWritingText: pendingWritingText(),
+      needsWritingSetup,
+      resolveRoute,
+      hasEndpointKey: (kind) => !!getEndpointKey(endpointKeySlot(kind)),
+      syncOfflineSettings,
+      refreshSendAvailability: () => chat.refreshSendAvailability(),
+      syncWriteDestination,
+    });
   }
   const updateLoadProgress = (fraction?: number): void => {
     loadingFraction =
@@ -1593,57 +1460,25 @@ export function createAgentPanel(
 
   let writingReply = false;
   let replyAbort: AbortController | null = null;
-  const applyReply = async (text: string): Promise<'verified' | 'sent' | 'retry' | 'failed'> => {
-    if (!enabled || writingReply) return 'retry';
-    const revision = conversationRevision;
-    const generation = controllerGeneration;
-    const bindingRevision = providerBindingRevision;
-    const release = requestQueue?.acquireApplication(conversations.activeId);
-    if (!release) {
-      appendTurn({ role: 'status', text: t('agentApplyBusy') });
-      return 'retry';
-    }
-    const abort = new AbortController();
-    const owns = () =>
-      revision === conversationRevision &&
-      generation === controllerGeneration &&
-      bindingRevision === providerBindingRevision;
-    let attempted = false;
-    let applicationStatus: 'success' | 'failed' | 'stopped' = 'failed';
-    let action: DocumentToolAction | undefined;
-    writingReply = true;
-    try {
-      const target = captureDocumentToolTarget();
-      if (target.context.kind !== 'word') throw new Error(t('agentWordOnly'));
-      invalidatePlans();
-      action = new DocumentToolAction(target, {
-        tool: 'insert_text',
-        input: { text, format: 'markdown' },
-        readOnly: false,
-      });
-      attempted = true;
-      replyAbort = abort;
-      const outcome = await action.apply(abort.signal);
-      abort.signal.throwIfAborted();
-      if (!owns()) return 'failed';
-      applicationStatus = outcome === 'verified' ? 'success' : 'failed';
-      if (outcome === 'sent') appendTurn({ role: 'tool', text: t('agentPlanApplied') });
-      return outcome;
-    } catch (error) {
-      if (abort.signal.aborted) applicationStatus = 'stopped';
-      if (owns())
-        appendTurn({
-          role: abort.signal.aborted ? 'status' : 'error',
-          text: abort.signal.aborted ? t('agentStopped') : attempted ? t('agentPlanUnverified') : displayError(error),
-        });
-      return attempted ? 'failed' : 'retry';
-    } finally {
-      action?.dispose();
-      writingReply = false;
-      if (replyAbort === abort) replyAbort = null;
-      release(applicationStatus);
-    }
-  };
+  const applyReply = (text: string): Promise<'verified' | 'sent' | 'retry' | 'failed'> =>
+    applyPanelReply(
+      {
+        isEnabled: () => enabled,
+        isWritingReply: () => writingReply,
+        setWritingReply: (writing) => {
+          writingReply = writing;
+        },
+        setReplyAbort: (abort) => {
+          replyAbort = abort;
+        },
+        getReplyAbort: () => replyAbort,
+        getVersionToken: () => `${conversationRevision}:${controllerGeneration}:${providerBindingRevision}`,
+        acquireApplication: () => requestQueue?.acquireApplication(conversations.activeId),
+        invalidatePlans,
+        appendTurn,
+      },
+      text,
+    );
 
   const pendingQueue = createRequestQueueControls({
     queue: () => requestQueue,
