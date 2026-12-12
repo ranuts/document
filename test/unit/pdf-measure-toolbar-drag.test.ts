@@ -29,7 +29,7 @@ describe('PDF measurement toolbar docking and dragging', () => {
     const ctrl = createPdfMeasureOverlay();
     ctrl.open();
 
-    const styleText = document.getElementById('pdf-measure-overlay-styles')?.textContent ?? '';
+    const styleText = readFileSync(resolve(__dirname, '../../styles/pdf-measure.css'), 'utf8');
     expect(styleText).toMatch(/\.pdf-measure-bar\s*\{[^}]*bottom:\s*46px/);
     expect(styleText).not.toMatch(/\.pdf-measure-bar\s*\{[^}]*top:\s*64px/);
 
@@ -112,7 +112,7 @@ describe('PDF measurement toolbar docking and dragging', () => {
     const ctrl = createPdfMeasureOverlay();
     ctrl.open();
 
-    const styleText = document.getElementById('pdf-measure-overlay-styles')?.textContent ?? '';
+    const styleText = readFileSync(resolve(__dirname, '../../styles/pdf-measure.css'), 'utf8');
     const tokensCss = readFileSync(resolve(__dirname, '../../public/ran-tokens.css'), 'utf8');
     const defined = new Set(Array.from(tokensCss.matchAll(/(--ran-[a-z0-9-]+)\s*:/g), (m) => m[1]));
     const referenced = new Set(Array.from(styleText.matchAll(/var\(\s*(--ran-[a-z0-9-]+)/g), (m) => m[1]));
@@ -121,6 +121,7 @@ describe('PDF measurement toolbar docking and dragging', () => {
     for (const token of referenced) {
       expect(defined.has(token), `Undefined ranui token in PDF measurement overlay: ${token}`).toBe(true);
     }
+    expect(styleText).toMatch(/\.pdf-measure-cal-apply\s*\{[^}]*color:\s*var\(--ran-color-primary-text/);
 
     ctrl.dispose();
   });
