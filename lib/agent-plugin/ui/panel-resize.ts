@@ -1,14 +1,16 @@
+import { Div } from '@alixex/ranview';
 import { t } from '@ranuts/shared/i18n';
 /** A captured pointer plus a temporary shield prevents the editor iframe stealing drags. */
 export function mountPanelResize(panel: HTMLElement): () => void {
-  const handle = document.createElement('div');
-  handle.className = 'agent-panel-resizer';
-  handle.tabIndex = 0;
-  handle.setAttribute('role', 'separator');
+  const handle = Div()
+    .class('agent-panel-resizer')
+    .attr('tabindex', '0')
+    .attr('role', 'separator')
+    .attr('aria-orientation', 'vertical')
+    .build();
   const label = () => handle.setAttribute('aria-label', t('agentResizePanel'));
   label();
   window.addEventListener('languagechange', label);
-  handle.setAttribute('aria-orientation', 'vertical');
   panel.prepend(handle);
   let preferred = 432;
   try {
@@ -49,8 +51,7 @@ export function mountPanelResize(panel: HTMLElement): () => void {
     if (pointer !== undefined || event.button !== 0 || window.innerWidth <= 480) return;
     event.preventDefault();
     pointer = event.pointerId;
-    shield = document.createElement('div');
-    shield.className = 'agent-panel-resize-shield';
+    shield = Div().class('agent-panel-resize-shield').build();
     document.body.append(shield);
     document.body.classList.add('agent-panel-resizing');
     handle.setPointerCapture(event.pointerId);
