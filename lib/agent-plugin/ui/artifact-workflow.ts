@@ -1,3 +1,4 @@
+import { ButtonBuilder, Div, InputBuilder, View } from '@alixex/ranview';
 import { validatePayload, payloadText } from '../artifacts/payload';
 import type { LLMProvider } from '@ranuts/agent-core/llm/types';
 import { isCompletedResponse } from '@ranuts/agent-core/llm/completion';
@@ -137,42 +138,36 @@ export function createArtifactWorkflow(options: {
   let scopeSnapshot: ArtifactDraftBinding | undefined;
   let cancelRequest: (() => void) | undefined;
   let proposal: { draft: ArtifactDraftBinding; text: string; current(): boolean } | undefined;
-  const el = document.createElement('div');
-  el.className = 'agent-artifact-workflow';
-  const makeButton = (key: keyof ArtifactWorkflowLabels, action: () => void) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.action = key;
-    button.textContent = labels[key] ?? '';
-    button.addEventListener('click', action);
-    return button;
-  };
-  const form = document.createElement('form');
-  form.id = `artifact-refine-${crypto.randomUUID()}`;
+  const el = Div().class('agent-artifact-workflow').build();
+  const makeButton = (key: keyof ArtifactWorkflowLabels, action: () => void) =>
+    ButtonBuilder()
+      .attr('type', 'button')
+      .attr('data-action', key)
+      .text(labels[key] ?? '')
+      .on('click', action)
+      .build();
+  const form = View<HTMLFormElement>('form').id(`artifact-refine-${crypto.randomUUID()}`).build();
   form.hidden = true;
-  const scope = document.createElement('p');
-  scope.className = 'agent-artifact-scope';
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.maxLength = 4000;
-  input.placeholder = labels.instruction;
-  input.setAttribute('aria-label', labels.instruction);
-  input.addEventListener('compositionstart', () => {
-    composing = true;
-  });
-  input.addEventListener('compositionend', () => {
-    composing = false;
-  });
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && (composing || event.isComposing || event.keyCode === 229)) event.preventDefault();
-  });
-  const note = document.createElement('p');
-  note.setAttribute('role', 'status');
-  const preview = document.createElement('div');
-  preview.className = 'agent-artifact-revision';
+  const scope = View('p').class('agent-artifact-scope').build();
+  const input = InputBuilder()
+    .attr('type', 'text')
+    .attr('maxlength', '4000')
+    .attr('placeholder', labels.instruction)
+    .attr('aria-label', labels.instruction)
+    .on('compositionstart', () => {
+      composing = true;
+    })
+    .on('compositionend', () => {
+      composing = false;
+    })
+    .on('keydown', (event) => {
+      if (event.key === 'Enter' && (composing || event.isComposing || event.keyCode === 229)) event.preventDefault();
+    })
+    .build();
+  const note = View('p').attr('role', 'status').build();
+  const preview = Div().class('agent-artifact-revision').build();
   preview.hidden = true;
-  const diff = document.createElement('p');
-  diff.className = 'agent-artifact-diff';
+  const diff = View('p').class('agent-artifact-diff').build();
   const accept = makeButton('accept', () => {
     void (async () => {
       if (!proposal) return;
@@ -193,7 +188,7 @@ export function createArtifactWorkflow(options: {
     })();
   });
   const reject = makeButton('reject', () => invalidate(''));
-  const partial = document.createElement('p');
+  const partial = View('p').build();
   partial.hidden = true;
   const showFull = makeButton('showFull', () => {
     if (proposal) {
@@ -205,10 +200,12 @@ export function createArtifactWorkflow(options: {
   function renderDiff(before: string, after: string, full = false) {
     const change = textDifference(before, after);
     const clipped = !full && before.length + after.length > 8000;
-    const removed = document.createElement('del');
-    removed.textContent = clipped ? change.removed.slice(0, 2400) : change.removed;
-    const added = document.createElement('ins');
-    added.textContent = clipped ? change.added.slice(0, 2400) : change.added;
+    const removed = View('del')
+      .text(clipped ? change.removed.slice(0, 2400) : change.removed)
+      .build();
+    const added = View('ins')
+      .text(clipped ? change.added.slice(0, 2400) : change.added)
+      .build();
     diff.replaceChildren(
       clipped ? change.prefix.slice(-1200) : change.prefix,
       removed,

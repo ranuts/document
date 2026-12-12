@@ -1,4 +1,5 @@
 import 'ranui/popover';
+import { ButtonBuilder, Div, Span, View } from '@alixex/ranview';
 import { getLanguage, t } from '@ranuts/shared/i18n';
 import type { ChatView } from '@ranuts/chat-ui';
 interface Recognition {
@@ -22,19 +23,12 @@ type SpeechComposer = Pick<
 export function mountSpeechInput(chat: SpeechComposer, allowed: () => boolean) {
   const host = window as unknown as { SpeechRecognition?: Constructor; webkitSpeechRecognition?: Constructor };
   const Constructor = host.SpeechRecognition ?? host.webkitSpeechRecognition;
-  const root = document.createElement('div');
-  root.className = 'agent-speech';
-  const mic = document.createElement('button');
-  mic.type = 'button';
-  mic.className = 'agent-speech-mic';
+  const mic = ButtonBuilder().attr('type', 'button').class('agent-speech-mic').build();
   const microphoneIcon =
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 10v2a6 6 0 0 0 12 0v-2M12 18v3M8 21h8"/></svg>';
   const stopIcon =
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
   mic.innerHTML = microphoneIcon + stopIcon;
-  const language = document.createElement('r-select') as HTMLElement & { value: string; disabled: boolean };
-  language.className = 'agent-speech-language';
-  language.setAttribute('placement', 'top');
   const languages = [
     ['zh-CN', '中文'],
     ['en-US', 'English'],
@@ -44,43 +38,33 @@ export function mountSpeechInput(chat: SpeechComposer, allowed: () => boolean) {
     ['es-ES', 'Español'],
     ['pt-BR', 'Português'],
   ];
-  for (const [value, label] of languages) {
-    const option = document.createElement('r-option');
-    option.setAttribute('value', value);
-    option.textContent = label;
-    language.append(option);
-  }
+  const language = View('r-select')
+    .class('agent-speech-language')
+    .attr('placement', 'top')
+    .children(...languages.map(([value, label]) => View('r-option').attr('value', value).text(label).build()))
+    .build() as HTMLElement & { value: string; disabled: boolean };
   const locale = () => languages.find(([code]) => code.startsWith(getLanguage().split('-')[0]))?.[0] ?? 'en-US';
   language.value = locale();
-  const hint = document.createElement('p');
-  hint.className = 'agent-speech-hint';
-  const status = document.createElement('span');
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-  const feedback = document.createElement('div');
-  feedback.className = 'agent-speech-feedback';
-  feedback.id = 'agent-speech-feedback';
+  const hint = View('p').class('agent-speech-hint').build();
+  const status = Span().attr('role', 'status').attr('aria-live', 'polite').build();
+  const feedback = Div().class('agent-speech-feedback').id('agent-speech-feedback').children(status).build();
   mic.setAttribute('aria-describedby', feedback.id);
-  const cancel = document.createElement('button');
-  cancel.type = 'button';
-  cancel.className = 'agent-speech-cancel';
+  const cancel = ButtonBuilder().attr('type', 'button').class('agent-speech-cancel').build();
   cancel.innerHTML =
     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>';
-  const privacy = document.createElement('r-popover') as HTMLElement & { popoverContent?: HTMLElement };
-  privacy.className = 'agent-speech-privacy';
-  privacy.setAttribute('trigger', 'click');
-  privacy.setAttribute('placement', 'top-end');
-  privacy.tabIndex = -1;
-  const privacyToggle = document.createElement('button');
-  privacyToggle.type = 'button';
-  const privacyContent = document.createElement('r-content');
-  privacyContent.append(hint);
+  const privacyToggle = ButtonBuilder().attr('type', 'button').build();
   privacyToggle.innerHTML =
     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg>';
-  privacy.append(privacyToggle, privacyContent);
-  feedback.append(status);
+  const privacyContent = View('r-content').children(hint).build();
+  const privacy = View('r-popover')
+    .class('agent-speech-privacy')
+    .attr('trigger', 'click')
+    .attr('placement', 'top-end')
+    .attr('tabindex', '-1')
+    .children(privacyToggle, privacyContent)
+    .build() as HTMLElement & { popoverContent?: HTMLElement };
   // Every state shares one toolbar; disclosures must not resize the draft.
-  root.append(mic, language, feedback, cancel, privacy);
+  const root = Div().class('agent-speech').children(mic, language, feedback, cancel, privacy).build();
   chat.actionsEl.append(root);
   let disclosed = false;
   let notice = '';
