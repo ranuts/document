@@ -1,4 +1,5 @@
-import { t } from '@ranuts/shared/i18n';
+import { getLanguage, t } from '@ranuts/shared/i18n';
+import type { ChatViewLabels } from '@ranuts/chat-ui';
 import type { SourcesLabels } from './sources-view';
 export function sourcesLabels(): SourcesLabels {
   return {
@@ -97,5 +98,41 @@ export function artifactWorkflowLabels(): ArtifactWorkflowLabels {
     accepted: t('agentArtifactRevisionAccepted'),
     stop: t('agentStop'),
     stopped: t('agentStopped'),
+  };
+}
+
+export function chatViewLabels(useWritingHint: boolean): ChatViewLabels {
+  return {
+    saveMessage: t('agentArtifactSaveResult'),
+    savingMessage: t('agentResultSaving'),
+    savedMessage: t('agentResultSaved'),
+    saveFailed: t('agentResultSaveFailed'),
+    conversation: t('agentTitle'),
+    send: t('agentSend'),
+    queue: t('agentQueueAction'),
+    stop: t('agentStop'),
+    stopping: t('agentStopping'),
+    placeholder: t(useWritingHint ? 'agentWritingHint' : 'agentComposeHint'),
+    empty: t('agentWelcome'),
+    copy: t('agentCopy'),
+    copied: t('agentCopied'),
+    copyFailed: t('agentCopyFailed'),
+    restore: t('agentRestoreRequest'),
+    documentDraft: t('agentDocumentDraft'),
+    incomplete: t('agentIncompleteResponse'),
+    loadEarlier: t('agentLoadEarlierMessages'),
+    expandMessage: t('agentShowFullMessage'),
+    waiting: t('agentWaiting'),
+    routing: t('agentRoutingRequest'),
+    elapsed: (seconds) => t('agentWaitElapsed', { seconds: new Intl.NumberFormat(getLanguage()).format(seconds) }),
+    reading: t('agentReadingContent'),
+    planning: t('agentPreparingTask'),
+    reviewing: t('agentPlanReady'),
+    scrollLatest: t('agentScrollLatest'),
+    applyMessage: t('agentWriteReply'),
+    applyTip: t('agentWriteReplyTip'),
+    applying: t('agentWritingReply'),
+    applied: t('agentReplyWritten'),
+    checkDocument: t('agentCheckDocument'),
   };
 }
