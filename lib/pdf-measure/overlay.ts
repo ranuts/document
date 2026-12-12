@@ -1,5 +1,7 @@
 import 'ranui/select';
-import { ICONS, ensureStyles } from './styles';
+import '../../styles/pdf-measure.css';
+import { ButtonBuilder, Div, InputBuilder, Span, Svg, View } from '@alixex/ranview';
+import { ICONS } from './styles';
 import { markDocumentDirty } from '../unsaved-guard';
 import { getReadonlyMode } from '../onlyoffice/readonly';
 import { t } from '@ranuts/shared/i18n';
@@ -58,16 +60,15 @@ export interface PdfMeasureOverlayController {
   dispose(): void;
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 function svgEl<K extends keyof SVGElementTagNameMap>(
   tag: K,
   attrs: Record<string, string | number>,
   text?: string,
 ): SVGElementTagNameMap[K] {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-  if (text !== undefined) el.textContent = text;
-  return el;
+  const builder = Svg(tag);
+  for (const [k, v] of Object.entries(attrs)) builder.attr(k, String(v));
+  if (text !== undefined) builder.text(text);
+  return builder.build() as unknown as SVGElementTagNameMap[K];
 }
 
 function createRanSelect(
@@ -76,17 +77,12 @@ function createRanSelect(
   options: Array<{ value: string; label: string }>,
   initialValue: string,
 ): RanSelectEl {
-  const sel = document.createElement('r-select') as RanSelectEl;
-  sel.className = `pdf-measure-rselect ${className}`;
-  sel.setAttribute('aria-label', ariaLabel);
-  sel.setAttribute('value', initialValue);
-  for (const opt of options) {
-    const o = document.createElement('r-option');
-    o.setAttribute('value', opt.value);
-    o.textContent = opt.label;
-    sel.append(o);
-  }
-  return sel;
+  return View('r-select')
+    .class(`pdf-measure-rselect ${className}`)
+    .attr('aria-label', ariaLabel)
+    .attr('value', initialValue)
+    .children(...options.map((opt) => View('r-option').attr('value', opt.value).text(opt.label).build()))
+    .build() as RanSelectEl;
 }
 
 function distancePointToSegment(p: MeasurePoint, a: MeasurePoint, b: MeasurePoint): number {
@@ -99,8 +95,6 @@ function distancePointToSegment(p: MeasurePoint, a: MeasurePoint, b: MeasurePoin
 }
 
 export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => void): PdfMeasureOverlayController {
-  ensureStyles();
-
   let opened = false;
   let disposed = false;
   let mode: MeasureToolMode = 'distance';
@@ -231,29 +225,19 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     }
   });
 
-  const root = document.createElement('div');
-  root.className = 'pdf-measure-root';
+  const root = Div().class('pdf-measure-root').build();
   root.hidden = true;
 
-  const stage = document.createElement('div');
-  stage.className = 'pdf-measure-stage';
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'pdf-measure-svg');
+  const svg = Svg('svg').attr('class', 'pdf-measure-svg').build() as unknown as SVGSVGElement;
+  const stage = Div().class('pdf-measure-stage').build();
   stage.append(svg);
 
-  const bar = document.createElement('div');
-  bar.className = 'pdf-measure-bar';
-  bar.tabIndex = -1;
-  bar.setAttribute('role', 'toolbar');
-
-  const segGroup = document.createElement('div');
-  segGroup.className = 'pdf-measure-seg';
-
   const mkSegBtn = (modeKey: MeasureToolMode, icon: string) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pdf-measure-seg-btn';
-    b.dataset.measureMode = modeKey;
+    const b = ButtonBuilder()
+      .attr('type', 'button')
+      .class('pdf-measure-seg-btn')
+      .attr('data-measure-mode', modeKey)
+      .build();
     b.innerHTML = `${icon}<span></span>`;
     return b;
   };
@@ -262,16 +246,10 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   const btnArea = mkSegBtn('area', ICONS.area);
   const btnAngle = mkSegBtn('angle', ICONS.angle);
   const btnCalibrate = mkSegBtn('calibrate', ICONS.calibrate);
-  segGroup.append(btnDistance, btnArea, btnAngle, btnCalibrate);
+  const segGroup = Div().class('pdf-measure-seg').children(btnDistance, btnArea, btnAngle, btnCalibrate).build();
 
-  const btnSnap = document.createElement('button');
-  btnSnap.type = 'button';
-  btnSnap.className = 'pdf-measure-snap';
-  btnSnap.setAttribute('aria-pressed', 'true');
+  const btnSnap = ButtonBuilder().attr('type', 'button').class('pdf-measure-snap').attr('aria-pressed', 'true').build();
   btnSnap.innerHTML = `${ICONS.snap}<span></span>`;
-
-  const selectsWrap = document.createElement('div');
-  selectsWrap.className = 'pdf-measure-selects';
 
   const ratioSelect = createRanSelect(
     'is-ratio',
@@ -289,19 +267,12 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     MEASURE_UNITS.map((u) => ({ value: u, label: u })),
     scale.unit,
   );
-  selectsWrap.append(ratioSelect, unitSelect);
+  const selectsWrap = Div().class('pdf-measure-selects').children(ratioSelect, unitSelect).build();
 
-  const readout = document.createElement('button');
-  readout.type = 'button';
-  readout.className = 'pdf-measure-readout';
-
-  const actionsWrap = document.createElement('div');
-  actionsWrap.className = 'pdf-measure-actions';
+  const readout = ButtonBuilder().attr('type', 'button').class('pdf-measure-readout').build();
 
   const mkGhostIcon = (icon: string) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pdf-measure-ghost';
+    const b = ButtonBuilder().attr('type', 'button').class('pdf-measure-ghost').build();
     b.innerHTML = icon;
     return b;
   };
@@ -309,23 +280,22 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   const btnUndo = mkGhostIcon(ICONS.undo);
   const btnClear = mkGhostIcon(ICONS.clear);
   const btnCopy = mkGhostIcon(ICONS.copy);
-  actionsWrap.append(btnUndo, btnClear, btnCopy);
+  const actionsWrap = Div().class('pdf-measure-actions').children(btnUndo, btnClear, btnCopy).build();
 
-  const btnClose = document.createElement('button');
-  btnClose.type = 'button';
-  btnClose.className = 'pdf-measure-done';
+  const btnClose = ButtonBuilder().attr('type', 'button').class('pdf-measure-done').build();
 
-  const sep1 = document.createElement('span');
-  sep1.className = 'pdf-measure-sep';
-  const sep2 = document.createElement('span');
-  sep2.className = 'pdf-measure-sep';
+  const sep1 = Span().class('pdf-measure-sep').build();
+  const sep2 = Span().class('pdf-measure-sep').build();
 
-  const grip = document.createElement('div');
-  grip.className = 'pdf-measure-grip';
-  grip.setAttribute('role', 'presentation');
+  const grip = Div().class('pdf-measure-grip').attr('role', 'presentation').build();
   grip.innerHTML = ICONS.grip;
 
-  bar.append(grip, segGroup, btnSnap, selectsWrap, sep1, readout, sep2, actionsWrap, btnClose);
+  const bar = Div()
+    .class('pdf-measure-bar')
+    .attr('tabindex', '-1')
+    .attr('role', 'toolbar')
+    .children(grip, segGroup, btnSnap, selectsWrap, sep1, readout, sep2, actionsWrap, btnClose)
+    .build();
 
   const BAR_EDGE_MARGIN = 8;
   let barCustomPos: { left: number; top: number } | null = null;
@@ -440,21 +410,16 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   });
 
   // Floating calibration popover positioned below toolbar so the toolbar never jumps in width.
-  const calPop = document.createElement('div');
-  calPop.className = 'pdf-measure-cal-pop';
-  const calLabel = document.createElement('span');
-  calLabel.className = 'pdf-measure-cal-label';
-  const calInput = document.createElement('input');
-  calInput.type = 'number';
-  calInput.min = '0.0001';
-  calInput.step = 'any';
-  calInput.className = 'pdf-measure-input';
-  const calUnitTag = document.createElement('span');
-  calUnitTag.className = 'pdf-measure-cal-label';
-  const calApply = document.createElement('button');
-  calApply.type = 'button';
-  calApply.className = 'pdf-measure-cal-apply';
-  calPop.append(calLabel, calInput, calUnitTag, calApply);
+  const calLabel = Span().class('pdf-measure-cal-label').build();
+  const calInput = InputBuilder()
+    .attr('type', 'number')
+    .attr('min', '0.0001')
+    .attr('step', 'any')
+    .class('pdf-measure-input')
+    .build();
+  const calUnitTag = Span().class('pdf-measure-cal-label').build();
+  const calApply = ButtonBuilder().attr('type', 'button').class('pdf-measure-cal-apply').build();
+  const calPop = Div().class('pdf-measure-cal-pop').children(calLabel, calInput, calUnitTag, calApply).build();
 
   const syncLabels = () => {
     bar.setAttribute('aria-label', t('pdfMeasureToolbarLabel'));
@@ -502,14 +467,14 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   };
   syncLabels();
 
-  const loupe = document.createElement('canvas');
-  loupe.className = 'pdf-measure-loupe';
-  loupe.width = 112;
-  loupe.height = 112;
+  const loupe = View('canvas')
+    .class('pdf-measure-loupe')
+    .attr('width', '112')
+    .attr('height', '112')
+    .build() as HTMLCanvasElement;
   const loupeCtx = loupe.getContext('2d');
 
-  const hint = document.createElement('div');
-  hint.className = 'pdf-measure-hint';
+  const hint = Div().class('pdf-measure-hint').build();
 
   root.append(stage, loupe, bar, calPop, hint);
 
