@@ -19,7 +19,6 @@ import { readReceipt } from './read-receipt';
 import type { ReviewOutcome } from '../review-outcome';
 import { generateReadAnswer } from '../document-read-answer';
 import type { DocumentAgentToolOptions } from '../document-agent-tools';
-import { prepareAssistantOffline } from '../../assistant-offline';
 import { mountSpeechInput } from './speech-input';
 /**
  * Assistant sidebar product orchestration over {@link AgentChatController}.
@@ -53,13 +52,12 @@ import { agentTools } from '../tools';
 import { parseDirectDocumentIntent } from '../direct-intent';
 import { captureDocumentContext, resolveContextCommand } from '../document-context';
 import type { LLMMessage } from '@ranuts/agent-core/llm/types';
-import { DEFAULT_CPU_MODEL_URL, LocalInferenceProvider } from '@ranuts/agent-core/llm/local';
+import { LocalInferenceProvider } from '@ranuts/agent-core/llm/local';
 import { isModelCached, WEBLLM_MODELS } from '@ranuts/agent-core/llm/webllm';
 import type { LocalLLMProvider } from '@ranuts/agent-core/llm/types';
-import { modelSourceIdentity, type ModelSelection } from '@ranuts/agent-core/llm/model-source';
+import type { ModelSelection } from '@ranuts/agent-core/llm/model-source';
 import { resolveTaskModel, type ModelTask } from '@ranuts/agent-core/llm/task-model';
 import type { WritingRoute } from '@ranuts/agent-core/llm/writing-route';
-import { DEFAULT_LOOPBACK_ENDPOINT, createEndpointProvider } from '@ranuts/agent-core/llm/endpoint';
 import { getEndpointKey } from '@ranuts/agent-core/llm/keys';
 import {
   ENDPOINT_SETTINGS_KEY,
@@ -107,7 +105,7 @@ import { RequestScopePolicy, snapshotComposerContext } from './request-scope';
 import { createComposerSelection } from './composer-selection';
 import { captureRequestContext, serializeRequestContext } from './request-context';
 import { classifyRequest, resolveRequestIntent, safeChatIntent } from './request-intent';
-import { createDocumentControllerBindings, createNativeDocumentRequest } from './controller-bindings';
+import { createNativeDocumentRequest } from './controller-bindings';
 import { EndpointConnection } from './endpoint-lifecycle';
 import { createModelConfigurationForm, rememberedModelUrl } from './model-configuration-form';
 import { prepareDirectDocumentRequest } from './direct-document-request';
@@ -115,10 +113,12 @@ import { createRequestRouting } from './request-routing';
 import { createPanelWorkspace, type PanelWorkspaceView } from './panel-workspace';
 import { createPanelSettingsView } from './settings-view';
 import { generateDocumentDraft } from './document-draft';
-import { listCachedGGUF, rememberModelSource, rememberedModelSources } from '@ranuts/agent-core/llm/model-cache';
-import { compactSelect, createPanelDisableControl, createPanelHistoryChrome, extractModelName } from './panel-chrome';
+import { listCachedGGUF } from '@ranuts/agent-core/llm/model-cache';
+import { compactSelect, createPanelDisableControl, createPanelHistoryChrome } from './panel-chrome';
 import { syncPanelRuntimeStatus, syncWriteDestinationBanner } from './panel-status';
 import { applyPanelReply, waitForPanelToolReview } from './panel-review';
+import { createPanelEndpointLifecycle } from './panel-endpoint';
+import { buildPanelController, loadPanelModel } from './panel-runtime';
 
 /**
  * Singleton handle to the live panel, so external triggers (the AI button
@@ -927,113 +927,37 @@ export function createAgentPanel(
       resolveRoute,
     });
   };
-  const syncEndpointForm = (status = ''): void => {
-    const kind = endpointKindValue();
-    const cloud = isCloudEndpointKind(kind);
-    endpointBaseUrl.hidden = kind === 'anthropic' || kind === 'gemini';
-    endpointKey.hidden = !cloud;
-    endpointStatus.textContent = endpointConnection.current?.isReady()
-      ? t(cloud ? 'agentEndpointConfigured' : 'agentEndpointConnected')
-      : status;
-    endpointConnect.textContent = endpointConnection.current ? t('agentEndpointDisconnect') : t('agentEndpointConnect');
-    endpointConnect.hidden =
-      navigator.onLine === false && cloud && !endpointConnection.current && !endpointConnection.pending;
-    syncRuntimeStatus();
-  };
-  const disconnectEndpoint = (): void => {
-    invalidateRequestBindings();
-    if (controllerKind.startsWith('endpoint:')) {
-      controller?.dispose();
-      controller = null;
-      chat.setRunning(false);
-    }
-    invalidatePlans();
-    endpointConnection.disconnect();
-    syncEndpointForm();
-  };
-  const connectEndpoint = async (): Promise<void> => {
-    if (!enabled) return;
-    if (endpointConnection.current || endpointConnection.pending) {
-      disconnectEndpoint();
-      return;
-    }
-    const kind = endpointKindValue();
-    if (!endpointModel.value.trim()) {
-      endpointStatus.textContent = t('agentEndpointModelRequired');
-      return;
-    }
-    if (kind === 'openai-compatible' && !endpointBaseUrl.value.trim()) {
-      endpointStatus.textContent = t('agentEndpointUrlRequired');
-      return;
-    }
-    if (isCloudEndpointKind(kind) && !endpointKey.value.trim()) {
-      const slot = endpointKeySlot(kind);
-      if (!slot || !getEndpointKey(slot)) {
-        // A cloud endpoint without a key is not "failed", it is incomplete.
-        endpointStatus.textContent = t('agentEndpointKeyRequired');
-        return;
-      }
-    }
-    invalidateRequestBindings();
-    const attempt = endpointConnection.revision + 1;
-    endpointStatus.textContent = t('agentEndpointConnecting');
-    let failure = '';
-    try {
-      rememberEndpoint();
-      const endpoint = configuredEndpoint(configuration.endpointSettings);
-      if (!endpoint) throw new Error('Incomplete writing endpoint');
-      const stored = isCloudEndpointKind(kind) ? getEndpointKey(endpointKeySlot(kind)) : undefined;
-      const connected = await endpointConnection.connect(() =>
-        createEndpointProvider(endpoint, endpointKey.value.trim() || stored),
-      );
-      if (!connected) return;
+  const { syncEndpointForm, disconnectEndpoint, connectEndpoint } = createPanelEndpointLifecycle({
+    endpointConnection,
+    endpointKind,
+    endpointBaseUrl,
+    endpointModel,
+    endpointKey,
+    endpointConnect,
+    endpointStatus,
+    localWritingConsent,
+    writePreference,
+    note,
+    endpointKindValue,
+    endpointKeySlot,
+    getEndpointSettings: () => configuration.endpointSettings,
+    isEnabled: () => enabled,
+    onConfigured: () => {
       hasConfiguration = true;
-    } catch (error) {
-      if (endpointConnection.revision > attempt + 1) return;
-      disconnectEndpoint();
-      const guidance = displayError(error);
-      failure = guidance === t('agentRequestFailed') ? t('agentEndpointFailed') : guidance;
-      note.textContent = failure;
-    }
-    syncEndpointForm(failure);
-    syncRuntimeStatus();
-  };
-  endpointConnect.addEventListener('click', () => void connectEndpoint());
-  // A field that defines the destination invalidates the connected provider.
-  // Without this the panel would report the new destination while requests still
-  // went to the old one -- including a different origin, and the old key.
-  endpointBaseUrl.addEventListener('change', () => {
-    // A different address is a different service, so the old secret does not
-    // travel to the new origin with it.
-    disconnectEndpoint();
-    endpointKey.value = '';
-    rememberEndpoint();
-    syncEndpointForm();
+    },
+    invalidateRequestBindings,
+    invalidatePlans,
+    disposeEndpointController: () => {
+      if (controllerKind.startsWith('endpoint:')) {
+        controller?.dispose();
+        controller = null;
+        chat.setRunning(false);
+      }
+    },
+    rememberEndpoint,
+    loadStoredKeyIntoForm,
+    syncRuntimeStatus,
   });
-  for (const input of [endpointModel, endpointKey])
-    input.addEventListener('change', () => {
-      // Store what was typed first: disconnecting re-renders the form.
-      rememberEndpoint();
-      disconnectEndpoint();
-    });
-  // These two do not define where the text goes, so they keep the connection.
-  for (const input of [localWritingConsent, writePreference])
-    input.addEventListener('change', () => {
-      invalidateRequestBindings();
-      rememberEndpoint();
-      syncEndpointForm();
-    });
-  endpointKind.addEventListener('change', () => {
-    // A different kind is a different destination: never keep the old provider.
-    disconnectEndpoint();
-    endpointBaseUrl.value = endpointKindValue() === 'loopback' ? DEFAULT_LOOPBACK_ENDPOINT : '';
-    loadStoredKeyIntoForm();
-    rememberEndpoint();
-    syncEndpointForm();
-  });
-  loadStoredKeyIntoForm();
-  syncEndpointForm();
-  const modelName = extractModelName;
   function syncRuntimeStatus(): void {
     syncPanelRuntimeStatus({
       panel,
@@ -1255,208 +1179,123 @@ export function createAgentPanel(
     });
   };
   const buildController = (localOnly = false): AgentChatController | null => {
-    if (runtimeCleanup) return null;
-    const id = currentProvider();
-    const generation = controllerGeneration;
-    const conversation = conversationRevision;
-    const isCurrent = () => generation === controllerGeneration && conversation === conversationRevision;
-    const emit = (turn: ChatTurn): void => {
-      if (isCurrent()) appendTurn(turn);
+    const state = {
+      get controller() {
+        return controller;
+      },
+      set controller(next) {
+        controller = next;
+      },
+      get controllerKind() {
+        return controllerKind;
+      },
+      set controllerKind(next) {
+        controllerKind = next;
+      },
+      get webllmProvider() {
+        return webllmProvider;
+      },
+      set webllmProvider(next) {
+        webllmProvider = next;
+      },
+      get localProviderKey() {
+        return localProviderKey;
+      },
+      set localProviderKey(next) {
+        localProviderKey = next;
+      },
+      get localProviderModel() {
+        return localProviderModel;
+      },
+      set localProviderModel(next) {
+        localProviderModel = next;
+      },
+      get loadingBackend() {
+        return loadingBackend;
+      },
+      set loadingBackend(next) {
+        loadingBackend = next;
+      },
     };
-    const options = createDocumentControllerBindings({
-      base: { ...controllerOptions, storage: historyStorage },
-      isCurrent,
+    return buildPanelController({
+      state,
+      localOnly,
+      hasRuntimeCleanup: Boolean(runtimeCleanup),
+      currentProvider,
+      getControllerGeneration: () => controllerGeneration,
+      getConversationRevision: () => conversationRevision,
+      isModelLoading: () => modelLoading,
+      proposalMode,
+      useEndpointForChat,
+      endpointConnection,
+      controllerOptions,
+      historyStorage,
+      generationOptions,
+      ggufUrl,
+      ggufFiles,
+      ggufCpu,
+      note,
+      loadingStatus,
+      selectedLocalModel,
+      localSource,
       appendTurn,
+      updateFileProgress,
+      updateLoadProgress,
+      syncRuntimeStatus,
+      syncSidebar,
     });
-    if (
-      !localOnly &&
-      (!proposalMode || endpointConnection.current?.toolCallingMode === 'native') &&
-      useEndpointForChat() &&
-      endpointConnection.current
-    ) {
-      const kind = `endpoint:${endpointConnection.revision}`;
-      if (!controller || controllerKind !== kind) {
-        controller?.dispose();
-        controller = new AgentChatController(endpointConnection.current, emit, { ...options, tools: {} });
-        controllerKind = kind;
-      }
-      return controller;
-    }
-    if (id === 'wllama') {
-      if (!controller || controllerKind !== 'wllama') {
-        controller?.dispose();
-        localProviderKey = 'wllama';
-        webllmProvider ??= new WllamaProvider({
-          prepareRuntimeAssets: prepareAssistantOffline,
-          generation: generationOptions,
-          modelUrl: ggufUrl.value.trim(),
-          modelFiles: Array.from(ggufFiles.files ?? []),
-          cpuOnly: ggufCpu.checked,
-          onProgress: ({ loaded, total }) => {
-            if (generation !== controllerGeneration || !modelLoading) return;
-            note.textContent = `${(loaded / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`;
-            updateFileProgress(loaded, total);
-          },
-        });
-        controller = new AgentChatController(webllmProvider, emit, options);
-        controllerKind = 'wllama';
-      }
-      return controller;
-    }
-    if (id === 'webllm') {
-      const model = { id: selectedLocalModel(), ...localSource() };
-      const kind = `webllm:${modelSourceIdentity(model.id, model)}`;
-      if (!controller || controllerKind !== kind) {
-        // Local writing candidates use text generation; the app owns any future
-        // preview/apply workflow instead of exposing native model tools.
-        controller?.dispose();
-        if (!webllmProvider || localProviderKey !== kind) {
-          localProviderKey = kind;
-          localProviderModel = model;
-          webllmProvider = new LocalInferenceProvider({
-            prepareRuntimeAssets: prepareAssistantOffline,
-            generation: generationOptions,
-            webllm: {
-              model: model.id,
-              modelUrl: model.modelUrl,
-              modelLibUrl: model.modelLibUrl,
-              chatOnly: true,
-              onUnavailable: () => {
-                if (generation !== controllerGeneration || modelLoading) return;
-                syncRuntimeStatus();
-                note.textContent = t('agentLoadModel');
-                syncSidebar();
-              },
-              onProgress: (p) => {
-                if (
-                  generation === controllerGeneration &&
-                  modelLoading &&
-                  currentProvider() === 'webllm' &&
-                  loadingBackend !== 'wllama'
-                ) {
-                  note.textContent = p.text;
-                  updateLoadProgress(p.progress);
-                }
-              },
-            },
-            wllama: {
-              modelUrl: ggufUrl.value.trim() || undefined,
-              onProgress: ({ loaded, total }) => {
-                if (generation === controllerGeneration && modelLoading && loadingBackend !== 'webllm') {
-                  note.textContent = `${(loaded / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`;
-                  updateFileProgress(loaded, total);
-                }
-              },
-            },
-            onBackend: (backend) => {
-              if (generation === controllerGeneration && modelLoading) {
-                loadingBackend = backend;
-                note.textContent = t('agentPreparing');
-                loadingStatus.title =
-                  backend === 'wllama'
-                    ? modelName(ggufUrl.value.trim() || DEFAULT_CPU_MODEL_URL)
-                    : selectedLocalModel();
-                updateLoadProgress();
-              }
-            },
-          });
-        }
-        controller = new AgentChatController(webllmProvider, emit, options);
-        controllerKind = kind;
-      }
-      return controller;
-    }
-    return null;
   };
 
   // Load (download + warm) the selected WebLLM model. Used by the Load button and
   // only triggered by a deliberate preparation action.
-  const loadModel = async (): Promise<void> => {
-    if (
-      !enabled ||
-      cacheBusy ||
-      modelLoading ||
-      webllmProvider?.isReady() ||
-      planning ||
-      controller?.isRunning() ||
-      replyAbort
-    )
-      return;
-    const actionFocused = document.activeElement === loadBtn || document.activeElement === ggufLoad;
-    const generation = controllerGeneration;
-    let loading: typeof webllmProvider = null;
-    modelLoading = true;
-    loadingBackend = currentProvider() === 'wllama' ? 'wllama' : undefined;
-    chat.refreshSendAvailability();
-    syncSidebar();
-    loadingFraction = undefined;
-    syncRuntimeStatus();
-    note.textContent = t('agentPreparing');
-    loadAttempt++;
-    loadBtn.setAttribute('disabled', '');
-    ggufLoad.setAttribute('disabled', '');
-    ggufStop.hidden = currentProvider() !== 'wllama';
-    loadStop.hidden = currentProvider() !== 'webllm';
-    if (actionFocused) (currentProvider() === 'wllama' ? ggufStop : loadStop).focus();
-    try {
-      if (runtimeCleanup) await runtimeCleanup;
-      if (generation !== controllerGeneration) return;
-      buildController(true);
-      loading = webllmProvider;
-      if (!loading) return;
-      await loading.preload();
-      if (loading === webllmProvider && generation === controllerGeneration) {
-        note.textContent = t('agentModelLoaded');
+  const loadModel = (): Promise<void> =>
+    loadPanelModel({
+      canStart: () =>
+        enabled &&
+        !cacheBusy &&
+        !modelLoading &&
+        !webllmProvider?.isReady() &&
+        !planning &&
+        !controller?.isRunning() &&
+        !replyAbort,
+      getControllerGeneration: () => controllerGeneration,
+      getRuntimeCleanup: () => runtimeCleanup,
+      hasRuntimeCleanupFailed: () => runtimeCleanupFailed,
+      getWebllmProvider: () => webllmProvider,
+      getLocalProviderModel: () => localProviderModel,
+      currentProvider,
+      loadBtn,
+      ggufLoad,
+      loadStop,
+      ggufStop,
+      localModelId,
+      modelSelect,
+      cacheList,
+      note,
+      setModelLoading: (loading) => {
+        modelLoading = loading;
+      },
+      setLoadingBackend: (backend) => {
+        loadingBackend = backend;
+      },
+      clearLoadingFraction: () => {
+        loadingFraction = undefined;
+      },
+      incrementLoadAttempt: () => {
+        loadAttempt++;
+      },
+      onConfigured: () => {
         hasConfiguration = true;
-        if (currentProvider() === 'webllm' && !localModelId.value.trim())
-          localStorageSetItem('agent-local-preset', modelSelect.value);
-        if (currentProvider() === 'webllm' && localProviderModel) {
-          const model = localProviderModel;
-          const remembered = rememberedModelSources().find(
-            (item) => modelSourceIdentity(item.id, item) === modelSourceIdentity(model.id, model),
-          );
-          rememberModelSource({
-            ...model,
-            label: remembered?.label ?? WEBLLM_MODELS.find((item) => item.id === model.id)?.label ?? model.id,
-          });
-        }
-        syncSidebar();
-        if (currentProvider() === 'webllm' || cacheList.open) void refreshCache();
-      }
-    } catch (error) {
-      if (generation === controllerGeneration && loading === webllmProvider) {
-        const invalidSource = error instanceof Error && error.name === 'ModelSourceError';
-        note.textContent = t(
-          runtimeCleanupFailed
-            ? 'agentModelCleanupFailed'
-            : invalidSource
-              ? 'agentModelSourceInvalid'
-              : 'agentModelLoadFailed',
-        );
-        appendTurn({
-          role: 'error',
-          text: runtimeCleanupFailed
-            ? t('agentModelCleanupFailed')
-            : invalidSource
-              ? t('agentModelSourceInvalid')
-              : (typeof error === 'object' &&
-                    error !== null &&
-                    'name' in error &&
-                    error.name === 'QuotaExceededError') ||
-                  String(error).includes('QuotaExceededError')
-                ? t('agentModelQuota')
-                : t('agentModelLoadFailed'),
-        });
-      }
-    } finally {
-      if (generation === controllerGeneration) {
-        modelLoading = false;
-        syncRuntimeStatus();
-        ggufStop.hidden = true;
-        loadStop.hidden = true;
-      }
-    }
-  };
+      },
+      refreshSendAvailability: () => chat.refreshSendAvailability(),
+      syncSidebar,
+      syncRuntimeStatus,
+      buildLocalController: () => {
+        buildController(true);
+      },
+      refreshCache,
+      appendTurn,
+    });
 
   let writingReply = false;
   let replyAbort: AbortController | null = null;
