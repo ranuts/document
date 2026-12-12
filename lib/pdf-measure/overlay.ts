@@ -2,6 +2,8 @@ import 'ranui/select';
 import '../../styles/pdf-measure.css';
 import { ButtonBuilder, Div, InputBuilder, Span, Svg, View } from '@alixex/ranview';
 import { ICONS } from './styles';
+import { drawShape, drawSnapMarker } from './renderer';
+import { createMeasureLoupe } from './loupe';
 import { markDocumentDirty } from '../unsaved-guard';
 import { getReadonlyMode } from '../onlyoffice/readonly';
 import { t } from '@ranuts/shared/i18n';
@@ -17,7 +19,6 @@ import {
   convertScaleUnit,
   createScaleFromRatio,
   distance2D,
-  distancePt,
   formatAngleDeg,
   formatAreaPt2,
   formatDistancePt,
@@ -29,7 +30,6 @@ import {
 import {
   type PdfViewportSnapshot,
   forwardWheelToEditor,
-  getPdfViewerCanvas,
   pagePtToStage,
   readPdfViewportSnapshot,
   stageToPagePt,
@@ -58,17 +58,6 @@ export interface PdfMeasureOverlayController {
   close(): void;
   isOpen(): boolean;
   dispose(): void;
-}
-
-function svgEl<K extends keyof SVGElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string | number>,
-  text?: string,
-): SVGElementTagNameMap[K] {
-  const builder = Svg(tag);
-  for (const [k, v] of Object.entries(attrs)) builder.attr(k, String(v));
-  if (text !== undefined) builder.text(text);
-  return builder.build() as unknown as SVGElementTagNameMap[K];
 }
 
 function createRanSelect(
@@ -467,16 +456,11 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
   };
   syncLabels();
 
-  const loupe = View('canvas')
-    .class('pdf-measure-loupe')
-    .attr('width', '112')
-    .attr('height', '112')
-    .build() as HTMLCanvasElement;
-  const loupeCtx = loupe.getContext('2d');
+  const loupe = createMeasureLoupe();
 
   const hint = Div().class('pdf-measure-hint').build();
 
-  root.append(stage, loupe, bar, calPop, hint);
+  root.append(stage, loupe.el, bar, calPop, hint);
 
   const syncStageBounds = (snap: PdfViewportSnapshot | null) => {
     const rect = snap?.stageRect ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
@@ -487,177 +471,6 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     svg.setAttribute('viewBox', `0 0 ${Math.max(1, rect.width)} ${Math.max(1, rect.height)}`);
   };
 
-  const drawPill = (x: number, y: number, text: string, bg = '#2563eb', fontSize = 11) => {
-    const padX = fontSize <= 10 ? 4 : 6;
-    const width = Math.max(34, text.length * (fontSize * 0.62) + padX * 2);
-    const height = fontSize <= 10 ? 17 : 20;
-    const g = svgEl('g', {});
-    g.append(
-      svgEl('rect', {
-        x: x - width / 2,
-        y: y - height / 2,
-        width,
-        height,
-        rx: 5,
-        fill: bg,
-        opacity: 0.94,
-      }),
-      svgEl(
-        'text',
-        {
-          x,
-          y: y + (fontSize <= 10 ? 3.5 : 4),
-          'text-anchor': 'middle',
-          fill: '#ffffff',
-          'font-size': fontSize,
-          'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-        },
-        text,
-      ),
-    );
-    svg.append(g);
-  };
-
-  const drawSegmentLengths = (
-    pagePts: readonly PagePoint[],
-    screenPts: readonly MeasurePoint[],
-    closed: boolean,
-    color: string,
-    centroid?: MeasurePoint,
-  ) => {
-    const count = closed ? pagePts.length : pagePts.length - 1;
-    for (let i = 0; i < count; i++) {
-      const next = (i + 1) % pagePts.length;
-      const sA = screenPts[i];
-      const sB = screenPts[next];
-      const segScreenLen = distance2D(sA, sB);
-      if (segScreenLen < 64) continue;
-      const mx = (sA.x + sB.x) / 2;
-      const my = (sA.y + sB.y) / 2;
-      let nx = -(sB.y - sA.y) / segScreenLen;
-      let ny = (sB.x - sA.x) / segScreenLen;
-      if (centroid && (mx - centroid.x) * nx + (my - centroid.y) * ny < 0) {
-        nx = -nx;
-        ny = -ny;
-      }
-      drawPill(mx + nx * 16, my + ny * 16, formatDistancePt(distancePt(pagePts[i], pagePts[next]), scale), color, 10);
-    }
-  };
-
-  const drawShape = (
-    kind: 'distance' | 'area' | 'angle' | 'calibrate',
-    pagePts: readonly PagePoint[],
-    snap: PdfViewportSnapshot,
-    isDraft: boolean,
-    isSelected = false,
-  ) => {
-    if (pagePts.length === 0) return;
-    if (snap.pages.length > 0 && !snap.pages.some((p) => p.pageIndex === pagePts[0].pageIndex)) return;
-    const pts = pagePts.map((p) => pagePtToStage(p, snap));
-    const color =
-      kind === 'calibrate' ? '#f59e0b' : kind === 'area' ? '#10b981' : kind === 'angle' ? '#a855f7' : '#3b82f6';
-    const strokeW = isSelected ? 3 : 2;
-
-    if (kind === 'area' && pts.length >= 3) {
-      svg.append(
-        svgEl('polygon', {
-          points: pts.map((p) => `${p.x},${p.y}`).join(' '),
-          fill: color,
-          'fill-opacity': isSelected ? 0.28 : isDraft ? 0.14 : 0.2,
-          stroke: color,
-          'stroke-width': strokeW,
-          'stroke-dasharray': isDraft ? '5 4' : 'none',
-        }),
-      );
-      const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-      const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-      drawSegmentLengths(pagePts, pts, true, 'rgba(17, 17, 19, 0.82)', { x: cx, y: cy });
-      drawPill(cx, cy, formatAreaPt2(polygonAreaPt2(pagePts), scale), '#059669');
-    } else if (kind === 'angle' && pts.length >= 2) {
-      svg.append(
-        svgEl('polyline', {
-          points: pts.map((p) => `${p.x},${p.y}`).join(' '),
-          fill: 'none',
-          stroke: color,
-          'stroke-width': strokeW,
-          'stroke-dasharray': isDraft ? '5 4' : 'none',
-        }),
-      );
-      if (pts.length >= 3) {
-        const deg = angleDegreesPt(pagePts[0], pagePts[1], pagePts[2]);
-        if (deg !== null) {
-          const v = pts[1];
-          const a1 = Math.atan2(pts[0].y - v.y, pts[0].x - v.x);
-          const a2 = Math.atan2(pts[2].y - v.y, pts[2].x - v.x);
-          const r = Math.min(26, distance2D(v, pts[0]) * 0.4, distance2D(v, pts[2]) * 0.4);
-          if (r > 6) {
-            let diff = a2 - a1;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            const sweep = diff >= 0 ? 1 : 0;
-            const sx = v.x + Math.cos(a1) * r;
-            const sy = v.y + Math.sin(a1) * r;
-            const ex = v.x + Math.cos(a2) * r;
-            const ey = v.y + Math.sin(a2) * r;
-            svg.append(
-              svgEl('path', {
-                d: `M ${sx} ${sy} A ${r} ${r} 0 0 ${sweep} ${ex} ${ey}`,
-                fill: 'none',
-                stroke: color,
-                'stroke-width': 1.5,
-              }),
-            );
-            const mid = a1 + diff / 2;
-            drawPill(v.x + Math.cos(mid) * (r + 22), v.y + Math.sin(mid) * (r + 22), formatAngleDeg(deg), '#7e22ce');
-          } else {
-            drawPill(v.x, v.y - 18, formatAngleDeg(deg), '#7e22ce');
-          }
-        }
-      }
-    } else if (pts.length >= 2) {
-      svg.append(
-        svgEl('polyline', {
-          points: pts.map((p) => `${p.x},${p.y}`).join(' '),
-          fill: 'none',
-          stroke: color,
-          'stroke-width': strokeW,
-          'stroke-dasharray': isDraft ? '5 4' : 'none',
-        }),
-      );
-      if (kind === 'calibrate') {
-        const midX = (pts[0].x + pts[1].x) / 2;
-        const midY = (pts[0].y + pts[1].y) / 2 - 14;
-        drawPill(midX, midY, `${distance2D(pts[0], pts[1]).toFixed(1)} px`, '#d97706');
-      } else {
-        if (pts.length > 2) {
-          drawSegmentLengths(pagePts, pts, false, 'rgba(17, 17, 19, 0.82)');
-        }
-        const last = pts[pts.length - 1];
-        const prev = pts[pts.length - 2];
-        const total = formatDistancePt(polylineLengthPt(pagePts), scale);
-        drawPill(
-          pts.length > 2 ? last.x : (prev.x + last.x) / 2,
-          (pts.length > 2 ? last.y : (prev.y + last.y) / 2) - 16,
-          pts.length > 2 ? `Total ${total}` : total,
-          '#2563eb',
-        );
-      }
-    }
-
-    for (const p of pts) {
-      svg.append(
-        svgEl('circle', {
-          cx: p.x,
-          cy: p.y,
-          r: isSelected ? 5 : 4,
-          fill: '#ffffff',
-          stroke: color,
-          'stroke-width': 2,
-        }),
-      );
-    }
-  };
-
   const render = () => {
     const snap = snapshot ?? readPdfViewportSnapshot();
     if (!snap) return;
@@ -666,42 +479,20 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
 
     for (let i = 0; i < completed.length; i++) {
       const item = completed[i];
-      drawShape(item.kind, item.points, snap, false, selectedIndex === i);
+      drawShape(svg, item.kind, item.points, snap, scale, false, selectedIndex === i);
     }
 
     if (pendingCalibration) {
-      drawShape('calibrate', pendingCalibration, snap, false);
+      drawShape(svg, 'calibrate', pendingCalibration, snap, scale, false);
     }
 
     const previewPts = cursorPoint && activePoints.length > 0 ? [...activePoints, cursorPoint] : activePoints;
     if (previewPts.length > 0) {
-      drawShape(mode, previewPts, snap, true);
+      drawShape(svg, mode, previewPts, snap, scale, true);
     }
 
     if (activeSnap) {
-      const sp = pagePtToStage(activeSnap, snap);
-      if (activeSnap.kind === 'endpoint') {
-        svg.append(
-          svgEl('rect', {
-            x: sp.x - 5,
-            y: sp.y - 5,
-            width: 10,
-            height: 10,
-            fill: 'rgba(6, 182, 212, 0.22)',
-            stroke: '#06b6d4',
-            'stroke-width': 2,
-          }),
-        );
-      } else {
-        svg.append(
-          svgEl('polygon', {
-            points: `${sp.x},${sp.y - 6} ${sp.x + 6},${sp.y} ${sp.x},${sp.y + 6} ${sp.x - 6},${sp.y}`,
-            fill: 'rgba(245, 158, 11, 0.22)',
-            stroke: '#f59e0b',
-            'stroke-width': 2,
-          }),
-        );
-      }
+      drawSnapMarker(svg, activeSnap, snap);
     }
 
     btnDistance.setAttribute('aria-pressed', String(mode === 'distance'));
@@ -824,78 +615,14 @@ export function createPdfMeasureOverlay(onVisibilityChange?: (open: boolean) => 
     return null;
   };
 
-  const hideLoupe = () => {
-    loupe.style.display = 'none';
-  };
+  const hideLoupe = () => loupe.hide();
 
   const updateLoupe = (ev: PointerEvent, snapped: SnapPoint | null) => {
-    if (!loupeCtx || !snapshot || !opened || stage.classList.contains('is-panning')) {
-      hideLoupe();
+    if (!opened || stage.classList.contains('is-panning')) {
+      loupe.hide();
       return;
     }
-    const viewerCanvas = getPdfViewerCanvas();
-    if (!viewerCanvas || viewerCanvas.width === 0 || viewerCanvas.height === 0) {
-      hideLoupe();
-      return;
-    }
-    const rect = stage.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      hideLoupe();
-      return;
-    }
-    const localPt = snapped
-      ? pagePtToStage(snapped, snapshot)
-      : { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
-    const scaleX = viewerCanvas.width / rect.width;
-    const scaleY = viewerCanvas.height / rect.height;
-    const zoomFactor = 4;
-    const size = loupe.width;
-    const srcW = (size / zoomFactor) * scaleX;
-    const srcH = (size / zoomFactor) * scaleY;
-    const srcX = localPt.x * scaleX - srcW / 2;
-    const srcY = localPt.y * scaleY - srcH / 2;
-
-    loupeCtx.clearRect(0, 0, size, size);
-    loupeCtx.fillStyle = '#ffffff';
-    loupeCtx.fillRect(0, 0, size, size);
-    try {
-      loupeCtx.drawImage(viewerCanvas, srcX, srcY, srcW, srcH, 0, 0, size, size);
-    } catch {
-      hideLoupe();
-      return;
-    }
-
-    const mid = size / 2;
-    loupeCtx.strokeStyle = snapped ? (snapped.kind === 'endpoint' ? '#06b6d4' : '#f59e0b') : '#2563eb';
-    loupeCtx.lineWidth = 1;
-    loupeCtx.beginPath();
-    loupeCtx.moveTo(mid, 6);
-    loupeCtx.lineTo(mid, mid - 6);
-    loupeCtx.moveTo(mid, mid + 6);
-    loupeCtx.lineTo(mid, size - 6);
-    loupeCtx.moveTo(6, mid);
-    loupeCtx.lineTo(mid - 6, mid);
-    loupeCtx.moveTo(mid + 6, mid);
-    loupeCtx.lineTo(size - 6, mid);
-    loupeCtx.stroke();
-
-    if (snapped) {
-      const tag = snapped.kind === 'endpoint' ? 'END' : 'MID';
-      loupeCtx.fillStyle = snapped.kind === 'endpoint' ? '#0891b2' : '#d97706';
-      loupeCtx.fillRect(mid - 16, size - 20, 32, 14);
-      loupeCtx.fillStyle = '#ffffff';
-      loupeCtx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-      loupeCtx.textAlign = 'center';
-      loupeCtx.fillText(tag, mid, size - 10);
-    }
-
-    const offset = 22;
-    const left = ev.clientX + offset + size > window.innerWidth - 8 ? ev.clientX - offset - size : ev.clientX + offset;
-    const top = ev.clientY - offset - size < 8 ? ev.clientY + offset : ev.clientY - offset - size;
-    loupe.style.left = `${left}px`;
-    loupe.style.top = `${top}px`;
-    loupe.style.borderColor = snapped ? (snapped.kind === 'endpoint' ? '#06b6d4' : '#f59e0b') : '#2563eb';
-    loupe.style.display = 'block';
+    loupe.update(ev, snapped, snapshot, stage.getBoundingClientRect());
   };
 
   const eventToPagePoint = (ev: PointerEvent | MouseEvent): PagePoint | null => {
