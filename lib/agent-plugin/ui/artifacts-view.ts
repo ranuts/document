@@ -9,7 +9,7 @@ import {
 } from '../artifacts/edit-proposal';
 import { createArtifactWorkflow, type ArtifactWorkflowLabels, type ArtifactRevisionRequest } from './artifact-workflow';
 import type { MessageSaveOutcome } from '@ranuts/chat-ui';
-import { ButtonBuilder, Div, View } from '@alixex/ranview';
+import { ButtonBuilder, Div, InputBuilder, View } from '@alixex/ranview';
 import { ArtifactError, type Artifact, type ArtifactProvenance, type ArtifactStore } from '../artifacts/store';
 export interface ArtifactsLabels extends ArtifactPresentationLabels {
   title: string;
@@ -226,13 +226,14 @@ export function createArtifactsView(options: {
       .attr('aria-label', labels.titleField)
       .build() as HTMLInputElement;
     title.value = a.title;
-    const select = View('select').attr('aria-label', labels.version).build() as HTMLSelectElement;
-    for (const v of a.versions) {
-      const option = document.createElement('option');
-      option.value = String(v.version);
-      option.textContent = `${labels.version} ${v.version}`;
-      select.append(option);
-    }
+    const select = View<HTMLSelectElement>('select')
+      .attr('aria-label', labels.version)
+      .children(
+        ...a.versions.map((v) =>
+          View('option').attr('value', String(v.version)).text(`${labels.version} ${v.version}`).build(),
+        ),
+      )
+      .build();
     let selectedVersion = String(a.versions.at(-1)!.version);
     select.value = selectedVersion;
     const text = View('textarea')
@@ -241,12 +242,12 @@ export function createArtifactsView(options: {
       .build() as HTMLTextAreaElement;
     text.dataset.artifactSource = 'true';
     text.value = a.versions.at(-1)!.text;
-    const presentationHost = document.createElement('div');
-    const source = document.createElement('details');
-    const sourceSummary = document.createElement('summary');
-    sourceSummary.textContent = labels.textField + ' · JSON';
-    sourceSummary.dataset.artifactSourceSummary = 'true';
-    source.append(sourceSummary, text);
+    const presentationHost = Div().build();
+    const sourceSummary = View('summary')
+      .attr('data-artifact-source-summary', 'true')
+      .text(labels.textField + ' · JSON')
+      .build();
+    const source = View('details').children(sourceSummary, text).build() as HTMLDetailsElement;
     source.hidden = !(a.versions.at(-1)!.payload && a.versions.at(-1)!.payload!.kind !== 'text');
     if (source.hidden) source.removeChild(text);
     let presentation = createArtifactPresentation(text, labels, a.versions.at(-1)!.payload, () => title.value);
@@ -428,18 +429,15 @@ export function createArtifactsView(options: {
         button('import', () =>
           discard(() => {
             reset();
-            const title = document.createElement('input');
-            title.setAttribute('aria-label', labels.titleField);
-            title.maxLength = 200;
-            const data = document.createElement('textarea');
-            data.maxLength = 262144;
-            const importForm = document.createElement('div');
-            importForm.className = 'agent-artifact-editor agent-artifact-import';
+            const title = InputBuilder().attr('aria-label', labels.titleField).attr('maxlength', '200').build();
+            const data = View<HTMLTextAreaElement>('textarea')
+              .attr('maxlength', '262144')
+              .attr('aria-label', labels.import)
+              .attr('placeholder', labels.import)
+              .build();
+            const importForm = Div().class('agent-artifact-editor agent-artifact-import').build();
             body.append(importForm);
-            data.setAttribute('aria-label', labels.import);
-            data.placeholder = labels.import;
-            const hint = document.createElement('p');
-            hint.textContent = labels.importHint;
+            const hint = View('p').text(labels.importHint).build();
             importForm.append(
               View('label')
                 .class('agent-artifact-import-field')

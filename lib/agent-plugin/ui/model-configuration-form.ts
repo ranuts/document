@@ -1,7 +1,7 @@
 import 'ranui/button';
 import 'ranui/input';
 import 'ranui/select';
-import { Div, Span, View } from '@alixex/ranview';
+import { Div, InputBuilder, Label, Span, View } from '@alixex/ranview';
 import { localStorageGetItem, localStorageSetItem } from 'ranuts/utils';
 import { t, type I18nMessages } from '@ranuts/shared/i18n';
 import type { ProviderId } from '@ranuts/agent-core/llm/factory';
@@ -91,18 +91,15 @@ export function createModelConfigurationForm(options: {
   const ggufUrl = ranInput('agent-panel-gguf-url', 'text');
   ggufUrl.placeholder = 'https://…/model.gguf';
   ggufUrl.value = rememberedModelUrl(localStorageGetItem('agent-panel-gguf-url'));
-  const ggufFiles = document.createElement('input');
-  ggufFiles.type = 'file';
-  ggufFiles.multiple = true;
-  ggufFiles.accept = '.gguf';
-  ggufFiles.className = 'agent-panel-gguf-files';
-  const ggufChooseText = document.createElement('span');
-  const ggufChoose = document.createElement('label');
-  ggufChoose.className = 'agent-panel-gguf-choose';
-  ggufChoose.append(ggufChooseText, ggufFiles);
-  const ggufNames = document.createElement('span');
-  ggufNames.className = 'agent-panel-gguf-filenames';
-  ggufNames.setAttribute('aria-live', 'polite');
+  const ggufFiles = InputBuilder()
+    .attr('type', 'file')
+    .attr('multiple', '')
+    .attr('accept', '.gguf')
+    .class('agent-panel-gguf-files')
+    .build();
+  const ggufChooseText = Span().build();
+  const ggufChoose = Label().class('agent-panel-gguf-choose').children(ggufChooseText, ggufFiles).build();
+  const ggufNames = Span().class('agent-panel-gguf-filenames').attr('aria-live', 'polite').build();
   const syncFileChoice = () => {
     ggufChooseText.textContent = t('agentChooseModelFiles');
     ggufFiles.setAttribute('aria-label', t('agentChooseModelFiles'));
@@ -115,10 +112,8 @@ export function createModelConfigurationForm(options: {
   const ggufLoad = ranButton(t('agentLoadModel'), 'agent-panel-gguf-load');
   focusableAction(ggufLoad);
   ggufLoad.addEventListener('click', () => options.load());
-  const ggufCpu = document.createElement('input');
-  ggufCpu.type = 'checkbox';
+  const ggufCpu = InputBuilder().attr('type', 'checkbox').class('agent-panel-gguf-cpu').build();
   ggufCpu.checked = true;
-  ggufCpu.className = 'agent-panel-gguf-cpu';
   const ggufStop = ranButton(t('agentStop'), 'agent-panel-gguf-stop');
   ggufStop.setAttribute('type', 'text');
   focusableAction(ggufStop);
@@ -171,9 +166,7 @@ export function createModelConfigurationForm(options: {
   focusableAction(loadBtn);
   loadBtn.addEventListener('click', () => options.load());
   const modelRow = Div().class('agent-panel-model-row').children(modelSelect, loadBtn).build();
-  const modelMemory = document.createElement('p');
-  modelMemory.className = 'agent-model-memory';
-  modelMemory.id = 'agent-model-memory';
+  const modelMemory = View('p').class('agent-model-memory').id('agent-model-memory').build();
   modelSelect.setAttribute('aria-describedby', 'agent-model-memory');
   const syncModelMemory = () => {
     modelMemory.hidden = providerSelect.value === 'wllama';
@@ -259,12 +252,9 @@ export function createModelConfigurationForm(options: {
     endpointSettings.preference,
   );
   writePreference.setAttribute('aria-label', t('agentWritePreference'));
-  const localWritingConsent = document.createElement('input');
-  localWritingConsent.type = 'checkbox';
-  localWritingConsent.className = 'agent-panel-local-writing';
+  const localWritingConsent = InputBuilder().attr('type', 'checkbox').class('agent-panel-local-writing').build();
   localWritingConsent.checked = endpointSettings.localWritingConsent;
-  const consentLabel = document.createElement('label');
-  consentLabel.className = 'agent-panel-local-writing-label';
+  const consentLabel = Label().class('agent-panel-local-writing-label').build();
   consentLabel.append(localWritingConsent, t('agentLocalWritingConsent'));
   const endpointRow = Div()
     .class('agent-panel-endpoint')
