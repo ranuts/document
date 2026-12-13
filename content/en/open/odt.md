@@ -1,16 +1,26 @@
 ---
-title: 'Open an ODT File Without LibreOffice — Free, in Your Browser'
-description: 'Open and edit ODT files in your browser without LibreOffice or an account. Local editing without required uploads.'
+title: 'Open ODT File Online Free — View & Edit Documents, No Login'
+description: 'Open, view, and edit OpenDocument ODT text files free in your browser — no LibreOffice, no Word, no signup, and no required upload. Export to ODT, DOCX, or PDF.'
 eyebrow: Open · .odt
-h1: Open an ODT File Without LibreOffice
-lead: 'Open and edit ODT files in your browser without LibreOffice or an account. Local editing without required uploads.'
+h1: Open an ODT File Online Without LibreOffice
+lead: 'Open, view, and edit OpenDocument ODT documents directly in your browser — free, no account required, with formatting preserved and local WebAssembly processing.'
 cta: Open your ODT →
 ctaHref: /
-ogDescription: 'Open and edit ODT files in your browser without LibreOffice or an account. Local editing without required uploads.'
+ogDescription: 'Open, view, and edit OpenDocument ODT text files free in your browser — no LibreOffice, no Word, no signup, and no required upload. Export to ODT, DOCX, or PDF.'
 breadcrumb: odt
-howTo: How to open an ODT file without LibreOffice
-appDescription: 'Open and edit ODT files in your browser without LibreOffice or an account. Local editing without required uploads.'
+howTo: How to open an ODT file online without LibreOffice
+appDescription: 'Open, view, and edit OpenDocument ODT text files free in your browser — no LibreOffice, no Word, no signup, and no required upload. Export to ODT, DOCX, or PDF.'
 ---
+
+**Open and edit any `.odt` document right in your browser — no LibreOffice Writer, no Microsoft Word, and no account required.** Powered by the OnlyOffice document engine compiled to WebAssembly, headings, tables, images, and page layout render cleanly and stay editable. Core opening and editing run locally on your device without required file uploads.
+
+| Capability         | Details                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| Supported format   | OpenDocument Text (`.odt`) from LibreOffice Writer / OpenOffice          |
+| Editing & fidelity | Full rich-text editing with tables, images, and page layout preserved    |
+| Export formats     | Save back to `.odt` or export to `.docx` or `.pdf`                       |
+| Account & cost     | Free, no signup or login required                                        |
+| Privacy            | Runs locally in your browser via WebAssembly — no required server upload |
 
 ## How it works
 
