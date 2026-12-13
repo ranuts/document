@@ -1,16 +1,26 @@
 ---
-title: 'Open an ODP File Without LibreOffice — Free, in Your Browser'
-description: 'Open and edit ODP files in your browser without LibreOffice or an account. Local editing without required uploads.'
+title: 'Open ODP File Online Free — View & Edit Presentations, No Login'
+description: 'Open, view, and edit OpenDocument ODP presentations free in your browser — no LibreOffice, no signup, and no required upload. Export slides to ODP, PPTX, or PDF.'
 eyebrow: Open · .odp
-h1: Open an ODP File Without LibreOffice
-lead: 'Open and edit ODP files in your browser without LibreOffice or an account. Local editing without required uploads.'
+h1: Open an ODP File Online Without LibreOffice
+lead: 'Open, view, and edit OpenDocument ODP slide decks directly in your browser — free, no account required, with layouts preserved and local WebAssembly processing.'
 cta: Open your ODP →
 ctaHref: /
-ogDescription: 'Open and edit ODP files in your browser without LibreOffice or an account. Local editing without required uploads.'
+ogDescription: 'Open, view, and edit OpenDocument ODP presentations free in your browser — no LibreOffice, no signup, and no required upload. Export slides to ODP, PPTX, or PDF.'
 breadcrumb: odp
-howTo: How to open an ODP file without LibreOffice
-appDescription: 'Open and edit ODP files in your browser without LibreOffice or an account. Local editing without required uploads.'
+howTo: How to open an ODP file online without LibreOffice
+appDescription: 'Open, view, and edit OpenDocument ODP presentations free in your browser — no LibreOffice, no signup, and no required upload. Export slides to ODP, PPTX, or PDF.'
 ---
+
+**Open and edit any `.odp` presentation right in your browser — no LibreOffice Impress, no PowerPoint, and no account required.** Powered by the OnlyOffice presentation engine compiled to WebAssembly, slide layouts, shapes, images, and text render accurately and remain editable. Core opening and editing run locally on your device without required file uploads.
+
+| Capability         | Details                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| Supported format   | OpenDocument Presentation (`.odp`) from LibreOffice Impress / OpenOffice |
+| Editing & fidelity | Slide layouts, images, shapes, and text preserved                        |
+| Export formats     | Save back to `.odp` or export to `.pptx` or `.pdf`                       |
+| Account & cost     | Free, no signup or login required                                        |
+| Privacy            | Runs locally in your browser via WebAssembly — no required server upload |
 
 ## How it works
 
