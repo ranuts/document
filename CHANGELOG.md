@@ -61,6 +61,7 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Fixed
 
+- Spreadsheet `STDEVA` now ignores blank cells in references, including formatted blanks in merged ranges, while still counting actual zeros.
 - Read-only embeds can export again: `document:save` returns the file while
   editing stays locked, and the File tab's download control inside an iframe
   starts a real download instead of silently dropping the bytes ([#307](https://github.com/ranuts/document/issues/307)).
