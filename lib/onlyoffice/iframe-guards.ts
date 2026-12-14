@@ -5,6 +5,7 @@ import { installFetchFontsGuard } from './guards/fetch-fonts';
 import { installServerlessImagePipeline } from './guards/image-pipeline';
 import { installServerlessSaveSemantics } from './guards/serverless-save';
 import { installLongActionLeakGuard } from './guards/long-action';
+import { installStdevaGuard } from './guards/stdeva';
 import { installSeriesSettingsGuard } from './guards/series-settings';
 import { installFontLoadAcceleration } from './guards/font-loading';
 import { installCommentSelectionGuard } from './guards/comment-selection';
@@ -74,6 +75,7 @@ export function prepareEditorIframe(): boolean {
       const longActionGuarded = installLongActionLeakGuard(win);
 
       installSeriesSettingsGuard(win);
+      installStdevaGuard(win);
       const fontLoadAccelerated = installFontLoadAcceleration(win);
       installCommentSelectionGuard(win);
       installCanvasLossGuard(win, doc);
