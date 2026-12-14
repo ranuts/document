@@ -104,6 +104,9 @@ SIA. The name is used only to identify the engine this site is built on.
 Section 5(a) -- modifications. The vendor tree under public/ is not pristine.
 The changes made to it are:
 
+  * public/sdkjs/cell/sdk-all.js -- modified 2026-12-14 to preserve each
+    cell's rowspan and include empty continuation rows when importing HTML
+    tables from the clipboard into a spreadsheet.
   * public/sdkjs/common/wasm/x2t/x2t_helper.js -- patched to load the x2t
     WebAssembly module through `Module.instantiateWasm` straight off the
     response, so the 42 MB binary is never materialised in memory, and to
