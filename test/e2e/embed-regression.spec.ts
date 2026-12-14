@@ -29,6 +29,49 @@ test.describe('embed regression (real editor)', () => {
     await expect(page.locator('#status')).toHaveText('ready', { timeout: 60_000 });
   });
 
+  test('STDEVA ignores empty references but counts zero after a cell edit', async ({ page }) => {
+    await page.evaluate(async () => {
+      const wb = XLSX.utils.book_new();
+      // Store styled blanks explicitly. Omitted cells can bypass SDK coercion.
+      const blank = { t: 'z', z: '0.00' };
+      const sheet = XLSX.utils.aoa_to_sheet([
+        [1, blank, blank, { t: 'n', f: 'STDEVA(A1:C2)', v: -1 }],
+        [4, blank, blank, { t: 'n', f: 'STDEVA(A1,B1,A2)', v: -1 }],
+        [0, blank, blank, { t: 'n', f: 'STDEVA(A1:C3)', v: -1 }],
+        [null, null, null, { t: 'n', f: 'STDEVA(A1:C1)', v: -1 }],
+      ]);
+      sheet['!merges'] = ['A1:C1', 'A2:C2'].map((address) => XLSX.utils.decode_range(address));
+      XLSX.utils.book_append_sheet(wb, sheet, 'Data');
+      const report = XLSX.utils.aoa_to_sheet([
+        [
+          { t: 'n', f: 'Data!D1', v: -1 },
+          { t: 'n', f: 'STDEVA(Data!A1:C2)', v: -1 },
+        ],
+      ]);
+      XLSX.utils.book_append_sheet(wb, report, 'Report');
+      await post('document:open-buffer', {
+        fileName: 'stdeva.xlsx',
+        buffer: XLSX.write(wb, { bookType: 'xlsx', type: 'array', sheetStubs: true, cellStyles: true }),
+        readonly: false,
+      });
+    });
+    await waitForEditorReady(page);
+    await page.keyboard.type('2');
+    await page.keyboard.press('Enter');
+    const result = await page.evaluate(async () => {
+      const saved = await post('document:save', {});
+      const { Data, Report } = XLSX.read(await saved.file.arrayBuffer(), { type: 'array' }).Sheets;
+      return [Data.A1.v, Data.D1.v, Data.D2.v, Data.D3.v, Report.A1.v, Report.B1.v, Data.D4.w];
+    });
+    expect(result[0]).toBe(2);
+    expect(result[1]).toBeCloseTo(Math.SQRT2, 10);
+    expect(result[2]).toBeCloseTo(Math.SQRT2, 10);
+    expect(result[3]).toBeCloseTo(2, 10);
+    expect(result[4]).toBeCloseTo(Math.SQRT2, 10);
+    expect(result[5]).toBeCloseTo(Math.SQRT2, 10);
+    expect(result[6]).toBe('#DIV/0!');
+  });
+
   test('opens a multi-sheet workbook from a buffer and saves it back intact (#113, #31)', async ({ page }) => {
     const result = await page.evaluate(async () => {
       const wb = XLSX.utils.book_new();
