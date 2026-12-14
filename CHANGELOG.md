@@ -66,6 +66,7 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Fixed
 
+- Pasting a table into a spreadsheet preserves the full height of adjacent merged cells, including rows covered entirely by merges.
 - Spreadsheet `STDEVA` now ignores blank cells in references, including formatted blanks in merged ranges, while still counting actual zeros.
 - Read-only embeds can export again: `document:save` returns the file while
   editing stays locked, and the File tab's download control inside an iframe

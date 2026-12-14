@@ -72,6 +72,54 @@ test.describe('embed regression (real editor)', () => {
     expect(result[6]).toBe('#DIV/0!');
   });
 
+  test('HTML paste preserves adjacent rowspans and empty continuation rows in XLSX', async ({ page, l0 }) => {
+    await page.evaluate(async () => {
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[1]]), 'Data');
+      await post('document:open-buffer', {
+        fileName: 'merged.xlsx',
+        buffer: XLSX.write(book, { bookType: 'xlsx', type: 'array' }),
+        readonly: false,
+      });
+    });
+    await waitForEditorReady(page);
+    const frame = page.frames().find((item) => item.url().includes('/spreadsheeteditor/'))!;
+    // The SDK stages HTML in a script-disabled iframe. Chrome blocks the
+    // test harness's init scripts there, as intended for clipboard data.
+    l0.allowConsole(
+      /^Blocked script execution in '[^']*\/spreadsheeteditor\/main\/index\.html[^']*' because the document's frame is sandboxed and the 'allow-scripts' permission is not set\.$/,
+    );
+    await frame.evaluate(() => {
+      // Both whitespace-only and empty rows can be covered by the cells above.
+      const row = (values: number[]) =>
+        '<tr>' +
+        values.map((n) => `<td rowspan="2" colspan="3" style="width:90px;border:1px solid black">${n}</td>`).join('') +
+        '</tr>';
+      const data = new DataTransfer();
+      data.setData(
+        'text/html',
+        '<table>' + row([10, 20, 30]) + '<tr>\n</tr>' + row([40, 50, 60]) + '<tr></tr></table>',
+      );
+      document.activeElement!.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }),
+      );
+    });
+    await frame.waitForFunction(() => {
+      const sheet = (window as any).Asc.editor.wb.getWorksheet().model;
+      return sheet.getRange2('A1').getValue() === '10';
+    });
+    const result = await page.evaluate(async () => {
+      const { file } = await post('document:save', {});
+      const sheet = XLSX.read(await file.arrayBuffer(), { type: 'array' }).Sheets.Data;
+      return {
+        merges: (sheet['!merges'] || []).map(XLSX.utils.encode_range).sort(),
+        values: ['A1', 'D1', 'G1', 'A3', 'D3', 'G3'].map((address) => sheet[address]?.v),
+      };
+    });
+    expect(result.merges).toEqual(['A1:C2', 'A3:C4', 'D1:F2', 'D3:F4', 'G1:I2', 'G3:I4']);
+    expect(result.values).toEqual([10, 20, 30, 40, 50, 60]);
+  });
+
   test('opens a multi-sheet workbook from a buffer and saves it back intact (#113, #31)', async ({ page }) => {
     const result = await page.evaluate(async () => {
       const wb = XLSX.utils.book_new();
