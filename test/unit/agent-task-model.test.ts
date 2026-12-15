@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveTaskModel, type TaskModelBinding } from '../../packages/agent-core/src/llm/task-model';
 
 const fallback: TaskModelBinding = { backend: 'webllm', model: 'default-gpu' };
-const writer: TaskModelBinding = { backend: 'wllama', model: 'writer-cpu' };
+const writer: TaskModelBinding = { backend: 'loopback', model: 'writer-local' };
 const japanese: TaskModelBinding = { backend: 'webllm', model: 'translate-ja' };
 
 describe('task model routing', () => {
@@ -38,7 +38,7 @@ describe('task model routing', () => {
     const preferences = { tasks: { summarize: { ...writer } } };
     const resolved = resolveTaskModel({ task: 'summarize' }, preferences, fallback);
     resolved.binding.model = 'modified';
-    expect(preferences.tasks.summarize.model).toBe('writer-cpu');
+    expect(preferences.tasks.summarize.model).toBe('writer-local');
   });
   it('does not treat user-provided quality claims as acceptance', () => {
     const preferences = { tasks: { tools: { ...writer, quality: 'accepted' } } };
@@ -46,7 +46,7 @@ describe('task model routing', () => {
   });
   it('rejects an invalid selected binding without silently replacing the user choice', () => {
     expect(() =>
-      resolveTaskModel({ task: 'rewrite' }, { tasks: { rewrite: { backend: 'wllama', model: ' ' } } }, fallback),
+      resolveTaskModel({ task: 'rewrite' }, { tasks: { rewrite: { backend: 'webllm', model: ' ' } } }, fallback),
     ).toThrow();
   });
 });

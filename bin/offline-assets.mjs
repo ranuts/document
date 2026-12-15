@@ -4,7 +4,7 @@ import { join } from 'node:path';
 const ASSISTANT_ENTRY = 'lib/agent-plugin/agent-plugin.ts';
 const GENERATED_ASSET = /^assets\/[A-Za-z0-9_.-]+\.(?:m?js|css|wasm|woff2)$/;
 
-const CAPABILITIES = ['webgpu', 'wllama', 'wllama-compat', 'cpu', 'cpu-compat', 'pdf'];
+const CAPABILITIES = ['webgpu', 'pdf'];
 
 // Online-only dynamic dependencies never execute offline (install prompt, cloud LLM SDKs).
 function isOnlineOnly(source) {
@@ -30,10 +30,6 @@ function isUnusedRanuiDynamicAsset(source) {
 
 // Match source identities, never emitted hashes or arbitrary page-supplied URLs.
 function capabilityFor(source) {
-  if (/\/wllama-count\/native\/compat\//.test(source)) return 'cpu-compat';
-  if (/\/wllama-count\//.test(source) || /\/wllama-cpu-runtime\.(?:js|ts)$/.test(source)) return 'cpu';
-  if (/\/node_modules\/@wllama\/wllama-compat\//.test('/' + source)) return 'wllama-compat';
-  if (/\/node_modules\/@wllama\/wllama\//.test('/' + source)) return 'wllama';
   if (/\/node_modules\/@mlc-ai\/web-llm\//.test('/' + source)) return 'webgpu';
   if (
     /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)pdfjs-dist\//.test('/' + source) ||

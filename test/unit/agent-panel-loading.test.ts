@@ -8,7 +8,6 @@ import {
   setAgentPanelOpen,
   t,
   getEndpointKey,
-  WllamaProvider,
   AgentChatController,
 } from './helpers/agent-panel-loading-harness';
 import { expect, it, vi } from 'vitest';
@@ -78,49 +77,9 @@ it('opens chat for a configured service without connecting on its own', () => {
   expect(panel.querySelector('.agent-panel-endpoint-connect')?.textContent).toBe(t('agentEndpointConnect'));
 });
 
-it('keeps CPU-only setup free of WebGPU cache inspection until inventory is opened', async () => {
-  localStorage.setItem('agent-panel-provider', 'wllama');
-  const panel = createAgentPanel({ externalEntry: true });
-  await vi.waitFor(() => expect(panel.dataset.view).toBe('settings'));
-  expect(state.cacheChecks).not.toHaveBeenCalled();
-  const inventory = panel.querySelector<HTMLDetailsElement>('.agent-model-cache')!;
-  inventory.open = true;
-  await vi.waitFor(() => expect(state.cacheChecks).toHaveBeenCalled());
-  expect(state.preload).not.toHaveBeenCalled();
-});
-
-it('keeps a successfully prepared CPU model usable without inspecting WebGPU caches', async () => {
-  localStorage.setItem('agent-panel-provider', 'wllama');
-  localStorage.setItem('agent-panel-gguf-url', 'https://models.example/cpu-model.gguf');
-  let ready = false;
-  const preload = vi.spyOn(WllamaProvider.prototype, 'preload').mockImplementation(async () => {
-    ready = true;
-  });
-  const isReady = vi.spyOn(WllamaProvider.prototype, 'isReady').mockImplementation(() => ready);
-  try {
-    const panel = createAgentPanel();
-    const inventory = panel.querySelector<HTMLDetailsElement>('.agent-model-cache')!;
-    expect(inventory.open).toBe(false);
-    expect(state.cacheChecks).not.toHaveBeenCalled();
-    panel.querySelector<HTMLElement>('.agent-panel-gguf-load')!.click();
-    await vi.waitFor(() => expect(panel.querySelector('.agent-panel-note')?.textContent).toBe(t('agentModelLoaded')));
-    expect(preload).toHaveBeenCalledOnce();
-    const input = panel.querySelector<HTMLTextAreaElement>('.cui-input')!;
-    input.value = 'Hello';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(panel.querySelector('.cui-send')?.hasAttribute('disabled')).toBe(false);
-    expect(state.cacheChecks).not.toHaveBeenCalled();
-    inventory.open = true;
-    await vi.waitFor(() => expect(state.cacheChecks).toHaveBeenCalled());
-  } finally {
-    preload.mockRestore();
-    isReady.mockRestore();
-  }
-});
-
 it('ignores a native inventory toggle that settles after its panel is removed', async () => {
-  localStorage.setItem('agent-panel-provider', 'wllama');
   const panel = createAgentPanel();
+  state.cacheChecks.mockClear();
   const inventory = panel.querySelector<HTMLDetailsElement>('.agent-model-cache')!;
   const toggled = new Promise<void>((resolve) => inventory.addEventListener('toggle', () => resolve(), { once: true }));
   inventory.open = true;
@@ -1056,15 +1015,14 @@ it('executes successive explicit writing requests only after separate confirmati
   expect(state.apply).toHaveBeenCalledTimes(2);
 });
 
-it('retains the actual CPU fallback and model identity after loading finishes', async () => {
+it('retains the WebLLM model identity after loading finishes', async () => {
   state.ready = true;
-  state.preload.mockImplementation(async () => state.backend?.('wllama'));
+  state.preload.mockImplementation(async () => state.backend?.('webllm'));
   const panel = createPreparedPanel();
   await vi.waitFor(() =>
     expect(panel.querySelector('.agent-model-status')?.textContent).toContain(t('agentUseDevice')),
   );
   expect(panel.querySelector('.agent-model-status')?.textContent).toBe(t('agentUseDevice'));
-  expect(panel.querySelector<HTMLElement>('.agent-model-status')?.title).toBe('Qwen_Qwen3-0.6B-Q4_K_M.gguf');
   window.dispatchEvent(new Event('languagechange'));
   expect(panel.querySelector('.agent-model-status')?.textContent).toContain(t('agentUseDevice'));
   window.dispatchEvent(new Event('pagehide'));

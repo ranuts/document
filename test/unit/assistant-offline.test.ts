@@ -163,19 +163,19 @@ it('sends the selected capability and bounds missing worker replies', async () =
   );
   const postMessage = vi.fn();
   const pending = prepareAssistantOffline(
-    'cpu',
+    'webgpu',
     { controller: { postMessage }, ready: Promise.resolve({ active: { postMessage } }) },
     50,
   );
-  expect(postMessage.mock.calls[0][0]).toEqual({ type: 'PREPARE_ASSISTANT', capability: 'cpu' });
+  expect(postMessage.mock.calls[0][0]).toEqual({ type: 'PREPARE_ASSISTANT', capability: 'webgpu' });
   await vi.advanceTimersByTimeAsync(50);
   expect(await pending).toBe(false);
   expect(close).toHaveBeenCalledTimes(2);
 });
 it('keeps failed worker readiness from disabling online use', async () => {
-  expect(await prepareAssistantOffline('cpu', { controller: null, ready: Promise.reject(Error('denied')) }, 50)).toBe(
-    false,
-  );
+  expect(
+    await prepareAssistantOffline('webgpu', { controller: null, ready: Promise.reject(Error('denied')) }, 50),
+  ).toBe(false);
 });
 it('remembered generic opt-in on Home never prepares local runtimes', async () => {
   const postMessage = vi.fn();

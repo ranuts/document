@@ -3,7 +3,6 @@ import { afterEach, expect, vi, type Mock } from 'vitest';
 import { createAgentPanel, setAgentPanelOpen } from '../../../lib/agent-plugin/ui/panel';
 import { t } from '@ranuts/shared/i18n';
 import { getEndpointKey } from '@ranuts/agent-core/llm/keys';
-import { WllamaProvider } from '@ranuts/agent-core/llm/wllama';
 import { AgentChatController } from '../../../lib/agent-plugin/ui/controller';
 import { createHistoryStorage } from '../../../lib/agent-plugin/ui/storage';
 import { ChatView } from '@ranuts/chat-ui';
@@ -39,7 +38,7 @@ const state = vi.hoisted(() => ({
   deleteCache: vi.fn().mockResolvedValue(undefined) as Mock,
   editorKind: 'word' as 'word' | 'cell' | 'slide',
   readonly: false,
-  activeBackend: undefined as 'webllm' | 'wllama' | undefined,
+  activeBackend: undefined as 'webllm' | undefined,
   stalled: false,
   generate: vi.fn() as Mock,
   toolPlan: vi.fn() as Mock,
@@ -58,7 +57,7 @@ const state = vi.hoisted(() => ({
   actualDocumentTask: false,
   directTaskAnswer: undefined as undefined | ((delta?: (text: string) => void) => Promise<string>),
   editorReady: false,
-  backend: undefined as undefined | ((backend: 'webllm' | 'wllama') => void),
+  backend: undefined as undefined | ((backend: 'webllm') => void),
   cpuProgress: undefined as undefined | ((value: { loaded: number; total: number }) => void),
   usage: undefined as import('@ranuts/agent-core/llm/types').LLMResponse['usage'],
 }));
@@ -123,11 +122,6 @@ vi.mock('../../../lib/onlyoffice/readonly', () => ({ getReadonlyMode: () => stat
 vi.mock('@ranuts/agent-core/llm/model-cache', async (original) => ({
   ...(await original<typeof import('@ranuts/agent-core/llm/model-cache')>()),
   deleteCachedModel: state.deleteCache,
-  listCachedGGUF: async () =>
-    state.cpuCached
-      ? [{ name: 'cpu-model.gguf', url: 'https://models.example/cpu-model.gguf', size: 100, complete: true }]
-      : [],
-  deleteCachedGGUF: state.deleteCache,
 }));
 vi.mock('../../../lib/agent-plugin/editor-bridge', () => ({
   getEditorApi: () =>
@@ -193,14 +187,12 @@ vi.mock('@ranuts/agent-core/llm/local', async (original) => ({
         onProgress: (value: { text: string }) => void;
         onUnavailable?: () => void;
       };
-      onBackend?: (backend: 'webllm' | 'wllama') => void;
-      wllama?: { onProgress: (value: { loaded: number; total: number }) => void };
+      onBackend?: (backend: 'webllm') => void;
     }) {
       state.loadedSources.push(options.webllm);
       state.progress.push(options.webllm.onProgress);
       state.unavailable = options.webllm.onUnavailable;
       state.backend = options.onBackend;
-      state.cpuProgress = options.wllama?.onProgress;
     }
     preload = state.preload;
     dispose = state.dispose;
@@ -322,7 +314,7 @@ vi.mock('../../../lib/agent-plugin/document-task', async (original) => {
         return { text, toolCalls: [], stopReason: 'end_turn', assistant: { role: 'assistant', content: text } };
       }
       const plan = await state.toolPlan(provider, messages[0].content, context(), signal, {
-        stableCapabilityPrefix: provider.backend === 'wllama',
+        stableCapabilityPrefix: false,
       });
       const call = { id: 'fixture-call', name: plan.tool, input: plan.input };
       return {
@@ -510,7 +502,6 @@ export {
   setAgentPanelOpen,
   t,
   getEndpointKey,
-  WllamaProvider,
   AgentChatController,
   createHistoryStorage,
   ChatView,

@@ -1,7 +1,7 @@
 import { type WritingEndpoint, validateWritingEndpoint, writingEndpointDataPath } from './endpoint';
 
-/** The in-page engines. They never passed writing quality acceptance. */
-export type BrowserLocalBackend = 'webllm' | 'wllama';
+/** The in-page engine. It never passed writing quality acceptance. */
+export type BrowserLocalBackend = 'webllm';
 export interface BrowserLocalBinding {
   backend: BrowserLocalBackend;
   model: string;
@@ -78,8 +78,7 @@ export function resolveWritingRoute(input: WritingRouteInput): WritingRoute {
       reason: input.offline && remoteCandidate ? 'offline-needs-device-destination' : 'local-writing-disabled',
     };
   const binding = input.local;
-  if (!['webllm', 'wllama'].includes(binding.backend) || !binding.model.trim())
-    throw new Error('Invalid browser-local writing binding');
+  if (binding.backend !== 'webllm' || !binding.model.trim()) throw new Error('Invalid browser-local writing binding');
   return {
     kind: 'local',
     binding: { backend: binding.backend, model: binding.model.trim() },

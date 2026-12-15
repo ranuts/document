@@ -1,15 +1,9 @@
 import { Div, Span, View } from '@alixex/ranview';
 import { t } from '@ranuts/shared/i18n';
-import { LocalInferenceProvider } from '@ranuts/agent-core/llm/local';
 import type { LocalLLMProvider } from '@ranuts/agent-core/llm/types';
 import { modelSourceIdentity, type ModelSelection } from '@ranuts/agent-core/llm/model-source';
 import { isModelCached, WEBLLM_MODELS, RETIRED_WEBLLM_MODELS } from '@ranuts/agent-core/llm/webllm';
-import {
-  deleteCachedModel,
-  listCachedGGUF,
-  deleteCachedGGUF,
-  rememberedModelSources,
-} from '@ranuts/agent-core/llm/model-cache';
+import { deleteCachedModel, rememberedModelSources } from '@ranuts/agent-core/llm/model-cache';
 import { displayError } from './presentation';
 
 type ValueEl = HTMLElement & { value: string };
@@ -42,10 +36,8 @@ export function createModelCacheSettings(options: {
     localModelId,
     localModelUrl,
     localModelLib,
-    ggufUrl,
     note,
     getLoadedModel,
-    currentProvider,
     getProvider,
     isBusy,
     setBusy,
@@ -67,12 +59,7 @@ export function createModelCacheSettings(options: {
   const identity = (model: ModelSelection) => modelSourceIdentity(model.id, model);
   const isLoadedSource = (model: ModelSelection) => {
     const loaded = getLoadedModel();
-    const provider = getProvider();
-    return (
-      !!loaded &&
-      identity(loaded) === identity(model) &&
-      !(provider instanceof LocalInferenceProvider && provider.backend === 'wllama')
-    );
+    return !!loaded && identity(loaded) === identity(model);
   };
   const isActive = (model: ModelSelection) => !!getProvider()?.isReady() && isLoadedSource(model);
   const refreshCache = async () => {
@@ -85,16 +72,10 @@ export function createModelCacheSettings(options: {
       unique.map(async (model) => ({ model, cached: await isModelCached(model.id, 'modelUrl' in model ? model : {}) })),
     );
 
-    let ggufs: Awaited<ReturnType<typeof listCachedGGUF>> = [];
-    try {
-      ggufs = await listCachedGGUF();
-    } catch {
-      cacheStatus.textContent = t('agentCacheUnavailable');
-    }
     if (revision !== cacheRevision) return;
     cacheSummary.textContent = t('agentDownloadedModels').replace(
       '{count}',
-      String(cached.filter((item) => item.cached).length + ggufs.length),
+      String(cached.filter((item) => item.cached).length),
     );
     cacheRows.replaceChildren();
     for (const { model, cached: exists } of cached) {
@@ -171,69 +152,6 @@ export function createModelCacheSettings(options: {
       row.append(name);
       if (!RETIRED_WEBLLM_MODELS.some((item) => identity(item) === identity(model))) row.append(use);
       row.append(remove, cancel);
-      cacheRows.append(row);
-    }
-    for (const item of ggufs) {
-      const active = currentProvider() === 'wllama' && !!getProvider()?.isReady() && ggufUrl.value.trim() === item.url;
-      const row = Div().class('agent-model-cache-row').attr('role', 'group').build();
-      const name = Span()
-        .text(
-          `${new URL(item.url).pathname.split('/').pop() ?? item.name} · ${(item.size / 1e9).toFixed(2)} GB${item.complete ? '' : ' · ' + t('agentDownloadIncomplete')}`,
-        )
-        .build();
-      const use = ranButton(t(active ? 'agentModelInUse' : 'agentUseModel'), 'agent-cache-use');
-      use.toggleAttribute('disabled', active);
-      use.addEventListener('click', () => {
-        if (isBusy() || active) return;
-        providerSelect.value = 'wllama';
-        providerSelect.dispatchEvent(new Event('change'));
-        ggufUrl.value = item.url;
-        ggufUrl.dispatchEvent(new Event('change'));
-        void loadModel();
-      });
-      const remove = ranButton(t('agentDeleteDownload'), 'agent-cache-delete');
-      const cancel = ranButton(t('agentPlanCancel'), 'agent-cache-cancel');
-      cancel.hidden = true;
-      let confirming = false;
-      cancel.addEventListener('click', () => {
-        confirming = false;
-        cancel.hidden = true;
-        remove.textContent = t('agentDeleteDownload');
-        remove.focus();
-      });
-      remove.addEventListener('click', () => {
-        if (isBusy()) return;
-        if (!confirming) {
-          confirming = true;
-          remove.textContent = t('agentConfirmDeleteDownload');
-          cacheStatus.textContent = t('agentDeleteDownloadHint');
-          cancel.hidden = false;
-          return;
-        }
-        remove.setAttribute('disabled', '');
-        setBusy(true);
-        chat.refreshSendAvailability();
-        void (async () => {
-          try {
-            // Automatic CPU fallback may own this GGUF even when the GPU picker is selected.
-            resetController();
-            await cleanup();
-            if (cleanupFailed()) throw new Error(t('agentModelCleanupFailed'));
-            await deleteCachedGGUF(item.name);
-            await refreshCache();
-            cacheStatus.textContent = t('agentDownloadDeleted');
-            cacheSummary.focus();
-          } catch {
-            cacheStatus.textContent = t(cleanupFailed() ? 'agentModelCleanupFailed' : 'agentCacheDeleteFailed');
-            remove.removeAttribute('disabled');
-          } finally {
-            setBusy(false);
-            chat.refreshSendAvailability();
-          }
-        })();
-      });
-      row.setAttribute('aria-label', name.textContent ?? '');
-      row.append(name, use, remove, cancel);
       cacheRows.append(row);
     }
   };

@@ -34,9 +34,9 @@ it('previews a model-selected document operation before applying', async () => {
   expect(preview.querySelector<HTMLElement>('.agent-plan-receipt-undo')?.hidden).toBe(true);
 });
 
-it.each(['webllm', 'wllama'] as const)('uses the actual %s backend to choose tool prompt caching', async (backend) => {
+it('uses the webllm backend without CPU stableCapabilityPrefix', async () => {
   state.ready = true;
-  state.activeBackend = backend;
+  state.activeBackend = 'webllm';
   state.toolPlan.mockResolvedValue({ tool: 'get_presentation_text', input: {}, readOnly: true });
   const panel = createPreparedPanel();
   const mode = panel.querySelector<HTMLSelectElement>('.agent-writing-task')!;
@@ -46,7 +46,7 @@ it.each(['webllm', 'wllama'] as const)('uses the actual %s backend to choose too
   input.value = 'Read presentation';
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await vi.waitFor(() => expect(state.toolPlan).toHaveBeenCalledOnce());
-  expect(state.toolPlan.mock.calls[0][4]).toEqual({ stableCapabilityPrefix: backend === 'wllama' });
+  expect(state.toolPlan.mock.calls[0][4]).toEqual({ stableCapabilityPrefix: false });
   await vi.waitFor(() => expect(input.closest('.cui-root')!.querySelector('.cui-send-stop')).toBeNull());
 });
 
@@ -172,17 +172,6 @@ it('does not let late GPU progress replace CPU fallback progress', async () => {
     state.progress[0]({ text: 'GPU progress', progress: 0.7 });
     const progress = panel.querySelector<HTMLProgressElement>('.agent-model-progress')!;
     expect(progress.value).toBe(0.7);
-    state.backend?.('wllama');
-    expect(progress.hasAttribute('value')).toBe(false);
-    state.cpuProgress?.({ loaded: 40, total: 100 });
-    expect(progress.value).toBe(0.4);
-    state.cpuProgress?.({ loaded: 100, total: 100 });
-    expect(progress.hasAttribute('value')).toBe(false);
-    expect(panel.querySelector('.agent-model-status')?.textContent).not.toContain('100%');
-    state.progress[0]({ text: 'Late GPU progress', progress: 0.95 });
-    expect(progress.hasAttribute('value')).toBe(false);
-    expect(panel.querySelector('.agent-model-status')?.textContent).toContain(t('agentUseDevice'));
-    expect(panel.querySelector('.agent-panel-note')?.textContent).not.toBe('Late GPU progress');
   } finally {
     finish();
   }
@@ -1186,17 +1175,6 @@ it('keeps retired model downloads removable without offering to use them', async
   remove.click();
   await vi.waitFor(() => expect(state.deleteCache).toHaveBeenCalledWith('Qwen3-1.7B-q4f16_1-MLC', {}));
   expect(state.preload).not.toHaveBeenCalled();
-});
-
-it('retains the use and delete actions for a cached custom CPU model', async () => {
-  state.cpuCached = true;
-  const panel = createAgentPanel();
-  await vi.waitFor(() => expect(panel.querySelector('.agent-model-cache-row')).not.toBeNull());
-  const row = panel.querySelector<HTMLElement>('.agent-model-cache-row')!;
-  expect(row.textContent).toContain('cpu-model.gguf');
-  expect(row.querySelector('.agent-cache-use')?.textContent).toBe(t('agentUseModel'));
-  expect(row.querySelector('.agent-cache-use')?.hasAttribute('disabled')).toBe(false);
-  expect(row.querySelector('.agent-cache-delete')).not.toBeNull();
 });
 
 it.each(['cancel', 'target'] as const)('discards a late grounded answer after %s changes', async (change) => {

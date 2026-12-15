@@ -38,13 +38,12 @@ const PROVIDER_LABEL_KEY: Record<ProviderId, keyof I18nMessages> = {
   openai: 'agentProviderOpenAI',
   gemini: 'agentProviderGemini',
   webllm: 'agentProviderLocal',
-  wllama: 'agentProviderWllama',
   ollama: 'agentProviderOllama',
   loopback: 'agentProviderLoopback',
 };
 // The loopback service is not a browser engine: it has its own settings block
 // rather than a slot in the provider dropdown.
-const PROVIDER_IDS: ProviderId[] = ['webllm', 'wllama'];
+const PROVIDER_IDS: ProviderId[] = ['webllm'];
 
 /** An r-button (ranui builder) with a label and class. */
 const ranButton = (text: string, className: string): HTMLElement =>
@@ -84,7 +83,7 @@ export function createModelConfigurationForm(options: {
   const providerSelect = ranSelect(
     'agent-panel-provider',
     PROVIDER_IDS.map((id) => ({ value: id, label: t(PROVIDER_LABEL_KEY[id]) })),
-    localStorageGetItem('agent-panel-provider') === 'wllama' ? 'wllama' : 'webllm',
+    'webllm',
   );
   providerSelect.setAttribute('aria-label', t('agentProviderLabel'));
 
@@ -169,7 +168,7 @@ export function createModelConfigurationForm(options: {
   const modelMemory = View('p').class('agent-model-memory').id('agent-model-memory').build();
   modelSelect.setAttribute('aria-describedby', 'agent-model-memory');
   const syncModelMemory = () => {
-    modelMemory.hidden = providerSelect.value === 'wllama';
+    modelMemory.hidden = false;
     const model = WEBLLM_MODELS.find((item) => item.id === modelSelect.value);
     modelMemory.textContent = model ? t('agentModelMemory').replace('{memory}', (model.vramMB / 1000).toFixed(2)) : '';
   };

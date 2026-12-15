@@ -39,5 +39,4 @@ To avoid relying on opaque third-party offline bundles or slow upstream merge cy
 These do not need source forks and are managed as regular dependencies:
 
 - **SheetJS (`public/libs/sheetjs/xlsx.full.min.js`)**: Required. `x2t.wasm` cannot open raw `.csv` files or HTML-table `.xls` exports; `packages/converter/src/spreadsheet.ts` and `public/libs/sheetjs/convert.worker.js` rely on SheetJS for `csv-to-xlsx`, `html-to-xlsx`, and `xlsx-to-csv`. Note that SheetJS Community Edition does not export cell styles, and `raw: false` infers types on long numbers and leading zeros.
-- **wllama (`packages/agent-core/vendor/wllama-count/`)**: Optional local AI runtime (MIT), managed via upstream releases and pnpm patches.
 - **Fonts (`public/fonts/`) and `ranui` (`public/ranui/`)**: Managed via `docs/font-licenses.md` and the `ranui` package dependency respectively.

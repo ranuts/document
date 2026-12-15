@@ -31,9 +31,8 @@ export { OllamaProvider, type OllamaProviderOptions } from './ollama';
 export { LoopbackProvider, validateLoopbackUrl, type LoopbackProviderOptions } from './loopback';
 export { GeminiProvider, type GeminiProviderOptions } from './gemini';
 
-export { WllamaProvider, type WllamaProviderOptions } from './wllama';
 export { normalizeGenerationOptions, type GenerationOptions, type GenerationSettings } from './generation';
-export { LocalInferenceProvider, detectGPUAdapter, DEFAULT_CPU_MODEL_URL, type LocalInferenceOptions } from './local';
+export { LocalInferenceProvider, detectGPUAdapter, type LocalInferenceOptions } from './local';
 export {
   resolveTaskModel,
   type ModelTask,
