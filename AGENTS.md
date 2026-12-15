@@ -1184,3 +1184,12 @@ other-format exports retain their independent output.
 - `pnpm run tsc` rebuilds workspace declarations before checking the app; `lint:ts` calls it. Do not rely on an earlier production build to refresh package contracts.
 - History v3 uses key-only revision/size indexing for retention; latest snapshot reads only one value. Conversation storage keeps explicit opt-in and atomic revision conflicts while updating individual sessions.
 - Panel context synchronization is lifecycle-owned: no periodic reads while closed, disabled or hidden, and BFCache restoration reinstalls observers. Keep extracted settings/context owners rather than adding them back to `panel.ts`.
+
+## 引擎自维护流程（2026-12-15 起）
+
+三大底层引擎已归口到 `ranuts` 组织以 **薄 Fork + GitHub Actions 自动构建 Release** 维护，详见 [`docs/vendor-maintenance.md`](docs/vendor-maintenance.md)：
+
+- **自维护仓库**：[`ranuts/sdkjs`](https://github.com/ranuts/sdkjs)（分支 `ranuts-v9.3.0.133`）、[`ranuts/web-apps`](https://github.com/ranuts/web-apps)（分支 `ranuts-v9.3.0.133`）、[`ranuts/onlyoffice-x2t-wasm`](https://github.com/ranuts/onlyoffice-x2t-wasm)（分支 `main`）；推送 `ranuts-v*` tag 自动发布离线产物与校验和。
+- **改引擎的铁律**：能在 `lib/onlyoffice/guards/*.ts` 拦截的优先写 TS guard；必须改引擎内部实现时，去对应 `ranuts/*` 源码仓提最小 commit 并通过 CI 发 Release 更新产物，**禁止直接手改 `public/sdkjs/` 或 `public/web-apps/` 下的压缩 JS**，也不要把压缩产物逆向还原为 TS。
+- **更新后必跑**：`test/unit/vendor-contract.test.ts` 与相关 E2E 回归。
+- **SheetJS（`public/libs/sheetjs/xlsx.full.min.js`）**：必需保留（`x2t.wasm` 无法导入 CSV 与 HTML 伪 `.xls`），按普通第三方库管理，不需要 Fork。
