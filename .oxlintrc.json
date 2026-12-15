@@ -16,8 +16,7 @@
     "public/help/**",
     "public/changelog/**",
     "public/convert/**",
-    "public/document_editor_service_worker.js",
-    "packages/agent-core/vendor/wllama-count/**"
+    "public/document_editor_service_worker.js"
   ],
   "rules": {
     "no-debugger": "error",

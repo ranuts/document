@@ -1,4 +1,4 @@
-export type AssistantOfflineCapability = 'webgpu' | 'wllama' | 'wllama-compat' | 'cpu' | 'cpu-compat' | 'pdf';
+export type AssistantOfflineCapability = 'webgpu' | 'pdf';
 
 interface OfflineWorker {
   postMessage(message: unknown, transfer: Transferable[]): void;

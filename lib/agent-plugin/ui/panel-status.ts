@@ -73,7 +73,7 @@ export interface PanelRuntimeStatusContext {
   endpointPending: boolean;
   hasConfiguration: boolean;
   cachedLocalModel: boolean;
-  currentProvider: 'webllm' | 'wllama';
+  currentProvider: 'webllm';
   selectedSource: string;
   localReady: boolean;
   useEndpointForChat: boolean;

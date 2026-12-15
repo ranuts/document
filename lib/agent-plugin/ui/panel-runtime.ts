@@ -1,17 +1,15 @@
 import { localStorageSetItem } from 'ranuts/utils';
 import { t } from '@ranuts/shared/i18n';
-import { DEFAULT_CPU_MODEL_URL, LocalInferenceProvider } from '@ranuts/agent-core/llm/local';
+import { LocalInferenceProvider } from '@ranuts/agent-core/llm/local';
 import { WEBLLM_MODELS } from '@ranuts/agent-core/llm/webllm';
 import type { LocalLLMProvider } from '@ranuts/agent-core/llm/types';
 import { modelSourceIdentity, type ModelSelection } from '@ranuts/agent-core/llm/model-source';
 import { rememberModelSource, rememberedModelSources } from '@ranuts/agent-core/llm/model-cache';
-import { WllamaProvider } from '@ranuts/agent-core/llm/wllama';
 import type { GenerationOptions } from '@ranuts/agent-core/llm/generation';
 import { prepareAssistantOffline } from '../../assistant-offline';
 import { AgentChatController, type ChatTurn } from './controller';
 import { createDocumentControllerBindings } from './controller-bindings';
 import type { EndpointConnection } from './endpoint-lifecycle';
-import { extractModelName } from './panel-chrome';
 
 type ValueElement = HTMLElement & { value: string };
 type ControllerBaseOptions = NonNullable<Parameters<typeof createDocumentControllerBindings>[0]['base']>;
@@ -22,14 +20,14 @@ export interface PanelControllerState {
   webllmProvider: LocalLLMProvider | null;
   localProviderKey: string;
   localProviderModel: ModelSelection | undefined;
-  loadingBackend: 'webllm' | 'wllama' | undefined;
+  loadingBackend: 'webllm' | undefined;
 }
 
 export interface BuildPanelControllerDeps {
   state: PanelControllerState;
   localOnly: boolean;
   hasRuntimeCleanup: boolean;
-  currentProvider: () => 'webllm' | 'wllama';
+  currentProvider: () => 'webllm';
   getControllerGeneration: () => number;
   getConversationRevision: () => number;
   isModelLoading: () => boolean;
@@ -53,7 +51,7 @@ export interface BuildPanelControllerDeps {
   syncSidebar: () => void;
 }
 
-/** Build or reuse the active AgentChatController for endpoint, wllama, or WebLLM backends. */
+/** Build or reuse the active AgentChatController for endpoint or WebLLM backends. */
 export function buildPanelController(deps: BuildPanelControllerDeps): AgentChatController | null {
   const {
     state,
@@ -69,15 +67,11 @@ export function buildPanelController(deps: BuildPanelControllerDeps): AgentChatC
     controllerOptions,
     historyStorage,
     generationOptions,
-    ggufUrl,
-    ggufFiles,
-    ggufCpu,
     note,
     loadingStatus,
     selectedLocalModel,
     localSource,
     appendTurn,
-    updateFileProgress,
     updateLoadProgress,
     syncRuntimeStatus,
     syncSidebar,
@@ -112,28 +106,6 @@ export function buildPanelController(deps: BuildPanelControllerDeps): AgentChatC
     return state.controller;
   }
 
-  if (id === 'wllama') {
-    if (!state.controller || state.controllerKind !== 'wllama') {
-      state.controller?.dispose();
-      state.localProviderKey = 'wllama';
-      state.webllmProvider ??= new WllamaProvider({
-        prepareRuntimeAssets: prepareAssistantOffline,
-        generation: generationOptions,
-        modelUrl: ggufUrl.value.trim(),
-        modelFiles: Array.from(ggufFiles.files ?? []),
-        cpuOnly: ggufCpu.checked,
-        onProgress: ({ loaded, total }) => {
-          if (generation !== getControllerGeneration() || !isModelLoading()) return;
-          note.textContent = `${(loaded / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`;
-          updateFileProgress(loaded, total);
-        },
-      });
-      state.controller = new AgentChatController(state.webllmProvider, emit, options);
-      state.controllerKind = 'wllama';
-    }
-    return state.controller;
-  }
-
   if (id === 'webllm') {
     const model = { id: selectedLocalModel(), ...localSource() };
     const kind = `webllm:${modelSourceIdentity(model.id, model)}`;
@@ -159,23 +131,9 @@ export function buildPanelController(deps: BuildPanelControllerDeps): AgentChatC
               syncSidebar();
             },
             onProgress: (p) => {
-              if (
-                generation === getControllerGeneration() &&
-                isModelLoading() &&
-                currentProvider() === 'webllm' &&
-                state.loadingBackend !== 'wllama'
-              ) {
+              if (generation === getControllerGeneration() && isModelLoading() && currentProvider() === 'webllm') {
                 note.textContent = p.text;
                 updateLoadProgress(p.progress);
-              }
-            },
-          },
-          wllama: {
-            modelUrl: ggufUrl.value.trim() || undefined,
-            onProgress: ({ loaded, total }) => {
-              if (generation === getControllerGeneration() && isModelLoading() && state.loadingBackend !== 'webllm') {
-                note.textContent = `${(loaded / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`;
-                updateFileProgress(loaded, total);
               }
             },
           },
@@ -183,10 +141,7 @@ export function buildPanelController(deps: BuildPanelControllerDeps): AgentChatC
             if (generation === getControllerGeneration() && isModelLoading()) {
               state.loadingBackend = backend;
               note.textContent = t('agentPreparing');
-              loadingStatus.title =
-                backend === 'wllama'
-                  ? extractModelName(ggufUrl.value.trim() || DEFAULT_CPU_MODEL_URL)
-                  : selectedLocalModel();
+              loadingStatus.title = selectedLocalModel();
               updateLoadProgress();
             }
           },
@@ -208,7 +163,7 @@ export interface LoadPanelModelDeps {
   hasRuntimeCleanupFailed: () => boolean;
   getWebllmProvider: () => LocalLLMProvider | null;
   getLocalProviderModel: () => ModelSelection | undefined;
-  currentProvider: () => 'webllm' | 'wllama';
+  currentProvider: () => 'webllm';
   loadBtn: HTMLElement;
   ggufLoad: HTMLElement;
   loadStop: HTMLElement;
@@ -218,7 +173,7 @@ export interface LoadPanelModelDeps {
   cacheList: HTMLDetailsElement;
   note: HTMLElement;
   setModelLoading: (loading: boolean) => void;
-  setLoadingBackend: (backend: 'webllm' | 'wllama' | undefined) => void;
+  setLoadingBackend: (backend: 'webllm' | undefined) => void;
   clearLoadingFraction: () => void;
   incrementLoadAttempt: () => void;
   onConfigured: () => void;
@@ -265,7 +220,7 @@ export async function loadPanelModel(deps: LoadPanelModelDeps): Promise<void> {
   const generation = getControllerGeneration();
   let loading: LocalLLMProvider | null = null;
   setModelLoading(true);
-  setLoadingBackend(currentProvider() === 'wllama' ? 'wllama' : undefined);
+  setLoadingBackend(undefined);
   refreshSendAvailability();
   syncSidebar();
   clearLoadingFraction();
@@ -274,9 +229,9 @@ export async function loadPanelModel(deps: LoadPanelModelDeps): Promise<void> {
   incrementLoadAttempt();
   loadBtn.setAttribute('disabled', '');
   ggufLoad.setAttribute('disabled', '');
-  ggufStop.hidden = currentProvider() !== 'wllama';
-  loadStop.hidden = currentProvider() !== 'webllm';
-  if (actionFocused) (currentProvider() === 'wllama' ? ggufStop : loadStop).focus();
+  ggufStop.hidden = true;
+  loadStop.hidden = false;
+  if (actionFocused) loadStop.focus();
   try {
     const cleanup = getRuntimeCleanup();
     if (cleanup) await cleanup;
