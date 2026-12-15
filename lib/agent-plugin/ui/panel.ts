@@ -52,7 +52,6 @@ import { agentTools } from '../tools';
 import { parseDirectDocumentIntent } from '../direct-intent';
 import { captureDocumentContext, resolveContextCommand } from '../document-context';
 import type { LLMMessage } from '@ranuts/agent-core/llm/types';
-import { LocalInferenceProvider } from '@ranuts/agent-core/llm/local';
 import { isModelCached, WEBLLM_MODELS } from '@ranuts/agent-core/llm/webllm';
 import type { LocalLLMProvider } from '@ranuts/agent-core/llm/types';
 import type { ModelSelection } from '@ranuts/agent-core/llm/model-source';
@@ -65,7 +64,6 @@ import {
   isCloudEndpointKind,
   readEndpointSettings,
 } from './endpoint-settings';
-import { WllamaProvider } from '@ranuts/agent-core/llm/wllama';
 import {
   generateWriting,
   WRITING_LANGUAGES,
@@ -113,7 +111,6 @@ import { createRequestRouting } from './request-routing';
 import { createPanelWorkspace, type PanelWorkspaceView } from './panel-workspace';
 import { createPanelSettingsView } from './settings-view';
 import { generateDocumentDraft } from './document-draft';
-import { listCachedGGUF } from '@ranuts/agent-core/llm/model-cache';
 import { compactSelect, createPanelDisableControl, createPanelHistoryChrome } from './panel-chrome';
 import { syncPanelRuntimeStatus, syncWriteDestinationBanner } from './panel-status';
 import { applyPanelReply, waitForPanelToolReview } from './panel-review';
@@ -427,7 +424,7 @@ export function createAgentPanel(
   let cacheBusy = false;
   let syncOfflineSettings = () => {};
   let loadingFraction: number | undefined;
-  let loadingBackend: 'webllm' | 'wllama' | undefined;
+  let loadingBackend: 'webllm' | undefined;
   let evidenceBaseline: unknown;
   let resultMetadata: Readonly<Record<string, unknown>> | undefined;
   const chatLabels = (): ChatViewLabels => chatViewLabels(proposalMode && writingSelect.value !== 'tools');
@@ -892,8 +889,7 @@ export function createAgentPanel(
   chat.restoreHistory(historyToTurns(historyStorage.load()));
 
   // ── Controller wiring ───────────────────────────────────────────────────
-  const currentProvider = (): 'webllm' | 'wllama' =>
-    activeTaskModel().source !== 'default' ? 'webllm' : providerSelect.value === 'wllama' ? 'wllama' : 'webllm';
+  const currentProvider = (): 'webllm' => 'webllm';
 
   let controller: AgentChatController | null = null;
   let controllerKind = '';
@@ -1111,20 +1107,17 @@ export function createAgentPanel(
   };
 
   const syncProviderUi = (): void => {
-    const id = currentProvider();
-    modelRow.style.display = id === 'webllm' ? '' : 'none';
-    ggufRow.style.display = id === 'wllama' ? '' : 'none';
+    modelRow.style.display = '';
+    ggufRow.style.display = 'none';
     syncChatOnlyHint();
     if (runtimeCleanupFailed) {
       note.textContent = t('agentModelCleanupFailed');
-    } else if (id === 'wllama') {
-      note.textContent = t('agentWllamaHint');
     } else {
       void updateLocalHint();
     }
   };
   providerSelect.addEventListener('change', () => {
-    localStorageSetItem('agent-panel-provider', providerSelect.value === 'wllama' ? 'wllama' : 'webllm');
+    localStorageSetItem('agent-panel-provider', 'webllm');
     resetController();
     syncProviderUi();
   });
@@ -1588,11 +1581,7 @@ export function createAgentPanel(
       writingSelect.value as ModelTask,
       isModelFreeToolRequest(text, captureDocumentContext()),
     );
-    if (
-      localModelNeeded &&
-      (currentProvider() === 'wllama' || currentProvider() === 'webllm') &&
-      !webllmProvider?.isReady()
-    ) {
+    if (localModelNeeded && currentProvider() === 'webllm' && !webllmProvider?.isReady()) {
       syncRuntimeStatus();
       note.textContent = t(runtimeCleanupFailed ? 'agentModelCleanupFailed' : 'agentModelFirstDownload');
       return owned('failed');
@@ -1930,9 +1919,7 @@ export function createAgentPanel(
           {
             referenceData: sourceReference,
             pendingProposal: request.refinement ? pendingProposal : undefined,
-            stableCapabilityPrefix:
-              webllmProvider instanceof WllamaProvider ||
-              (webllmProvider instanceof LocalInferenceProvider && webllmProvider.backend === 'wllama'),
+            stableCapabilityPrefix: false,
           },
         );
         if (!plans.length || plans.length > 4 || plans.slice(0, -1).some((plan) => !plan.readOnly))
@@ -2737,10 +2724,7 @@ export function createAgentPanel(
     const revision = viewRevision;
     const attempt = loadAttempt;
     const route = routeKey();
-    const configured =
-      currentProvider() === 'webllm'
-        ? isModelCached(selectedLocalModel(), localSource())
-        : listCachedGGUF().then((models) => models.some((model) => model.complete && model.url === ggufUrl.value));
+    const configured = isModelCached(selectedLocalModel(), localSource());
     void configured
       .catch(() => false)
       .then((cached) => {

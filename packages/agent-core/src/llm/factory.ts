@@ -8,11 +8,10 @@ import { OpenAIProvider, type OpenAIProviderOptions } from './openai';
 import { OllamaProvider, type OllamaProviderOptions } from './ollama';
 import { GeminiProvider, type GeminiProviderOptions } from './gemini';
 import type { LLMProvider } from './types';
-import { WllamaProvider, type WllamaProviderOptions } from './wllama';
 import { WebLLMProvider, type WebLLMProviderOptions } from './webllm';
 import { LoopbackProvider, type LoopbackProviderOptions } from './loopback';
 
-export type ProviderId = 'anthropic' | 'openai' | 'webllm' | 'ollama' | 'gemini' | 'wllama' | 'loopback';
+export type ProviderId = 'anthropic' | 'openai' | 'webllm' | 'ollama' | 'gemini' | 'loopback';
 
 // `model` is required on the loopback options, so they join the intersection as
 // Partial to keep ProviderOptions all-optional for every other provider.
@@ -21,13 +20,10 @@ export type ProviderOptions = AnthropicProviderOptions &
   OllamaProviderOptions &
   GeminiProviderOptions &
   WebLLMProviderOptions &
-  WllamaProviderOptions &
   Partial<LoopbackProviderOptions>;
 
 export function createProvider(id: ProviderId, options: ProviderOptions = {}): LLMProvider {
   switch (id) {
-    case 'wllama':
-      return new WllamaProvider(options);
     case 'webllm':
       return new WebLLMProvider(options);
     case 'openai':

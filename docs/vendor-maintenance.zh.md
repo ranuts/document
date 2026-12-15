@@ -39,5 +39,4 @@
 不需要 Fork 源码维护，按常规依赖管理即可：
 
 - **SheetJS（`public/libs/sheetjs/xlsx.full.min.js`）**：必需保留。`x2t.wasm` 无法打开原始 `.csv` 及后台导出的 HTML 表格伪 `.xls`，`packages/converter/src/spreadsheet.ts` 与 `public/libs/sheetjs/convert.worker.js` 依赖 SheetJS 处理 `csv-to-xlsx`、`html-to-xlsx`、`xlsx-to-csv`。注意 SheetJS 社区版不支持导出单元格样式，且 `raw: false` 会对长数字/前导零做类型推断。
-- **wllama（`packages/agent-core/vendor/wllama-count/`）**：可选本地 AI 运行时（MIT），按上游版本 + pnpm patch 管理。
 - **字体（`public/fonts/`）与 `ranui`（`public/ranui/`）**：分别按 `docs/font-licenses.md` 和 `ranui` 包依赖管理。

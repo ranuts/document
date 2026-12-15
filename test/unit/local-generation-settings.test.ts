@@ -2,7 +2,6 @@
 import { completionStream } from './lib/webllm-fixture';
 import { expect, it, vi } from 'vitest';
 import { WebLLMProvider } from '../../packages/agent-core/src/llm/webllm';
-import { WllamaProvider } from '../../packages/agent-core/src/llm/wllama';
 
 const reply = { choices: [{ message: { content: 'answer' }, finish_reason: 'stop' }] };
 it('applies local generation settings to WebLLM without reloading its engine', async () => {
@@ -22,29 +21,6 @@ it('applies local generation settings to WebLLM without reloading its engine', a
   expect(provider.isReady()).toBe(true);
 });
 
-it('applies the same settings to CPU inference without recreating the runtime', async () => {
-  const create = vi.fn(async (_body: Record<string, unknown>) => reply);
-  const factory = vi.fn(async () => ({
-    isModelLoaded: () => true,
-    createChatCompletion: create,
-    exit: async () => {},
-  }));
-  const provider = new WllamaProvider({ engineFactory: factory });
-  await provider.preload();
-  provider.setGenerationOptions({ systemPrompt: 'Respond briefly.', temperature: 0.2, topP: 0.9, maxTokens: 128 });
-  await provider.chat([{ role: 'user', content: 'hello' }], []);
-  expect(create.mock.calls[0][0]).toMatchObject({
-    temperature: 0.2,
-    top_p: 0.9,
-    max_tokens: 128,
-    messages: [
-      { role: 'system', content: 'Respond briefly.' },
-      { role: 'user', content: 'hello' },
-    ],
-  });
-  expect(factory).toHaveBeenCalledOnce();
-});
-
 it.each([
   { temperature: NaN },
   { temperature: 3 },
@@ -56,7 +32,6 @@ it.each([
   { systemPrompt: 'x'.repeat(2001) },
 ])('rejects invalid local generation settings before running the engine: %j', (generation) => {
   expect(() => new WebLLMProvider({ generation })).toThrow(/generation|prompt|temperature|token|top/i);
-  expect(() => new WllamaProvider({ generation })).toThrow(/generation|prompt|temperature|token|top/i);
 });
 
 it('keeps schema-constrained writing deterministic for models without a sampling requirement', async () => {

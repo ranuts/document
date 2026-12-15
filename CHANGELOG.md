@@ -34,6 +34,11 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Changed
 
+- Browser-local AI assistant now standardizes on WebLLM (WebGPU) and drops the
+  experimental `wllama` CPU WASM fallback (-19.5 MB vendored WASM). Devices
+  without WebGPU are guided to connect a local Ollama service or configure a
+  cloud API endpoint.
+
 - Static landing pages now load `ranui@1.0.0` via native ES Modules with
   deduplicated shared chunks and immutable chunk caching, cutting homepage UI
   component JavaScript by ~53% ([#348](https://github.com/ranuts/document/pull/348)).

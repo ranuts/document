@@ -2,7 +2,7 @@ import { WRITING_LANGUAGES, type WritingLanguage } from './writing-task';
 
 export type ModelTask = 'chat' | 'tools' | 'translate' | 'summarize' | 'rewrite';
 export interface TaskModelBinding {
-  backend: 'webllm' | 'wllama' | 'loopback';
+  backend: 'webllm' | 'loopback';
   /** Runtime model identity, not a display label. */
   model: string;
 }
@@ -34,7 +34,7 @@ export function resolveTaskModel(
     request.task === 'translate' ? preferences.translations?.[request.targetLanguage!] : undefined;
   const taskBinding = preferences.tasks?.[request.task];
   const selected = languageBinding ?? taskBinding ?? fallback;
-  if (!['webllm', 'wllama', 'loopback'].includes(selected.backend) || !selected.model.trim())
+  if (!['webllm', 'loopback'].includes(selected.backend) || !selected.model.trim())
     throw new Error('Invalid task model binding');
   return {
     binding: { backend: selected.backend, model: selected.model },

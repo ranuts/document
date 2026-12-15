@@ -141,7 +141,6 @@ it('offers only browser-local backends and keeps remote credentials out of the p
   const select = panel.querySelector('.agent-panel-provider') as HTMLElement & { value: string };
   expect(Array.from(select.querySelectorAll('r-option')).map((option) => option.getAttribute('value'))).toEqual([
     'webllm',
-    'wllama',
   ]);
   expect(panel.querySelector('.agent-panel-key-input')).toBeNull();
   expect(panel.querySelector('.agent-api-base')).toBeNull();
@@ -251,12 +250,11 @@ it('preserves the composer draft when local inference has not been loaded', asyn
   expect(input.value).toBe('请润色选中的段落');
 });
 
-it('offers an explicit GGUF backend without changing the default provider', () => {
+it('exposes WebLLM as the sole browser-local provider', () => {
   const panel = createAgentPanel();
   const select = panel.querySelector('.agent-panel-provider')!;
   expect(select.getAttribute('value')).toBe('webllm');
-  expect(select.querySelector('r-option[value="wllama"]')).not.toBeNull();
-  expect(panel.querySelector('.agent-panel-gguf-files')).not.toBeNull();
+  expect(select.querySelector('r-option[value="wllama"]')).toBeNull();
 });
 
 it('retains local model settings if an invalid remote provider value is injected', () => {
@@ -271,22 +269,16 @@ it('retains local model settings if an invalid remote provider value is injected
   expect(panel.querySelector('.agent-api-model')).toBeNull();
 });
 
-it('shows GGUF settings only for wllama and retains a draft until explicit loading', async () => {
+it('keeps GGUF controls hidden and retains a draft until explicit WebLLM loading', async () => {
   const panel = createAgentPanel();
-  const select = panel.querySelector('.agent-panel-provider') as HTMLElement & { value: string };
-  select.value = 'wllama';
-  select.dispatchEvent(new Event('change'));
-  expect((panel.querySelector('.agent-panel-gguf-row') as HTMLElement).style.display).toBe('');
-  expect((panel.querySelector('.agent-panel-model-row') as HTMLElement).style.display).toBe('none');
+  expect((panel.querySelector('.agent-panel-gguf-row') as HTMLElement).style.display).toBe('none');
+  expect((panel.querySelector('.agent-panel-model-row') as HTMLElement).style.display).toBe('');
   const textarea = panel.querySelector<HTMLTextAreaElement>('.cui-input')!;
   textarea.value = '我的草稿';
   textarea.dispatchEvent(new Event('input', { bubbles: true }));
   textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(textarea.value).toBe('我的草稿');
-  select.value = 'webllm';
-  select.dispatchEvent(new Event('change'));
-  expect((panel.querySelector('.agent-panel-gguf-row') as HTMLElement).style.display).toBe('none');
 });
 
 it('clears a previous URL when local GGUF files are selected', () => {
@@ -548,13 +540,12 @@ it('restores resizing and the editor AI entry on repeated cached returns without
 });
 
 it('refreshes stale loaded guidance after a cached return without claiming model readiness', () => {
-  localStorage.setItem('agent-panel-provider', 'wllama');
   const panel = createAgentPanel();
   const note = panel.querySelector<HTMLElement>('.agent-panel-note')!;
   note.textContent = t('agentModelLoaded');
   window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
   window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-  expect(note.textContent).toBe(t('agentWllamaHint'));
+  expect(note.textContent).not.toBe(t('agentModelLoaded'));
 });
 
 it('shows selected local model filenames safely and clears them when switching to a URL', () => {
