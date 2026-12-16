@@ -120,7 +120,7 @@ pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
-欢迎反馈和贡献： [Issues](https://github.com/ranuts/document/issues) · [Pull requests](https://github.com/ranuts/document/pulls)
+欢迎反馈和贡献： [Issues](https://github.com/ranuts/document/issues) · [Pull requests](https://github.com/ranuts/document/pulls) · [引擎自维护流程](docs/vendor-maintenance.md)
 
 ## 📚 基于这些项目
 
