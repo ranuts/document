@@ -7,58 +7,6 @@ export async function deleteCachedModel(modelId: string, source: ModelSource = {
   await deleteChatConfigInCache(modelId, config);
 }
 
-/** Uses the same OPFS / Cache API fallback as the CPU provider. */
-async function ggufCache() {
-  const { CacheManager } = await import('@wllama/wllama/esm/index.js');
-  const { selectWllamaStorage } = await import('./wllama-cache-storage');
-  const storage = await selectWllamaStorage(
-    navigator.storage?.getDirectory
-      ? async () => (await navigator.storage.getDirectory()).getDirectoryHandle('cache', { create: true })
-      : undefined,
-    () => caches.open('local-ai-wllama-models-v1'),
-    location.origin,
-  );
-  return new CacheManager(storage ? [storage] : undefined);
-}
-interface GGUFGroup {
-  name: string;
-  url: string;
-  size: number;
-  files: string[];
-  complete: boolean;
-}
-function groupGGUF(
-  entries: Array<{ name: string; size: number; metadata: { originalURL: string; originalSize?: number } }>,
-): GGUFGroup[] {
-  const groups = new Map<string, GGUFGroup>();
-  for (const entry of entries) {
-    const original = entry.metadata.originalURL;
-    if (!/^https?:\/\//.test(original) || !/\.gguf(?:$|\?)/i.test(original)) continue;
-    const url = original.replace(/-\d{5}-of-(\d{5})\.gguf(?=$|\?)/i, '-00001-of-$1.gguf');
-    const group = groups.get(url) ?? { name: url, url, size: 0, files: [], complete: true };
-    group.size += entry.size;
-    group.complete &&= entry.metadata.originalSize === undefined || entry.size === entry.metadata.originalSize;
-    group.files.push(entry.name);
-    groups.set(url, group);
-  }
-  return [...groups.values()].map((group) => {
-    const shards = Number(group.url.match(/-00001-of-(\d{5})\.gguf/i)?.[1] ?? 1);
-    return { ...group, complete: group.complete && group.files.length === shards };
-  });
-}
-export async function listCachedGGUF(): Promise<GGUFGroup[]> {
-  if (typeof navigator === 'undefined' || typeof caches === 'undefined') return [];
-  return groupGGUF(await (await ggufCache()).list());
-}
-export async function deleteCachedGGUF(name: string): Promise<void> {
-  const manager = await ggufCache();
-  const group = groupGGUF(await manager.list()).find((item) => item.name === name);
-  if (!group) throw new Error('Cached model is no longer available');
-  // Avoid a full inventory scan per shard (body reads on the Cache API fallback).
-  const files = new Set(group.files);
-  await manager.deleteMany((entry) => files.has(entry.name));
-}
-
 export interface CachedModelSource extends ModelSource {
   id: string;
   label: string;

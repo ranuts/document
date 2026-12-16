@@ -1,5 +1,5 @@
 /** Build hosts may persist the runtime that is actually being activated. */
-export type RuntimeCapability = 'webgpu' | 'wllama' | 'wllama-compat' | 'cpu' | 'cpu-compat';
+export type RuntimeCapability = 'webgpu';
 export type RuntimeAssetPreparation = (capability: RuntimeCapability) => unknown;
 
 /** Persistence is advisory and must never stall initialization or surface quota failures. */

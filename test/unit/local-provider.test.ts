@@ -29,7 +29,7 @@ function engine(name: string, load: () => Promise<void> = async () => {}) {
   } satisfies LocalLLMProvider;
 }
 
-it.each([true, false])('delegates JSON streaming to the active local backend (GPU: %s)', async (gpuAvailable) => {
+it('delegates JSON streaming to WebLLM when WebGPU is available', async () => {
   const raw = '{"text":"Hello"}';
   const generateJSONStream = vi.fn<NonNullable<LocalLLMProvider['generateJSONStream']>>(
     async (_messages, _schema, delta) => {
@@ -37,11 +37,10 @@ it.each([true, false])('delegates JSON streaming to the active local backend (GP
       return { text: raw, toolCalls: [], stopReason: 'stop', assistant: { role: 'assistant', content: raw } };
     },
   );
-  const active = { ...engine(gpuAvailable ? 'webllm' : 'wllama'), generateJSONStream };
+  const active = { ...engine('webllm'), generateJSONStream };
   const provider = new LocalInferenceProvider({
-    detectGPU: async () => gpuAvailable,
+    detectGPU: async () => true,
     gpu: () => active,
-    cpu: () => active,
   });
   await provider.preload();
   const delta = vi.fn();
@@ -58,44 +57,36 @@ it.each([true, false])('delegates JSON streaming to the active local backend (GP
   await provider.dispose();
 });
 
-it('uses CPU when no GPU adapter exists, without loading GPU or implicitly downloading on chat', async () => {
+it('rejects clearly when no WebGPU adapter exists without loading GPU', async () => {
   const gpu = engine('webllm');
-  const cpu = engine('wllama');
-  const provider = new LocalInferenceProvider({ detectGPU: async () => false, gpu: () => gpu, cpu: () => cpu });
+  const provider = new LocalInferenceProvider({ detectGPU: async () => false, gpu: () => gpu });
   await expect(provider.chat([], [])).rejects.toThrow(/load/i);
-  expect(cpu.preload).not.toHaveBeenCalled();
-  await provider.preload();
-  expect(provider.backend).toBe('wllama');
-  expect((await provider.chat([{ role: 'user', content: '你好' }], [])).text).toBe('你好');
+  await expect(provider.preload()).rejects.toThrow(/WebGPU/i);
+  expect(provider.backend).toBeUndefined();
   expect(gpu.preload).not.toHaveBeenCalled();
 });
 
-it('uses CPU if GPU adapter detection rejects', async () => {
-  const cpu = engine('wllama');
+it('rejects clearly if GPU adapter detection throws', async () => {
   const provider = new LocalInferenceProvider({
     detectGPU: async () => {
       throw new Error('adapter denied');
     },
-    cpu: () => cpu,
   });
-  await provider.preload();
-  expect(provider.isReady()).toBe(true);
-  expect(provider.backend).toBe('wllama');
+  await expect(provider.preload()).rejects.toThrow(/WebGPU/i);
+  expect(provider.isReady()).toBe(false);
 });
 
 it.each([true, false])(
-  'does not initialize either backend after cancellation during adapter detection (%s)',
+  'does not initialize backend after cancellation during adapter detection (%s)',
   async (available) => {
     let finish!: (value: boolean) => void;
     const gpu = vi.fn(() => engine('webllm'));
-    const cpu = vi.fn(() => engine('wllama'));
     const provider = new LocalInferenceProvider({
       detectGPU: () =>
         new Promise<boolean>((resolve) => {
           finish = resolve;
         }),
       gpu,
-      cpu,
     });
     const pending = provider.preload();
     const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
@@ -103,14 +94,13 @@ it.each([true, false])(
     finish(available);
     await rejected;
     expect(gpu).not.toHaveBeenCalled();
-    expect(cpu).not.toHaveBeenCalled();
     expect(provider.backend).toBeUndefined();
     expect(provider.isReady()).toBe(false);
     await expect(provider.preload()).rejects.toMatchObject({ name: 'AbortError' });
   },
 );
 
-it('releases a failed GPU before loading CPU and shares concurrent initialization', async () => {
+it('releases a failed GPU and shares concurrent initialization', async () => {
   const order: string[] = [];
   const gpu = engine('webllm', async () => {
     order.push('gpu');
@@ -119,16 +109,14 @@ it('releases a failed GPU before loading CPU and shares concurrent initializatio
   gpu.dispose.mockImplementation(async () => {
     order.push('release');
   });
-  const cpu = engine('wllama', async () => {
-    order.push('cpu');
-  });
-  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu, cpu: () => cpu });
-  await Promise.all([provider.preload(), provider.preload()]);
-  expect(order).toEqual(['gpu', 'release', 'cpu']);
-  expect(provider.backend).toBe('wllama');
+  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu });
+  const results = await Promise.allSettled([provider.preload(), provider.preload()]);
+  expect(results.every((r) => r.status === 'rejected')).toBe(true);
+  expect(order).toEqual(['gpu', 'release']);
+  expect(provider.backend).toBeUndefined();
 });
 
-it('does not fall back after disposal while GPU loading is pending', async () => {
+it('propagates AbortError on disposal while GPU loading is pending', async () => {
   let reject!: (error: Error) => void;
   const gpu = engine(
     'webllm',
@@ -137,63 +125,53 @@ it('does not fall back after disposal while GPU loading is pending', async () =>
         reject = fail;
       }),
   );
-  const cpu = engine('wllama');
-  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu, cpu: () => cpu });
+  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu });
   const loading = provider.preload();
   const rejected = expect(loading).rejects.toMatchObject({ name: 'AbortError' });
   await vi.waitFor(() => expect(gpu.preload).toHaveBeenCalled());
   await provider.dispose();
   reject(new Error('load cancelled'));
   await rejected;
-  expect(cpu.preload).not.toHaveBeenCalled();
   expect(provider.isReady()).toBe(false);
 });
 
-it('never falls back on an initialization AbortError', async () => {
+it('propagates initialization AbortError directly', async () => {
   const gpu = engine('webllm', async () => {
     throw new DOMException('Stopped', 'AbortError');
   });
-  const cpu = engine('wllama');
-  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu, cpu: () => cpu });
+  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu });
   await expect(provider.preload()).rejects.toMatchObject({ name: 'AbortError' });
-  expect(cpu.preload).not.toHaveBeenCalled();
 });
 
-it('reports both failures and permits explicit retry with fresh candidates', async () => {
+it('reports GPU failure and permits explicit retry with fresh candidates', async () => {
   const provider = new LocalInferenceProvider({
     detectGPU: async () => true,
     gpu: () =>
       engine('webllm', async () => {
         throw new Error('GPU failed');
       }),
-    cpu: () =>
-      engine('wllama', async () => {
-        throw new Error('CPU failed');
-      }),
   });
   await expect(provider.preload()).rejects.toMatchObject({
-    errors: [expect.objectContaining({ message: 'GPU failed' }), expect.objectContaining({ message: 'CPU failed' })],
+    errors: [expect.objectContaining({ message: 'GPU failed' })],
   });
   await expect(provider.preload()).rejects.toBeInstanceOf(AggregateError);
   expect(provider.isReady()).toBe(false);
 });
 
-it('does not replay failed streaming output through a fallback or expose tools', async () => {
+it('does not expose tools during streaming', async () => {
   const gpu = engine('webllm');
   gpu.chatStream.mockImplementation(async (_messages, tools, delta) => {
     expect(tools).toEqual([]);
     delta('partial');
     throw new Error('worker lost');
   });
-  const cpu = engine('wllama');
-  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu, cpu: () => cpu });
+  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu });
   await provider.preload();
   const delta = vi.fn();
   await expect(provider.chatStream([], [{ name: 'write', description: '', inputSchema: {} }], delta)).rejects.toThrow(
     'worker lost',
   );
   expect(delta.mock.calls).toEqual([['partial']]);
-  expect(cpu.preload).not.toHaveBeenCalled();
 });
 
 it('requires an actual GPU adapter rather than the presence of navigator.gpu', async () => {
@@ -218,12 +196,12 @@ it('requires an actual GPU adapter rather than the presence of navigator.gpu', a
   }
 });
 
-it('can recover from total initialization failure on an explicit retry', async () => {
+it('can recover from initialization failure on an explicit retry', async () => {
   let attempts = 0;
   const provider = new LocalInferenceProvider({
-    detectGPU: async () => false,
-    cpu: () =>
-      engine('wllama', async () => {
+    detectGPU: async () => true,
+    gpu: () =>
+      engine('webllm', async () => {
         if (++attempts === 1) throw new Error('temporary storage error');
       }),
   });
@@ -246,8 +224,8 @@ it('rejects unsolicited native tool calls from a local engine', async () => {
 });
 
 it('delegates measured-budget capability only to its ready active engine', async () => {
-  const cpu = { ...engine('wllama'), hasExactContextBudget: () => true };
-  const provider = new LocalInferenceProvider({ detectGPU: async () => false, cpu: () => cpu });
+  const gpu = { ...engine('webllm'), hasExactContextBudget: () => true };
+  const provider = new LocalInferenceProvider({ detectGPU: async () => true, gpu: () => gpu });
   expect(provider.hasExactContextBudget()).toBe(false);
   await provider.preload();
   expect(provider.hasExactContextBudget()).toBe(true);

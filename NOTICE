@@ -180,16 +180,3 @@ are used only to describe the file formats this editor reads and writes.
 
 The application icon is an independently drawn, neutral document illustration.
 It contains no upstream product logo, trademark or project initials.
-
-4. Optional local AI runtime
-----------------------------
-
-wllama 3.6.1 (https://github.com/ngxson/wllama), Copyright (c) 2024
-Xuan Son NGUYEN, is distributed under the MIT license. Its WASM runtime
-includes llama.cpp. License copies are shipped in public/licenses/.
-Model weights are not bundled; their licenses are independent of the runtime.
-The matching optional @wllama/wllama-compat 3.6.1 package is also MIT licensed.
-The local pnpm patch modifies wllama's memory64 capability detection and
-propagates fatal worker errors and explicit termination to pending and
-subsequent tasks; see
-patches/@wllama__wllama@3.6.1.patch.

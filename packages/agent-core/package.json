@@ -29,8 +29,7 @@
     }
   },
   "files": [
-    "dist",
-    "vendor"
+    "dist"
   ],
   "sideEffects": false,
   "scripts": {
@@ -42,9 +41,7 @@
     "@anthropic-ai/sdk": "^1.19.0",
     "@cfworker/json-schema": "^4.1.8",
     "@mlc-ai/web-llm": "0.2.89",
-    "@streamparser/json": "0.0.26",
-    "@wllama/wllama": "4.0.0",
-    "@wllama/wllama-compat": "4.0.0"
+    "@streamparser/json": "0.0.26"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
