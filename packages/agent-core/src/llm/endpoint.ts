@@ -80,9 +80,28 @@ export async function listEndpointModels(
       : [];
   let models: string[];
   switch (endpoint.kind) {
-    case 'loopback':
-      models = names(((await request(base + '/api/tags', {})) as { models?: unknown } | null)?.models, 'name');
+    case 'loopback': {
+      let tryOpenAI = false;
+      try {
+        const result = (await request(base + '/api/tags', {})) as { models?: unknown } | null;
+        if (Array.isArray(result?.models)) {
+          models = names(result.models, 'name');
+        } else {
+          models = [];
+          tryOpenAI = true;
+        }
+      } catch (error) {
+        const status =
+          error && typeof error === 'object' && 'status' in error ? (error as { status?: unknown }).status : undefined;
+        if (status !== 404 && status !== 405) throw error;
+        models = [];
+        tryOpenAI = true;
+      }
+      if (tryOpenAI) {
+        models = names(((await request(base + '/v1/models', {})) as { data?: unknown } | null)?.data, 'id');
+      }
       break;
+    }
     case 'openai-compatible':
       models = names(
         (
