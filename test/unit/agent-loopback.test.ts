@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
+import { listEndpointModels } from '../../packages/agent-core/src/llm/endpoint';
 import { LoopbackProvider, validateLoopbackUrl } from '../../packages/agent-core/src/llm/loopback';
 import { createProvider } from '../../packages/agent-core/src/llm/factory';
 it('is reachable through the factory, which requires an explicit model', () => {
@@ -12,6 +13,8 @@ it('is reachable through the factory, which requires an explicit model', () => {
 it('accepts only explicit loopback origins without credentials or query data', () => {
   expect(validateLoopbackUrl('http://127.0.0.1:11434/')).toBe('http://127.0.0.1:11434');
   expect(validateLoopbackUrl('http://[::1]:11434')).toBe('http://[::1]:11434');
+  expect(validateLoopbackUrl('http://localhost:1234/v1')).toBe('http://localhost:1234');
+  expect(validateLoopbackUrl('http://127.0.0.1:8080/v1/')).toBe('http://127.0.0.1:8080');
   for (const value of [
     'https://example.com',
     'http://192.168.1.2',
@@ -175,4 +178,88 @@ it('retains safe HTTP status without reading provider error bodies', async () =>
   });
   await expect(provider.preload()).rejects.toMatchObject({ status: 503, message: 'Local service request failed' });
   expect(body).not.toHaveBeenCalled();
+});
+
+it('falls back to OpenAI-compatible /v1/models and /v1/chat/completions when /api/tags returns 404', async () => {
+  const requests: Array<{ url: string; init: RequestInit }> = [];
+  const provider = new LoopbackProvider({
+    model: 'qwen3.5-9b-q4',
+    baseUrl: 'http://localhost:1234/v1',
+    fetchImpl: async (url, init) => {
+      requests.push({ url, init });
+      if (url.endsWith('/api/tags')) return new Response('Not Found', { status: 404 });
+      if (url.endsWith('/v1/models')) return Response.json({ data: [{ id: 'qwen3.5-9b-q4' }] });
+      return Response.json({
+        choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+      });
+    },
+  });
+  await provider.preload();
+  expect(provider.isReady()).toBe(true);
+  const result = await provider.generateJSON([{ role: 'user', content: 'check' }], {
+    type: 'object',
+    properties: { ok: { type: 'boolean' } },
+  });
+  expect(result.text).toBe('{"ok":true}');
+  expect(requests.map((r) => r.url)).toEqual([
+    'http://localhost:1234/api/tags',
+    'http://localhost:1234/v1/models',
+    'http://localhost:1234/v1/chat/completions',
+  ]);
+  expect(requests[2].init.credentials).toBe('omit');
+  expect(requests[2].init.redirect).toBe('error');
+  expect(JSON.parse(requests[2].init.body as string)).toMatchObject({
+    model: 'qwen3.5-9b-q4',
+    stream: false,
+    response_format: {
+      type: 'json_schema',
+      json_schema: {
+        name: 'response',
+        strict: true,
+        schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
+      },
+    },
+  });
+});
+
+it('streams SSE deltas from an OpenAI-compatible loopback server', async () => {
+  const deltas: string[] = [];
+  const encoder = new TextEncoder();
+  const provider = new LoopbackProvider({
+    model: 'llama-local',
+    baseUrl: 'http://127.0.0.1:8080',
+    fetchImpl: async (url) => {
+      if (url.endsWith('/api/tags')) return new Response('Not Found', { status: 404 });
+      if (url.endsWith('/v1/models')) return Response.json({ data: [{ id: 'llama-local' }] });
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n'));
+          controller.enqueue(
+            encoder.encode('data: {"choices":[{"delta":{"content":"lo"},"finish_reason":"stop"}]}\n\n'),
+          );
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+          controller.close();
+        },
+      });
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    },
+  });
+  await provider.preload();
+  const res = await provider.chatStream([{ role: 'user', content: 'hi' }], [], (delta) => deltas.push(delta));
+  expect(deltas).toEqual(['Hel', 'lo']);
+  expect(res.text).toBe('Hello');
+  expect(res.stopReason).toBe('stop');
+});
+
+it('lists models from /v1/models when a loopback endpoint does not expose /api/tags', async () => {
+  const urls: string[] = [];
+  const models = await listEndpointModels({ kind: 'loopback', baseUrl: 'http://localhost:8080/v1' }, undefined, {
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (url.endsWith('/api/tags')) return new Response('Not Found', { status: 404 });
+      return Response.json({ data: [{ id: 'model-b' }, { id: 'model-a' }] });
+    },
+  });
+  expect(urls).toEqual(['http://localhost:8080/api/tags', 'http://localhost:8080/v1/models']);
+  expect(models).toEqual(['model-a', 'model-b']);
 });

@@ -1,9 +1,18 @@
+import { type OpenAICompletion, parseOpenAIResponse } from './openai-format';
+import { fetchOpenAIStream } from './openai-stream';
 import { fetchProviderJson, type ProviderHttpOptions } from './provider-http';
 import { assertStreamRecord, fetchProviderStream } from './provider-stream';
 import type { LLMMessage, LLMResponse, LLMToolDef, LocalLLMProvider } from './types';
 
+function isFallbackHttpStatus(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('status' in error)) return false;
+  const status = (error as { status?: unknown }).status;
+  return status === 404 || status === 405;
+}
+
 export function validateLoopbackUrl(value: string): string {
   const url = new URL(value);
+  const normalizedPath = url.pathname.replace(/\/+$/, '') || '/';
   if (
     !['http:', 'https:'].includes(url.protocol) ||
     !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
@@ -11,7 +20,7 @@ export function validateLoopbackUrl(value: string): string {
     url.password ||
     url.search ||
     url.hash ||
-    url.pathname !== '/'
+    (normalizedPath !== '/' && normalizedPath !== '/v1')
   )
     throw new Error('Invalid loopback service origin');
   return url.origin;
@@ -26,6 +35,7 @@ export class LoopbackProvider implements LocalLLMProvider {
   private readonly origin: string;
   private readonly lifetime = new AbortController();
   private ready = false;
+  private protocol: 'ollama' | 'openai' = 'ollama';
   private loading?: Promise<void>;
   constructor(private readonly options: LoopbackProviderOptions) {
     this.origin = validateLoopbackUrl(options.baseUrl ?? 'http://localhost:11434');
@@ -41,10 +51,10 @@ export class LoopbackProvider implements LocalLLMProvider {
       this.loading = undefined;
     }));
   }
-  private async request(path: string, body?: object, signal?: AbortSignal): Promise<unknown> {
+  private async requestUrl(url: string, body?: object, signal?: AbortSignal): Promise<unknown> {
     return fetchProviderJson(
       'Local service',
-      this.origin + '/api/' + path,
+      url,
       {
         method: body ? 'POST' : 'GET',
         credentials: 'omit',
@@ -60,10 +70,33 @@ export class LoopbackProvider implements LocalLLMProvider {
     });
   }
 
+  private request(path: string, body?: object, signal?: AbortSignal): Promise<unknown> {
+    return this.requestUrl(this.origin + '/api/' + path, body, signal);
+  }
+
   private async check(): Promise<void> {
-    const result = (await this.request('tags')) as { models?: Array<{ name?: string }> } | null;
-    if (!Array.isArray(result?.models) || !result.models.some((model) => model?.name === this.options.model))
-      throw new Error('Local model is not installed');
+    let tryOpenAI = false;
+    try {
+      const result = (await this.request('tags')) as { models?: Array<{ name?: string }> } | null;
+      if (Array.isArray(result?.models)) {
+        if (!result.models.some((model) => model?.name === this.options.model))
+          throw new Error('Local model is not installed');
+        this.protocol = 'ollama';
+      } else {
+        tryOpenAI = true;
+      }
+    } catch (error) {
+      if (!isFallbackHttpStatus(error)) throw error;
+      tryOpenAI = true;
+    }
+    if (tryOpenAI) {
+      const result = (await this.requestUrl(this.origin + '/v1/models')) as {
+        data?: Array<{ id?: string }>;
+      } | null;
+      if (!Array.isArray(result?.data) || !result.data.some((model) => model?.id === this.options.model))
+        throw new Error('Local model is not installed');
+      this.protocol = 'openai';
+    }
     this.lifetime.signal.throwIfAborted();
     this.ready = true;
   }
@@ -94,6 +127,7 @@ export class LoopbackProvider implements LocalLLMProvider {
     onDelta?: (text: string) => void,
   ): Promise<LLMResponse> {
     if (!this.isReady()) throw new Error('Connect the local model first');
+    if (this.protocol === 'openai') return this.generateOpenAI(messages, schema, signal, onDelta);
     // Translate completed host tool exchanges to Ollama's documented chat history.
     const names = new Map<string, string>();
     const nativeMessages: Array<Record<string, unknown>> = [];
@@ -201,5 +235,82 @@ export class LoopbackProvider implements LocalLLMProvider {
       stopReason: result.done_reason ?? 'stop',
       assistant: { role: 'assistant', content: result.message.content },
     };
+  }
+
+  private async generateOpenAI(
+    messages: LLMMessage[],
+    schema?: Record<string, unknown>,
+    signal?: AbortSignal,
+    onDelta?: (text: string) => void,
+  ): Promise<LLMResponse> {
+    const openAIMessages: Array<Record<string, unknown>> = [];
+    const seenToolIds = new Set<string>();
+    for (const message of messages) {
+      if (typeof message.content === 'string') {
+        openAIMessages.push({ role: message.role, content: message.content });
+        continue;
+      }
+      const text = message.content
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('\n');
+      const calls = message.content.filter((block) => block.type === 'tool_use');
+      if (calls.length) {
+        for (const call of calls) seenToolIds.add(call.id);
+        openAIMessages.push({
+          role: 'assistant',
+          content: text || null,
+          tool_calls: calls.map((call) => ({
+            id: call.id,
+            type: 'function',
+            function: { name: call.name, arguments: JSON.stringify(call.input) },
+          })),
+        });
+      } else if (text) openAIMessages.push({ role: message.role, content: text });
+      for (const block of message.content) {
+        if (block.type !== 'tool_result') continue;
+        if (!seenToolIds.has(block.toolUseId)) throw new Error('Unmatched local service tool result');
+        openAIMessages.push({ role: 'tool', tool_call_id: block.toolUseId, content: block.content });
+      }
+    }
+    const combinedSignal = AbortSignal.any([this.lifetime.signal, ...(signal ? [signal] : [])]);
+    if (onDelta) {
+      return fetchOpenAIStream(
+        'Local service',
+        this.origin + '/v1/chat/completions',
+        {
+          method: 'POST',
+          credentials: 'omit',
+          redirect: 'error',
+          signal: combinedSignal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: this.options.model, messages: openAIMessages, stream: true }),
+        },
+        this.options,
+        onDelta,
+      );
+    }
+    const result = (await this.requestUrl(
+      this.origin + '/v1/chat/completions',
+      {
+        model: this.options.model,
+        messages: openAIMessages,
+        stream: false,
+        ...(schema
+          ? {
+              response_format: {
+                type: 'json_schema',
+                json_schema: { name: 'response', schema, strict: true },
+              },
+            }
+          : {}),
+      },
+      signal,
+    )) as OpenAICompletion | null;
+    if (!result || !Array.isArray(result.choices) || !result.choices.length)
+      throw new Error('Incomplete local service response');
+    const parsed = parseOpenAIResponse(result);
+    if (parsed.toolCalls.length) throw new Error('Unexpected local service tool response');
+    return parsed;
   }
 }
