@@ -1,4 +1,5 @@
 import { writeExcelCellValue } from './excel-cell-write';
+import { fitTextResult, minimumTextResult } from '@ranuts/agent-core/runtime';
 import type { AgentTool } from '@ranuts/agent-core/types';
 import { requireEditorApi, getEditorContext, type EditorApi } from './editor-bridge';
 import { pasteSlideText, type NativePasteApi } from './native-paste';
@@ -124,6 +125,7 @@ export const getRangeTool: AgentTool<{ range: string }, { range: string; text: s
     additionalProperties: false,
   },
   readOnlyHint: true,
+  fitResult: { minimum: minimumTextResult, fit: fitTextResult },
   execute: async ({ range }, signal) => {
     const bounds = parseOfficeRange(range);
     const model = sheet(ready(false)).model;
@@ -170,6 +172,7 @@ export const getRangesTool: AgentTool<{ ranges: string }, { text: string; ranges
     additionalProperties: false,
   },
   readOnlyHint: true,
+  fitResult: { minimum: minimumTextResult, fit: fitTextResult },
   execute: async ({ ranges }, signal) => {
     const list = parseOfficeRanges(ranges);
     const results: string[] = [];

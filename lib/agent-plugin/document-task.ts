@@ -4,9 +4,10 @@ import type { LLMMessage, LLMProvider, LLMToolDef, LLMResponse } from '@ranuts/a
 import type { AgentTool } from '@ranuts/agent-core/types';
 import type { DocumentContext } from './document-context';
 import {
+  DEFAULT_CONTEXT_BYTES,
   runAgent,
   incompleteResponseReason,
-  validateToolInput,
+  toLLMToolDefs,
   type AgentRunOptions,
   type AgentRunResult,
 } from '@ranuts/agent-core/runtime';
@@ -128,23 +129,39 @@ export async function runDocumentTask(
   options.signal?.throwIfAborted();
   options.assertCurrent?.();
   options.beforeRun?.();
-  return runAgent(
-    provider.toolCallingMode === 'native' ? provider : createSchemaTaskProvider(provider, () => current.context),
-    request,
-    {
-      tools: prepared.tools,
-      requestContext: options.requestContext,
-      onRequestContext: options.onRequestContext,
-      annotateAssistant: options.annotateAssistant,
-      signal: options.signal,
-      onEvent: options.onEvent,
-      onToolExchange: options.onToolExchange,
-      assertCurrent: () => {
-        options.assertCurrent?.();
-        if (!current.isCurrent(false)) throw new Error('agentPlanExpired');
-      },
+  const useSchemaMode = provider.toolCallingMode !== 'native';
+  // Account for static schema-mode instructions, tool definitions, context JSON,
+  // and JSON-escaping overhead so multi-step read results refit before overflowing
+  // 4K local context windows.
+  const schemaMaxContextBytes = useSchemaMode ? computeSchemaMessageBudget(prepared.tools, current.context) : undefined;
+  return runAgent(useSchemaMode ? createSchemaTaskProvider(provider, () => current.context) : provider, request, {
+    tools: prepared.tools,
+    ...(schemaMaxContextBytes !== undefined ? { maxContextBytes: schemaMaxContextBytes } : {}),
+    requestContext: options.requestContext,
+    onRequestContext: options.onRequestContext,
+    annotateAssistant: options.annotateAssistant,
+    signal: options.signal,
+    onEvent: options.onEvent,
+    onToolExchange: options.onToolExchange,
+    assertCurrent: () => {
+      options.assertCurrent?.();
+      if (!current.isCurrent(false)) throw new Error('agentPlanExpired');
     },
-  );
+  });
+}
+
+const SCHEMA_PROMPT_HEADER_BYTES = 1600;
+const SCHEMA_TOTAL_TARGET_BYTES = 8192;
+const SCHEMA_MIN_MESSAGE_BYTES = 2048;
+
+function computeSchemaMessageBudget(tools: Record<string, AgentTool>, context: DocumentContext): number {
+  const encoder = new TextEncoder();
+  const overhead =
+    SCHEMA_PROMPT_HEADER_BYTES +
+    encoder.encode(JSON.stringify(context)).byteLength +
+    encoder.encode(JSON.stringify(toLLMToolDefs(tools))).byteLength;
+  const available = SCHEMA_TOTAL_TARGET_BYTES - overhead;
+  return Math.max(SCHEMA_MIN_MESSAGE_BYTES, Math.min(DEFAULT_CONTEXT_BYTES, available));
 }
 
 /** Schema-only engines use the same tool-use/result protocol and runtime budgets. */
@@ -234,7 +251,12 @@ export function createSchemaTaskProvider(provider: LLMProvider, context: () => D
       };
     }
     if (response.toolCalls.length || response.text.length > 20000) throw new Error('Incomplete document task response');
-    const output: unknown = JSON.parse(stripThinkingPrefix(response.text).trim());
+    const rawJson = stripThinkingPrefix(response.text)
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+    const output: unknown = JSON.parse(rawJson);
     if (!output || typeof output !== 'object' || Array.isArray(output))
       throw new Error('Invalid document task response');
     const value = output as Record<string, unknown>;
@@ -243,8 +265,8 @@ export function createSchemaTaskProvider(provider: LLMProvider, context: () => D
       if (!tool || !value.input || typeof value.input !== 'object' || Array.isArray(value.input))
         throw new Error('Invalid document task operation');
       const input = value.input as Record<string, unknown>;
-      if (validateToolInput({ ...tool, readOnlyHint: true, execute: async () => undefined }, input))
-        throw new Error('Invalid document tool arguments');
+      // Defer argument schema validation to runAgent so recoverable parameter
+      // mistakes are returned as tool_result errors for bounded self-correction.
       const call = { id: crypto.randomUUID(), name: tool.name, input };
       return {
         ...response,

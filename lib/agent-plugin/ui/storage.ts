@@ -50,7 +50,7 @@ export function isMessage(value: unknown): value is LLMMessage {
           (block.guardReason === undefined ||
             (block.isError === true &&
               typeof block.guardReason === 'string' &&
-              ['repeated_call', 'tool_budget'].includes(block.guardReason)))
+              ['repeated_call', 'tool_budget', 'consecutive_errors'].includes(block.guardReason)))
         );
       return false;
     })
