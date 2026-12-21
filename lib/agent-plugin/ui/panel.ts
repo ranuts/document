@@ -1073,7 +1073,7 @@ export function createAgentPanel(
       void (async () => {
         try {
           if (cleanup) await cleanup;
-          if (!runtimeCleanupFailed) note.textContent = t('agentMemoryReleased');
+          if (!runtimeCleanupFailed && !modelLoading && !webllmProvider) note.textContent = t('agentMemoryReleased');
         } catch {
           // Failure status is already reported by resetController's cleanup handler.
         }
@@ -1393,6 +1393,7 @@ export function createAgentPanel(
       }
       pendingQueue.update(requestQueue!.state(conversations.activeId), conversations.activeId);
       conversationList?.sync();
+      localIdleUnload?.sync();
     },
   });
   requestQueue.select(conversations.activeId);
@@ -2638,6 +2639,7 @@ export function createAgentPanel(
     isBusy: () => cacheBusy,
     setBusy: (busy) => {
       cacheBusy = busy;
+      localIdleUnload?.sync();
     },
     resetController,
     cleanup: async () => {

@@ -9,6 +9,8 @@ import { getSelectionTool } from '../../lib/agent-plugin/tools';
 import { createDocumentAgentTools } from '../../lib/agent-plugin/document-agent-tools';
 import { createSchemaTaskProvider } from '../../lib/agent-plugin/document-task';
 import type { DocumentToolTarget } from '../../lib/agent-plugin/document-tool-action';
+import { documentToolTurnStatus } from '../../lib/agent-plugin/ui/presentation';
+import { createTaskReceipt } from '../../lib/agent-plugin/ui/task-receipt';
 
 describe('agent harness reliability', () => {
   it('attaches fitResult to get_range, get_ranges, get_pdf_text, and get_selection', () => {
@@ -358,5 +360,44 @@ describe('agent harness reliability', () => {
 
     const unavailable = { status: 'completed', result: { page: 2, scope: 'pdf-page', unavailable: true } };
     expect(getPdfTextTool.fitResult!.fit(unavailable, fits)).toEqual(unavailable);
+  });
+
+  it('does not treat truncated empty reads as terminal failures and ignores recoverable errors in taskReceipt', () => {
+    const target: DocumentToolTarget = {
+      context: { kind: 'cell' },
+      label: 'sheet.xlsx',
+      selectedText: '',
+      isCurrent: () => true,
+      captureAfterOperation: () => target,
+    };
+    const tools = createDocumentAgentTools({
+      target,
+      readonly: false,
+      review: vi.fn(),
+      receipt: vi.fn(),
+    });
+    const concludes = tools.get_range.concludesTurn as (r: { content: string; isError: boolean }) => boolean;
+    const truncatedEmpty = JSON.stringify({ status: 'completed', result: { text: '', truncated: true } });
+    expect(concludes({ content: truncatedEmpty, isError: false })).toBe(false);
+    expect(
+      documentToolTurnStatus({
+        type: 'tool_result',
+        name: 'get_range',
+        content: truncatedEmpty,
+        isError: false,
+      }),
+    ).toBeUndefined();
+
+    const receipt = createTaskReceipt();
+    receipt.observe({
+      type: 'tool_result',
+      name: 'set_cell',
+      content: 'Invalid tool arguments: range must be string',
+      isError: true,
+      readOnlyHint: false,
+      recoverable: true,
+    });
+    expect(receipt.el.hidden).toBe(true);
+    receipt.dispose();
   });
 });

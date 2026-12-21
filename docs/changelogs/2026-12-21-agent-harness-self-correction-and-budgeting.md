@@ -43,6 +43,10 @@ Following PR `#371` (WebLLM optimization) and PR `#374` (OpenAI-compatible loopb
   3. Moved `call.parseError` handling ahead of `seenCalls` recording in `runtime.ts` so malformed JSON (`input: {}`) cannot poison repeat-call detection for valid `{}` self-corrections.
   4. Evaluated `concludesTurn` ahead of `maxConsecutiveErrors` in `runtime.ts` so terminal host errors (`agentPlanExpired`, `agentReadonly`) are never masked as `consecutive_errors`.
   5. Shared `stripJsonFence` with `pdfEffect` in `document-task.ts` and removed unreachable `Unknown tool:` check in `document-agent-tools.ts`.
+- **Holistic cross-PR review fixes**:
+  1. Wired `localIdleUnload?.sync()` into `requestQueue`'s `changed` callback and `modelCacheSettings`'s `setBusy` callback in `panel.ts` (plus `!modelLoading && !webllmProvider` guard on `unload()`'s async note update) so idle VRAM unload never stalls after a background request or cache deletion completes.
+  2. Ignored `event.recoverable || event.limitReason` in `task-receipt.ts` so self-corrected argument validation errors do not pollute task receipts as failed document writes.
+  3. Excluded `outcome.result?.truncated === true` from empty-read termination/failure checks in `document-agent-tools.ts` and `presentation.ts` so 0-char refitted reads do not silently terminate a turn.
 
 ## Verification
 

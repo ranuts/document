@@ -37,7 +37,9 @@ export function createDocumentAgentTools(options: DocumentAgentToolOptions): Rec
             const outcome = JSON.parse(content);
             return outcome.status === 'completed'
               ? outcome.result?.unavailable === true ||
-                  (typeof outcome.result?.text === 'string' && !outcome.result.text.trim())
+                  (outcome.result?.truncated !== true &&
+                    typeof outcome.result?.text === 'string' &&
+                    !outcome.result.text.trim())
               : outcome.status !== 'verified';
           },
           execute: async (input: Record<string, unknown>, signal?: AbortSignal) => {

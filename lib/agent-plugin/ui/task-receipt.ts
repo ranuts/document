@@ -46,7 +46,14 @@ export function createTaskReceipt() {
   return {
     el,
     observe(event: AgentEvent) {
-      if (event.type !== 'tool_result' || event.readOnlyHint !== false || disposed) return;
+      if (
+        event.type !== 'tool_result' ||
+        event.readOnlyHint !== false ||
+        event.recoverable ||
+        event.limitReason ||
+        disposed
+      )
+        return;
       let data: { status?: State; target?: string };
       try {
         data = JSON.parse(event.content);
