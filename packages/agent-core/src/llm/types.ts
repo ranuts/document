@@ -26,6 +26,8 @@ export type LLMContent =
       isError?: boolean;
       /** Host guard metadata for restored UI; provider converters send the standard result only. */
       guardReason?: 'repeated_call' | 'tool_budget' | 'consecutive_errors';
+      /** True when a recoverable tool error stayed in the loop for model self-correction. */
+      recoverable?: true;
     };
 
 /** A conversation message. `content` is plain text or a list of blocks. */

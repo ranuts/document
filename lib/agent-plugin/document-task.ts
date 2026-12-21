@@ -14,6 +14,14 @@ import {
 import { createDocumentAgentTools, type DocumentAgentToolOptions } from './document-agent-tools';
 import { t } from '@ranuts/shared/i18n';
 
+function stripJsonFence(text: string): string {
+  return stripThinkingPrefix(text)
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+}
+
 /** Classify the requested effect before exposing tools, so available tools cannot
  * bias an unsupported body change into the superficially similar page-note tool. */
 async function pdfEffect(provider: LLMProvider, request: string, signal?: AbortSignal) {
@@ -46,7 +54,7 @@ async function pdfEffect(provider: LLMProvider, request: string, signal?: AbortS
   signal?.throwIfAborted();
   if (response.toolCalls.length || incompleteResponseReason(response) || response.text.length > 1000)
     throw new Error('Incomplete document task response');
-  const value = JSON.parse(stripThinkingPrefix(response.text).trim());
+  const value = JSON.parse(stripJsonFence(response.text));
   if (
     !value ||
     typeof value !== 'object' ||
@@ -251,12 +259,7 @@ export function createSchemaTaskProvider(provider: LLMProvider, context: () => D
       };
     }
     if (response.toolCalls.length || response.text.length > 20000) throw new Error('Incomplete document task response');
-    const rawJson = stripThinkingPrefix(response.text)
-      .trim()
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
-      .trim();
-    const output: unknown = JSON.parse(rawJson);
+    const output: unknown = JSON.parse(stripJsonFence(response.text));
     if (!output || typeof output !== 'object' || Array.isArray(output))
       throw new Error('Invalid document task response');
     const value = output as Record<string, unknown>;

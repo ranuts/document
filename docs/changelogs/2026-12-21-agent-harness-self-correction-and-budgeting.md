@@ -37,6 +37,12 @@ Following PR `#371` (WebLLM optimization) and PR `#374` (OpenAI-compatible loopb
 ## Problems and fixes
 
 - **`DEFAULT_CONTEXT_BYTES` subpath import**: Initial edit imported `DEFAULT_CONTEXT_BYTES` from `@ranuts/agent-core/context-budget`, which is not in `packages/agent-core/package.json` `exports`. Re-exported `DEFAULT_CONTEXT_BYTES` from `packages/agent-core/src/runtime.ts` alongside `fitTextResult` and `minimumTextResult`.
+- **Independent review fixes**:
+  1. Ollama `/api/chat` rejects `think: false` with HTTP 400 on non-thinking models (`llama3.1`, `qwen2.5`, etc.); added HTTP `400`/`422` retry without `think` in `packages/agent-core/src/llm/loopback.ts`.
+  2. Self-corrected recoverable tool errors were still emitting error bubbles in `panel.ts`, `controller.ts`, and `storage.ts`; marked non-terminal recoverable errors with `recoverable: true` in `runtime.ts` and skipped visible error bubbles for them.
+  3. Moved `call.parseError` handling ahead of `seenCalls` recording in `runtime.ts` so malformed JSON (`input: {}`) cannot poison repeat-call detection for valid `{}` self-corrections.
+  4. Evaluated `concludesTurn` ahead of `maxConsecutiveErrors` in `runtime.ts` so terminal host errors (`agentPlanExpired`, `agentReadonly`) are never masked as `consecutive_errors`.
+  5. Shared `stripJsonFence` with `pdfEffect` in `document-task.ts` and removed unreachable `Unknown tool:` check in `document-agent-tools.ts`.
 
 ## Verification
 

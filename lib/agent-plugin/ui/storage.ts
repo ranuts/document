@@ -50,7 +50,8 @@ export function isMessage(value: unknown): value is LLMMessage {
           (block.guardReason === undefined ||
             (block.isError === true &&
               typeof block.guardReason === 'string' &&
-              ['repeated_call', 'tool_budget', 'consecutive_errors'].includes(block.guardReason)))
+              ['repeated_call', 'tool_budget', 'consecutive_errors'].includes(block.guardReason))) &&
+          (block.recoverable === undefined || (block.isError === true && block.recoverable === true))
         );
       return false;
     })
@@ -133,7 +134,7 @@ export function historyToTurns(messages: LLMMessage[]): ChatTurn[] {
           });
       } else if (block.type === 'tool_use') {
         turns.push({ role: 'tool', text: toolLabel(block.name) });
-      } else if (block.type === 'tool_result' && block.isError && !block.guardReason) {
+      } else if (block.type === 'tool_result' && block.isError && !block.guardReason && !block.recoverable) {
         turns.push({ role: 'error', text: displayError(block.content) });
       }
     }

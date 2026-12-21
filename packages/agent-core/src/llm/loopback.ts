@@ -213,21 +213,29 @@ export class LoopbackProvider implements LocalLLMProvider {
         assistant: { role: 'assistant', content: text },
       };
     }
-    const result = (await this.request(
-      'chat',
-      {
-        model: this.options.model,
-        messages: nativeMessages,
-        stream: false,
-        ...(schema ? { format: schema, think: false, options: { temperature: 0 } } : {}),
-      },
-      signal,
-    )) as {
+    const ollamaBody = (includeThink: boolean) => ({
+      model: this.options.model,
+      messages: nativeMessages,
+      stream: false,
+      ...(schema ? { format: schema, ...(includeThink ? { think: false } : {}), options: { temperature: 0 } } : {}),
+    });
+    let result: {
       done?: boolean;
       done_reason?: string;
       message?: { content?: string; tool_calls?: unknown[] };
       error?: unknown;
     } | null;
+    if (schema) {
+      try {
+        result = (await this.request('chat', ollamaBody(true), signal)) as typeof result;
+      } catch (error) {
+        if (!isSchemaUnsupportedStatus(error)) throw error;
+        // Non-thinking Ollama models and older Ollama builds reject `think: false` with 400.
+        result = (await this.request('chat', ollamaBody(false), signal)) as typeof result;
+      }
+    } else {
+      result = (await this.request('chat', ollamaBody(false), signal)) as typeof result;
+    }
     if (
       result?.error ||
       result?.done !== true ||

@@ -1903,7 +1903,7 @@ export function createAgentPanel(
               else if (event.type === 'tool_result' && !event.isError) {
                 chat.setActivity('responding');
                 if (isVerifiedDocumentChange(event)) verifiedTaskChanges++;
-              } else if (event.type === 'tool_result' && event.isError) taskError = event.content;
+              } else if (event.type === 'tool_result' && event.isError && !event.recoverable) taskError = event.content;
             },
           });
           if (accepted) record(result.messages);

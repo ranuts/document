@@ -242,8 +242,9 @@ export class AgentChatController {
             const status = documentToolTurnStatus(event);
             if (status) documentOutcome = status;
             if (isVerifiedDocumentChange(event)) verifiedChanges++;
-            if (event.isError) toolFailed = true;
-            if (event.isError && !event.limitReason) emitTurn({ role: 'error', text: displayError(event.content) });
+            if (event.isError && !event.recoverable) toolFailed = true;
+            if (event.isError && !event.limitReason && !event.recoverable)
+              emitTurn({ role: 'error', text: displayError(event.content) });
           } else if (event.type === 'assistant') {
             assertCurrent?.();
             // A streamed turn was already rendered via deltas — just close the
