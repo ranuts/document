@@ -234,7 +234,7 @@ test('cached-model delete keeps its danger role through confirmation and pending
       const tx = db.transaction(['urls'], 'readwrite');
       tx.objectStore('urls').put({
         url: 'https://huggingface.co/mlc-ai/Qwen3-4B-q4f16_1-MLC/resolve/main/tensor-cache.json',
-        data: JSON.stringify({ records: [] }),
+        data: { records: [] },
       });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
