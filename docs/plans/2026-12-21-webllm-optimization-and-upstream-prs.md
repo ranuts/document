@@ -9,15 +9,13 @@
 
 Each item below corresponds to a real workaround currently carried in `packages/agent-core/src/llm/webllm.ts`:
 
-- [ ] **Reset interrupt flag in non-streaming `chat.completions.create`**
-  - **Current workaround**: `packages/agent-core/src/llm/webllm.ts` forces `stream: true` even for non-streaming chat/JSON callers because `interruptGenerate()` leaves the interrupt flag set on the non-streaming entry path.
-  - **Upstream PR scope**: Reset the interrupt flag at the start of non-streaming `chatCompletion`, matching the streaming path, plus a unit test.
+- [x] **Reset interrupt flag in non-streaming `chat.completions.create`**
+  - **Verified already fixed upstream**: Confirmed on `mlc-ai/web-llm@main` (`src/engine.ts:1047, 1245`) that both non-streaming `chatCompletion` and `completion` now reset `this.interruptSignal = false`. Keep tracking cleanup of the `stream: true` workaround in `webllm.ts` once verified across our test suite.
 - [ ] **Preserve structured error metadata across Worker RPC**
   - **Current workaround**: `WebWorkerMLCEngineHandler` serializes errors via `toString()`, forcing `webllm.ts` to match a full English regex for `ContextWindowSizeExceededError`.
-  - **Upstream PR scope**: Serialize `{ name, message }` (and reconstruct an `Error` with matching `name`) across the Worker RPC boundary so callers can branch on `error.name`.
-- [ ] **Reject in-flight RPC promises when the worker terminates or errors**
-  - **Current workaround**: `webllm.ts` wraps every SDK promise in `waitForSignals` because a crashed or terminated worker leaves pending RPC promises unsettled forever.
-  - **Upstream PR scope**: Attach `error` / `messageerror` handlers (and a clean teardown hook) in `WebWorkerMLCEngine` to reject all pending RPC promises on worker death.
+  - **Upstream note**: Existing upstream tests (`tests/web_worker_handler.test.ts:729`) assert rejecting a string (`"Error: decode failed"`), so open an upstream issue first to confirm backwards-compatible design before submitting a PR.
+- [x] **Reject in-flight RPC promises when the worker terminates or errors** — Submitted [`mlc-ai/web-llm#931`](https://github.com/mlc-ai/web-llm/pull/931).
+- [x] **Pass `AbortSignal` and check `response.ok` for direct (`localhost` / same-origin) WASM fetches** — Submitted [`mlc-ai/web-llm#932`](https://github.com/mlc-ai/web-llm/pull/932).
 - [ ] **Adopt next `@mlc-ai/web-llm` release (> `0.2.89`) once published**
   - Upstream `main` already merged `#904` (warm up model workspace during loading) and `#905` (incremental text decoding). Upgrade once published to npm and benchmark TTFT / decode speed.
 

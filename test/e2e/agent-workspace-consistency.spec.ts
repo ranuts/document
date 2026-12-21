@@ -183,45 +183,71 @@ test('cached-model delete keeps its danger role through confirmation and pending
         return { color: style.color, background: style.backgroundColor, shadow: getComputedStyle(button).boxShadow };
       },
     });
-    // This case checks the UI's pending deletion state. Use the real Cache API
-    // fallback on every engine: Linux WebKit exposes OPFS methods but rejects
-    // writable creation, so method presence cannot seed a portable fixture.
-    Object.defineProperty(Object.getPrototypeOf(navigator.storage), 'getDirectory', {
-      configurable: true,
-      value: undefined,
-    });
-    const remove = Cache.prototype.delete;
+    // This case checks the UI's pending deletion state for a cached WebLLM model.
+    // Hold IndexedDB deletion until the test explicitly releases it.
+    const remove = IDBObjectStore.prototype.delete;
     let release: () => void = () => {};
     const hold = new Promise<void>((resolve) => (release = resolve));
-    Cache.prototype.delete = async function (request, options) {
-      const url = typeof request === 'string' ? request : request instanceof Request ? request.url : String(request);
-      if (url.includes('command-fixture.gguf')) await hold;
-      return remove.call(this, request, options);
+    IDBObjectStore.prototype.delete = function (query) {
+      const key = String(query);
+      if (this.name === 'urls' && key.includes('Qwen3-4B-q4f16_1-MLC')) {
+        const db = this.transaction.db;
+        const storeName = this.name;
+        const fake = new EventTarget() as unknown as IDBRequest<undefined> & {
+          onsuccess: ((ev: Event) => void) | null;
+          onerror: ((ev: Event) => void) | null;
+        };
+        fake.onsuccess = null;
+        fake.onerror = null;
+        void hold.then(() => {
+          const tx = db.transaction([storeName], 'readwrite');
+          const req = remove.call(tx.objectStore(storeName), query);
+          req.addEventListener('success', (ev) => {
+            fake.onsuccess?.(ev);
+            fake.dispatchEvent(new Event('success'));
+          });
+          req.addEventListener('error', (ev) => {
+            fake.onerror?.(ev);
+            fake.dispatchEvent(new Event('error'));
+          });
+        });
+        return fake;
+      }
+      return remove.call(this, query);
     };
     Object.assign(window, { releaseCommandDeletion: release });
   });
   await page.goto('/editor?new=docx&locale=en');
   await page.waitForFunction(() => Boolean(window.__ooFrames.readyEditor()));
-  expect(await page.evaluate(() => typeof navigator.storage.getDirectory)).toBe('undefined');
   const seeded = await page.evaluate(async () => {
-    const cache = await caches.open('local-ai-wllama-models-v1');
-    for (const [name, value] of [
-      ['command-fixture.gguf', 'x'],
-      [
-        '__metadata__command-fixture.gguf',
-        JSON.stringify({ originalURL: 'https://example.invalid/command-fixture.gguf', originalSize: 1, etag: '' }),
-      ],
-    ]) {
-      await cache.put(`/__local_ai_model_cache__/entry-${encodeURIComponent(name)}`, new Response(value));
-    }
-    return (await cache.keys()).length;
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('webllm/model', 1);
+      open.onupgradeneeded = () => {
+        if (!open.result.objectStoreNames.contains('urls')) {
+          open.result.createObjectStore('urls', { keyPath: 'url' });
+        }
+      };
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['urls'], 'readwrite');
+      tx.objectStore('urls').put({
+        url: 'https://huggingface.co/mlc-ai/Qwen3-4B-q4f16_1-MLC/resolve/main/ndarray-cache.json',
+        data: JSON.stringify({ records: [] }),
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return 1;
   });
-  expect(seeded).toBe(2);
+  expect(seeded).toBe(1);
   await page.frameLocator('iframe[name="frameEditor"]').locator('.agent-sidebar-entry').click();
   await page.locator('.agent-panel-settings-toggle').click();
   await expect(page.locator('.agent-model-cache > summary')).toContainText('(1)');
   await page.locator('.agent-model-cache > summary').click();
-  const row = page.locator('.agent-model-cache-row', { hasText: 'command-fixture.gguf' });
+  const row = page.locator('.agent-model-cache-row', { hasText: 'Qwen3 · 4B' });
   await page.locator('.agent-preferences > summary').click();
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });

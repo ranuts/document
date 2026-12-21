@@ -59,10 +59,18 @@ for (const width of [360, 640]) {
     await page.addInitScript(() => {
       localStorage.setItem('document-assistant-enabled', 'true');
       localStorage.setItem('agent-local-preset', 'Qwen3-4B-q4f16_1-MLC');
-      Object.defineProperty(navigator, 'gpu', { value: undefined });
+      Object.defineProperty(navigator, 'gpu', {
+        configurable: true,
+        value: {
+          requestAdapter: async () => ({
+            features: new Set(['shader-f16']),
+            limits: { maxBufferSize: 1024 * 1024 * 1024, maxStorageBufferBindingSize: 1024 * 1024 * 1024 },
+          }),
+        },
+      });
     });
     // Hold the model request to exercise cancellation and layout without
-    // downloading weights. A CPU-only browser takes this same loading path.
+    // downloading weights.
     let release!: () => void;
     const pending = new Promise<void>((resolve) => {
       release = resolve;
