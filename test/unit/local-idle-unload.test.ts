@@ -104,6 +104,31 @@ describe('createLocalIdleUnload', () => {
     handle.dispose();
   });
 
+  it('clamps backward wall-clock skew so timers do not stretch past idleMs', () => {
+    let clock = 50_000;
+    const unload = vi.fn();
+    const handle = createLocalIdleUnload({
+      isActive: () => false,
+      isReady: () => true,
+      isBusy: () => false,
+      unload,
+      idleMs: 10_000,
+      now: () => clock,
+    });
+
+    handle.sync();
+    // Simulate NTP stepping the system clock backward by 1 hour.
+    clock -= 3_600_000;
+    vi.advanceTimersByTime(10_000);
+    expect(unload).not.toHaveBeenCalled();
+
+    // Rescheduled timer should fire after a fresh idleMs from the clamped clock.
+    clock += 10_000;
+    vi.advanceTimersByTime(10_000);
+    expect(unload).toHaveBeenCalledTimes(1);
+    handle.dispose();
+  });
+
   it('does not unload after dispose', () => {
     const unload = vi.fn();
     const handle = createLocalIdleUnload({

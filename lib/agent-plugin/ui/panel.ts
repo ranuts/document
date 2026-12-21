@@ -1057,17 +1057,36 @@ export function createAgentPanel(
   localIdleUnload = createLocalIdleUnload({
     isActive: () => open && !document.hidden,
     isReady: () => !!webllmProvider?.isReady(),
-    isBusy: () => Boolean(modelLoading || cacheBusy || runtimeCleanup || controller?.isRunning()),
+    isBusy: () =>
+      Boolean(
+        modelLoading ||
+        cacheBusy ||
+        runtimeCleanup ||
+        controller?.isRunning() ||
+        planning ||
+        replyAbort ||
+        requestQueue?.activeId,
+      ),
     unload: () => {
       resetController();
-      note.textContent = t('agentMemoryReleased');
+      const cleanup = runtimeCleanup;
+      void (async () => {
+        try {
+          if (cleanup) await cleanup;
+          if (!runtimeCleanupFailed) note.textContent = t('agentMemoryReleased');
+        } catch {
+          // Failure status is already reported by resetController's cleanup handler.
+        }
+      })();
     },
   });
   const onIdleVisibilityChange = (): void => localIdleUnload?.sync();
   document.addEventListener('visibilitychange', onIdleVisibilityChange);
-  window.addEventListener('pagehide', () => {
-    document.removeEventListener('visibilitychange', onIdleVisibilityChange);
-    localIdleUnload?.dispose();
+  window.addEventListener('pagehide', (event) => {
+    if (!event.persisted) {
+      document.removeEventListener('visibilitychange', onIdleVisibilityChange);
+      localIdleUnload?.dispose();
+    }
   });
   window.addEventListener('pagehide', resetController);
   window.addEventListener('pagehide', disconnectEndpoint);

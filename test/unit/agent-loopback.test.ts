@@ -263,3 +263,76 @@ it('lists models from /v1/models when a loopback endpoint does not expose /api/t
   expect(urls).toEqual(['http://localhost:8080/api/tags', 'http://localhost:8080/v1/models']);
   expect(models).toEqual(['model-a', 'model-b']);
 });
+
+it('falls back to /v1/models on 405 or a non-Ollama /api/tags payload', async () => {
+  for (const tagsResponse of [() => new Response('Method Not Allowed', { status: 405 }), () => Response.json({})]) {
+    const provider = new LoopbackProvider({
+      model: 'omlx-model',
+      baseUrl: 'http://localhost:8000',
+      fetchImpl: async (url) => {
+        if (url.endsWith('/api/tags')) return tagsResponse();
+        if (url.endsWith('/v1/models')) return Response.json({ data: [{ id: 'omlx-model' }] });
+        return Response.json({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] });
+      },
+    });
+    await provider.preload();
+    expect(provider.isReady()).toBe(true);
+    const res = await provider.chat([{ role: 'user', content: 'ping' }], []);
+    expect(res.text).toBe('ok');
+  }
+});
+
+it('translates tool history and rejects unmatched tool results or unexpected tool calls on OpenAI loopback', async () => {
+  let capturedBody: unknown;
+  let returnToolCall = false;
+  const provider = new LoopbackProvider({
+    model: 'llama-local',
+    baseUrl: 'http://127.0.0.1:8080',
+    fetchImpl: async (url, init) => {
+      if (url.endsWith('/api/tags')) return new Response('Not Found', { status: 404 });
+      if (url.endsWith('/v1/models')) return Response.json({ data: [{ id: 'llama-local' }] });
+      capturedBody = JSON.parse(init.body as string);
+      if (returnToolCall) {
+        return Response.json({
+          choices: [
+            {
+              message: {
+                content: null,
+                tool_calls: [{ id: 'c1', type: 'function', function: { name: 'set_cell', arguments: '{}' } }],
+              },
+              finish_reason: 'tool_calls',
+            },
+          ],
+        });
+      }
+      return Response.json({ choices: [{ message: { content: 'Done' }, finish_reason: 'stop' }] });
+    },
+  });
+  await provider.preload();
+  await provider.chat(
+    [
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'call_1', name: 'fill_series', input: { cell: 'A1' } }] },
+      { role: 'user', content: [{ type: 'tool_result', toolUseId: 'call_1', content: '{"ok":true}' }] },
+      { role: 'user', content: 'Summarize' },
+    ],
+    [],
+  );
+  expect(capturedBody).toMatchObject({
+    messages: [
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'fill_series', arguments: '{"cell":"A1"}' } }],
+      },
+      { role: 'tool', tool_call_id: 'call_1', content: '{"ok":true}' },
+      { role: 'user', content: 'Summarize' },
+    ],
+  });
+  await expect(
+    provider.chat([{ role: 'user', content: [{ type: 'tool_result', toolUseId: 'unknown', content: 'x' }] }], []),
+  ).rejects.toThrow('Unmatched local service tool result');
+  returnToolCall = true;
+  await expect(provider.chat([{ role: 'user', content: 'hi' }], [])).rejects.toThrow(
+    'Unexpected local service tool response',
+  );
+});
