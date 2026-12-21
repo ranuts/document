@@ -42,6 +42,7 @@ import { getLanguage, t } from '@ranuts/shared/i18n';
 import { getReadonlyMode } from '../../onlyoffice/readonly';
 import { claimAssistantFocus, ownsAssistantFocus } from '../../onlyoffice/guards/assistant-focus';
 import { mountReviewSettings } from './review-settings';
+import { createLocalIdleUnload, type LocalIdleUnloadHandle } from './local-idle-unload';
 import { createModelCacheSettings } from './model-cache-settings';
 import { mountPanelContext, syncPanelContext } from './panel-context';
 import { createRequestQueueControls } from './request-queue-controls';
@@ -237,6 +238,7 @@ export function createAgentPanel(
     open = next;
     syncHistoryActivity();
     contextLifecycle?.update();
+    localIdleUnload?.sync();
     panel.classList.toggle('agent-panel-hidden', !next);
     syncSidebar();
     // Dock mode: shrink the editor so the panel takes layout space instead of
@@ -899,6 +901,7 @@ export function createAgentPanel(
   let conversationRevision = 0;
   let loadAttempt = 0;
   let webllmProvider: LocalLLMProvider | null = null;
+  let localIdleUnload: LocalIdleUnloadHandle | undefined;
   // Independent of the browser-local lifecycle: switching or unloading a browser
   // model must not disconnect a writing endpoint the user deliberately connected.
   const endpointConnection = new EndpointConnection(() => syncRuntimeStatus());
@@ -992,6 +995,7 @@ export function createAgentPanel(
       refreshSendAvailability: () => chat.refreshSendAvailability(),
       syncWriteDestination,
     });
+    localIdleUnload?.sync();
   }
   const updateLoadProgress = (fraction?: number): void => {
     loadingFraction =
@@ -1050,6 +1054,21 @@ export function createAgentPanel(
     }
     syncRuntimeStatus();
   };
+  localIdleUnload = createLocalIdleUnload({
+    isActive: () => open && !document.hidden,
+    isReady: () => !!webllmProvider?.isReady(),
+    isBusy: () => Boolean(modelLoading || cacheBusy || runtimeCleanup || controller?.isRunning()),
+    unload: () => {
+      resetController();
+      note.textContent = t('agentMemoryReleased');
+    },
+  });
+  const onIdleVisibilityChange = (): void => localIdleUnload?.sync();
+  document.addEventListener('visibilitychange', onIdleVisibilityChange);
+  window.addEventListener('pagehide', () => {
+    document.removeEventListener('visibilitychange', onIdleVisibilityChange);
+    localIdleUnload?.dispose();
+  });
   window.addEventListener('pagehide', resetController);
   window.addEventListener('pagehide', disconnectEndpoint);
   // Losing the connection changes which destinations can work at all, so the
