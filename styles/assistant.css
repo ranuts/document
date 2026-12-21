@@ -1399,7 +1399,7 @@ r-dropdown[role='listbox'] {
   overflow-wrap: anywhere;
   font-size: var(--ran-text-label-2);
 }
-.agent-cache-delete {
+.agent-cache-delete:not([disabled]) {
   --ran-btn-color: var(--app-danger-fill);
 }
 .agent-release-memory {
