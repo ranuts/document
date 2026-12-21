@@ -1,6 +1,5 @@
 import { expect, test } from './lib/l0';
 import { buildDocx } from './lib/ooxml';
-import { mockApi } from './lib/mock-api';
 
 for (const entry of ['docx', 'xlsx', 'pptx', 'open'] as const) {
   test(`English homepage keeps ${entry} and its assistant English after a Chinese preference`, async ({ page }) => {
@@ -76,7 +75,9 @@ for (const width of [360, 640]) {
       release = resolve;
     });
     let heldRequests = 0;
-    await mockApi(page, 'https://huggingface.co/**', async (route) => {
+    // WebLLM fetches model configs inside a dedicated Worker, so intercept at
+    // the browser context level (page.addInitScript fetch shims do not run in workers).
+    await page.context().route('https://huggingface.co/**', async (route) => {
       heldRequests++;
       await pending;
       await route.fulfill({ status: 503 });
