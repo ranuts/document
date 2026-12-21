@@ -38,6 +38,7 @@ export type AgentEvent =
       isError: boolean;
       readOnlyHint?: boolean;
       limitReason?: AgentRunResult['limitReason'];
+      recoverable?: true;
     };
 
 export interface AgentRunOptions {
@@ -245,15 +246,17 @@ export async function runAgent(
       toolCallCount++;
       options.onEvent?.({ type: 'tool_call', name: call.name, input: call.input });
       const tool = Object.hasOwn(tools, call.name) ? tools[call.name] : undefined;
-      const key = JSON.stringify([call.name, canonicalInput(call.input)]);
-      const repeats = (seenCalls.get(key) ?? 0) + 1;
-      seenCalls.set(key, repeats);
-      const policyError =
-        toolCallCount > maxToolCalls
-          ? 'Tool call budget exceeded'
-          : tool && repeats > (tool.readOnlyHint ? maxRepeatedCalls : 1)
-            ? 'Repeated identical tool call refused; inspect the prior result before continuing'
-            : undefined;
+      let policyError: string | undefined;
+      if (toolCallCount > maxToolCalls) {
+        policyError = 'Tool call budget exceeded';
+      } else if (!call.parseError) {
+        const key = JSON.stringify([call.name, canonicalInput(call.input)]);
+        const repeats = (seenCalls.get(key) ?? 0) + 1;
+        seenCalls.set(key, repeats);
+        if (tool && repeats > (tool.readOnlyHint ? maxRepeatedCalls : 1)) {
+          policyError = 'Repeated identical tool call refused; inspect the prior result before continuing';
+        }
+      }
       let { content, isError } = policyError
         ? { content: policyError, isError: true }
         : call.parseError
@@ -272,21 +275,26 @@ export async function runAgent(
       content = result.content;
       if (!isError) consecutiveErrors = 0;
       else if (!policyError) consecutiveErrors++;
+      const concludedByTool =
+        typeof tool?.concludesTurn === 'function'
+          ? tool.concludesTurn({ content, isError })
+          : !isError && Boolean(tool?.concludesTurn);
       if (policyError) {
         limited = terminal = true;
         limitReason = toolCallCount > maxToolCalls ? 'tool_budget' : 'repeated_call';
         result.guardReason = limitReason;
+      } else if (concludedByTool) {
+        terminal = true;
       } else if (isError && consecutiveErrors >= maxConsecutiveErrors) {
         limited = terminal = true;
         limitReason = 'consecutive_errors';
         result.guardReason = limitReason;
       }
-      if (
-        typeof tool?.concludesTurn === 'function'
-          ? tool.concludesTurn({ content, isError })
-          : !isError && tool?.concludesTurn
-      )
-        terminal = true;
+      const recoverable =
+        isError && !terminal && (Boolean(call.parseError) || typeof tool?.concludesTurn === 'function')
+          ? (true as const)
+          : undefined;
+      if (recoverable) result.recoverable = true;
       options.onEvent?.({
         type: 'tool_result',
         name: call.name,
@@ -294,6 +302,7 @@ export async function runAgent(
         isError,
         ...(tool ? { readOnlyHint: tool.readOnlyHint } : {}),
         ...(result.guardReason ? { limitReason: result.guardReason } : {}),
+        ...(recoverable ? { recoverable } : {}),
       });
     }
     refitResults();

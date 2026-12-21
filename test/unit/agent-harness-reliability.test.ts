@@ -223,4 +223,140 @@ describe('agent harness reliability', () => {
     await ollamaProvider.generateJSON([{ role: 'user', content: 'test' }], { type: 'object' });
     expect(ollamaBody).toMatchObject({ think: false, options: { temperature: 0 } });
   });
+
+  it('retries Ollama generateJSON without think when a non-thinking model returns HTTP 400', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const provider = new LoopbackProvider({
+      model: 'llama3.1:8b',
+      fetchImpl: async (url, init) => {
+        if (url.endsWith('/api/tags')) return Response.json({ models: [{ name: 'llama3.1:8b' }] });
+        const body = JSON.parse(init.body as string) as Record<string, unknown>;
+        bodies.push(body);
+        if ('think' in body) return new Response('does not support thinking', { status: 400 });
+        return Response.json({ done: true, done_reason: 'stop', message: { content: '{"ok":true}' } });
+      },
+    });
+    await provider.preload();
+    const res = await provider.generateJSON([{ role: 'user', content: 'test' }], { type: 'object' });
+    expect(res.text).toBe('{"ok":true}');
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toMatchObject({ think: false, options: { temperature: 0 } });
+    expect(bodies[1]).not.toHaveProperty('think');
+    expect(bodies[1]).toMatchObject({ options: { temperature: 0 } });
+  });
+
+  it('does not let malformed JSON poison seenCalls or mask terminal concludesTurn errors', async () => {
+    let executed = 0;
+    let step = 0;
+    const provider: LLMProvider = {
+      name: 'mock',
+      isReady: () => true,
+      chat: async () => {
+        step++;
+        if (step === 1) {
+          return parseOpenAIResponse({
+            choices: [
+              {
+                message: {
+                  content: null,
+                  tool_calls: [{ id: 'm1', type: 'function', function: { name: 'clear_document', arguments: '{bad' } }],
+                },
+                finish_reason: 'tool_calls',
+              },
+            ],
+          });
+        }
+        if (step === 2) {
+          // Valid {} self-correction on a mutating tool must NOT be rejected as repeated_call.
+          return parseOpenAIResponse({
+            choices: [
+              {
+                message: {
+                  content: null,
+                  tool_calls: [{ id: 'm2', type: 'function', function: { name: 'clear_document', arguments: '{}' } }],
+                },
+                finish_reason: 'tool_calls',
+              },
+            ],
+          });
+        }
+        return {
+          text: 'cleared',
+          toolCalls: [],
+          stopReason: 'stop',
+          assistant: { role: 'assistant', content: 'cleared' },
+        };
+      },
+    };
+    const events: Array<{ type: string; recoverable?: true; limitReason?: string }> = [];
+    const result = await runAgent(provider, 'clear', {
+      onEvent: (e) => {
+        if (e.type === 'tool_result') events.push(e);
+      },
+      tools: {
+        clear_document: {
+          name: 'clear_document',
+          description: 'clear',
+          readOnlyHint: false,
+          inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+          execute: async () => {
+            executed++;
+            return { cleared: true };
+          },
+        },
+      },
+    });
+    expect(executed).toBe(1);
+    expect(result.text).toBe('cleared');
+    expect(events[0].recoverable).toBe(true);
+    expect(events[0].limitReason).toBeUndefined();
+
+    // Terminal concludesTurn error on the maxConsecutiveErrors-th failure must NOT be masked as consecutive_errors.
+    let errTurn = 0;
+    const errProvider: LLMProvider = {
+      name: 'mock',
+      isReady: () => true,
+      chat: async () => {
+        errTurn++;
+        return {
+          text: '',
+          toolCalls: [{ id: `e${errTurn}`, name: 'op', input: { attempt: errTurn } }],
+          stopReason: 'tool_use',
+          assistant: {
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: `e${errTurn}`, name: 'op', input: { attempt: errTurn } }],
+          },
+        };
+      },
+    };
+    const terminalResult = await runAgent(errProvider, 'op', {
+      maxConsecutiveErrors: 2,
+      tools: {
+        op: {
+          name: 'op',
+          description: 'op',
+          readOnlyHint: true,
+          inputSchema: { type: 'object', properties: { attempt: { type: 'integer' } }, additionalProperties: false },
+          concludesTurn: ({ content, isError }) => isError && content === 'agentReadonly',
+          execute: async ({ attempt }) => {
+            throw new Error(attempt === 1 ? 'Invalid tool arguments: bad' : 'agentReadonly');
+          },
+        },
+      },
+    });
+    expect(terminalResult.stoppedOnLimit).toBe(false);
+    expect(terminalResult.completedByTool).toBe(true);
+    expect(terminalResult.limitReason).toBeUndefined();
+  });
+
+  it('refits oversized get_range envelopes and preserves unavailable get_pdf_text results', () => {
+    const fits = (candidate: unknown) => JSON.stringify(candidate).length <= 200;
+    const oversized = { status: 'completed', result: { range: 'A1:A100', text: 'x'.repeat(2000) } };
+    const fitted = getRangeTool.fitResult!.fit(oversized, fits) as { result: { text: string } };
+    expect(JSON.stringify(fitted).length).toBeLessThanOrEqual(200);
+    expect(fitted.result.text.length).toBeLessThan(2000);
+
+    const unavailable = { status: 'completed', result: { page: 2, scope: 'pdf-page', unavailable: true } };
+    expect(getPdfTextTool.fitResult!.fit(unavailable, fits)).toEqual(unavailable);
+  });
 });

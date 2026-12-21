@@ -19,11 +19,7 @@ const RECOVERABLE_TOOL_ERRORS = new Set([
 ]);
 
 function isRecoverableToolError(content: string): boolean {
-  return (
-    content.startsWith('Invalid tool arguments:') ||
-    content.startsWith('Unknown tool:') ||
-    RECOVERABLE_TOOL_ERRORS.has(content)
-  );
+  return content.startsWith('Invalid tool arguments:') || RECOVERABLE_TOOL_ERRORS.has(content);
 }
 
 /** One request's editor-scoped registry. Native calls and bounded plans use the same adapters. */
