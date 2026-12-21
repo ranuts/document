@@ -62,7 +62,7 @@ export function documentToolTurnStatus(event: AgentEvent): 'success' | 'stopped'
     if (
       outcome?.status === 'completed' &&
       (outcome.result?.unavailable === true ||
-        (typeof outcome.result?.text === 'string' && !outcome.result.text.trim()))
+        (outcome.result?.truncated !== true && typeof outcome.result?.text === 'string' && !outcome.result.text.trim()))
     )
       return 'failed';
   } catch {
