@@ -190,7 +190,7 @@ test('cached-model delete keeps its danger role through confirmation and pending
     const hold = new Promise<void>((resolve) => (release = resolve));
     IDBObjectStore.prototype.delete = function (query) {
       const key = String(query);
-      if (this.name === 'urls' && key.includes('Qwen3-4B-q4f16_1-MLC')) {
+      if (this.name === 'urls' && key.includes('Qwen3-4B-q4f16_1-MLC') && key.endsWith('/tensor-cache.json')) {
         const db = this.transaction.db;
         const storeName = this.name;
         const fake = new EventTarget() as unknown as IDBRequest<undefined> & {
@@ -201,12 +201,12 @@ test('cached-model delete keeps its danger role through confirmation and pending
         fake.onerror = null;
         void hold.then(() => {
           const tx = db.transaction([storeName], 'readwrite');
-          const req = remove.call(tx.objectStore(storeName), query);
-          req.addEventListener('success', (ev) => {
+          remove.call(tx.objectStore(storeName), query);
+          tx.addEventListener('complete', (ev) => {
             fake.onsuccess?.(ev);
             fake.dispatchEvent(new Event('success'));
           });
-          req.addEventListener('error', (ev) => {
+          tx.addEventListener('error', (ev) => {
             fake.onerror?.(ev);
             fake.dispatchEvent(new Event('error'));
           });
