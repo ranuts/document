@@ -10,6 +10,12 @@ function isFallbackHttpStatus(error: unknown): boolean {
   return status === 404 || status === 405;
 }
 
+function isSchemaUnsupportedStatus(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('status' in error)) return false;
+  const status = (error as { status?: unknown }).status;
+  return status === 400 || status === 422;
+}
+
 export function validateLoopbackUrl(value: string): string {
   const url = new URL(value);
   const normalizedPath = url.pathname.replace(/\/+$/, '') || '/';
@@ -213,7 +219,7 @@ export class LoopbackProvider implements LocalLLMProvider {
         model: this.options.model,
         messages: nativeMessages,
         stream: false,
-        ...(schema ? { format: schema } : {}),
+        ...(schema ? { format: schema, think: false, options: { temperature: 0 } } : {}),
       },
       signal,
     )) as {
@@ -290,23 +296,40 @@ export class LoopbackProvider implements LocalLLMProvider {
         onDelta,
       );
     }
-    const result = (await this.requestUrl(
-      this.origin + '/v1/chat/completions',
-      {
-        model: this.options.model,
-        messages: openAIMessages,
-        stream: false,
-        ...(schema
-          ? {
-              response_format: {
-                type: 'json_schema',
-                json_schema: { name: 'response', schema, strict: true },
-              },
-            }
-          : {}),
-      },
-      signal,
-    )) as OpenAICompletion | null;
+    const requestBody = (format?: Record<string, unknown>) => ({
+      model: this.options.model,
+      messages: openAIMessages,
+      stream: false,
+      ...(format ? { response_format: format } : {}),
+    });
+    let result: OpenAICompletion | null;
+    if (schema) {
+      try {
+        result = (await this.requestUrl(
+          this.origin + '/v1/chat/completions',
+          requestBody({
+            type: 'json_schema',
+            json_schema: { name: 'response', schema, strict: true },
+          }),
+          signal,
+        )) as OpenAICompletion | null;
+      } catch (error) {
+        if (!isSchemaUnsupportedStatus(error)) throw error;
+        // Some local OpenAI-compatible servers reject root oneOf/anyOf or strict
+        // json_schema; fall back to json_object and rely on strict client parsing.
+        result = (await this.requestUrl(
+          this.origin + '/v1/chat/completions',
+          requestBody({ type: 'json_object' }),
+          signal,
+        )) as OpenAICompletion | null;
+      }
+    } else {
+      result = (await this.requestUrl(
+        this.origin + '/v1/chat/completions',
+        requestBody(),
+        signal,
+      )) as OpenAICompletion | null;
+    }
     if (!result || !Array.isArray(result.choices) || !result.choices.length)
       throw new Error('Incomplete local service response');
     const parsed = parseOpenAIResponse(result);

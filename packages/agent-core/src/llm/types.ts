@@ -25,7 +25,7 @@ export type LLMContent =
       content: string;
       isError?: boolean;
       /** Host guard metadata for restored UI; provider converters send the standard result only. */
-      guardReason?: 'repeated_call' | 'tool_budget';
+      guardReason?: 'repeated_call' | 'tool_budget' | 'consecutive_errors';
     };
 
 /** A conversation message. `content` is plain text or a list of blocks. */
@@ -45,6 +45,8 @@ export interface LLMToolCall {
   id: string;
   name: string;
   input: Record<string, unknown>;
+  /** Present when the provider received unparseable or non-object JSON arguments. */
+  parseError?: string;
 }
 
 /** A normalised model response. */

@@ -39,11 +39,17 @@ export interface OpenAIUsage {
   extra?: { decode_tokens_per_s?: number; time_to_first_token_s?: number };
 }
 
-function safeParseArgs(args: string): Record<string, unknown> {
+function safeParseArgs(args: string): { input: Record<string, unknown>; parseError?: string } {
+  const trimmed = args?.trim() ?? '';
+  if (!trimmed) return { input: {} };
   try {
-    return args ? (JSON.parse(args) as Record<string, unknown>) : {};
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { input: {}, parseError: 'Malformed JSON tool arguments' };
+    }
+    return { input: parsed as Record<string, unknown> };
   } catch {
-    return {};
+    return { input: {}, parseError: 'Malformed JSON tool arguments' };
   }
 }
 
@@ -169,11 +175,15 @@ export function parseOpenAIResponse(completion: OpenAICompletion): LLMResponse {
   const choice = completion.choices?.[0];
   const message = choice?.message ?? {};
   const text = message.content ?? '';
-  const toolCalls = (message.tool_calls ?? []).map((call) => ({
-    id: call.id,
-    name: call.function.name,
-    input: safeParseArgs(call.function.arguments),
-  }));
+  const toolCalls = (message.tool_calls ?? []).map((call) => {
+    const parsed = safeParseArgs(call.function.arguments);
+    return {
+      id: call.id,
+      name: call.function.name,
+      input: parsed.input,
+      ...(parsed.parseError ? { parseError: parsed.parseError } : {}),
+    };
+  });
   const assistant: LLMContent[] = [];
   const usage: NonNullable<LLMResponse['usage']> = {};
   const validCount = (value: unknown): value is number =>

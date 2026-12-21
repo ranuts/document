@@ -22,7 +22,7 @@ import {
   budgetToolResults,
   type BudgetedToolResult,
 } from './context-budget';
-export { fitTextResult, minimumTextResult } from './context-budget';
+export { DEFAULT_CONTEXT_BYTES, fitTextResult, minimumTextResult } from './context-budget';
 import type { LLMContent, LLMMessage, LLMProvider, LLMResponse, LLMToolDef } from './llm/types';
 
 /** Progress event emitted during a run (for UI: chat bubbles, tool activity). */
@@ -49,6 +49,8 @@ export interface AgentRunOptions {
   maxToolCalls?: number;
   /** Identical read-call limit per turn (default 3); identical mutations execute at most once. */
   maxRepeatedCalls?: number;
+  /** Consecutive tool errors before tripping the circuit breaker (default 2). */
+  maxConsecutiveErrors?: number;
   /** Prior conversation to continue. */
   history?: LLMMessage[];
   /** UTF-8 budget for request messages; full history is returned unchanged. */
@@ -86,7 +88,7 @@ export interface AgentRunResult {
   /** True if the run stopped because it hit `maxIterations`. */
   stoppedOnLimit: boolean;
   /** Identifies a guard stop without interpreting internal error prose in the UI. */
-  limitReason?: 'repeated_call' | 'tool_budget' | 'iterations';
+  limitReason?: 'repeated_call' | 'tool_budget' | 'consecutive_errors' | 'iterations';
   /** True if the run was aborted via `options.signal`. */
   aborted: boolean;
 }
@@ -116,9 +118,15 @@ export async function runAgent(
   let toolCallCount = 0;
   const maxToolCalls = options.maxToolCalls ?? 16;
   const maxRepeatedCalls = options.maxRepeatedCalls ?? 3;
-  if (![maxIterations, maxToolCalls, maxRepeatedCalls].every((n) => Number.isSafeInteger(n) && n > 0))
+  const maxConsecutiveErrors = options.maxConsecutiveErrors ?? 2;
+  if (
+    ![maxIterations, maxToolCalls, maxRepeatedCalls, maxConsecutiveErrors].every(
+      (n) => Number.isSafeInteger(n) && n > 0,
+    )
+  )
     throw new Error('Agent limits must be positive integers');
   const seenCalls = new Map<string, number>();
+  let consecutiveErrors = 0;
   const resultBudgets: BudgetedToolResult[] = [];
   let contextNoticeSent = false;
   let firstProviderText = false;
@@ -248,7 +256,9 @@ export async function runAgent(
             : undefined;
       let { content, isError } = policyError
         ? { content: policyError, isError: true }
-        : await executeToolCall(tools, call.name, call.input, options.signal);
+        : call.parseError
+          ? { content: `Invalid tool arguments: ${call.parseError}`, isError: true }
+          : await executeToolCall(tools, call.name, call.input, options.signal);
       const result: Extract<LLMContent, { type: 'tool_result' }> = {
         type: 'tool_result',
         toolUseId: call.id,
@@ -260,9 +270,15 @@ export async function runAgent(
         resultBudgets.push({ result, output: JSON.parse(content), policy: tool.fitResult });
       refitResults();
       content = result.content;
+      if (!isError) consecutiveErrors = 0;
+      else if (!policyError) consecutiveErrors++;
       if (policyError) {
         limited = terminal = true;
         limitReason = toolCallCount > maxToolCalls ? 'tool_budget' : 'repeated_call';
+        result.guardReason = limitReason;
+      } else if (isError && consecutiveErrors >= maxConsecutiveErrors) {
+        limited = terminal = true;
+        limitReason = 'consecutive_errors';
         result.guardReason = limitReason;
       }
       if (
@@ -277,7 +293,7 @@ export async function runAgent(
         content,
         isError,
         ...(tool ? { readOnlyHint: tool.readOnlyHint } : {}),
-        ...(policyError ? { limitReason } : {}),
+        ...(result.guardReason ? { limitReason: result.guardReason } : {}),
       });
     }
     refitResults();
