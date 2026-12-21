@@ -177,7 +177,59 @@ _Note on speculative decoding (`--model-draft`): benchmark both with and without
 
 ---
 
-## 6. `@mlc-ai/web-llm` Upstream Audit & Contribution Strategy
+## 6. Frontier Compression, Attention, Speculative Decoding & Edge Runtimes (2026)
+
+Beyond standard 4-bit GGUF and `llama.cpp` defaults, five frontier areas directly shape low-memory (8–24 GB) local AI performance:
+
+### 6.1 Ultra-Low-Bit & Rotated Ternary Quantization
+
+| Technique / Runtime          | Mechanism                                                                                                                            | Practical Impact & Trade-offs                                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`bitnet.cpp`** (Microsoft) | Native 1.58-bit ternary weights (`-1, 0, +1`), 4 weights/byte, Ternary Lookup Table (`TL`) & `I2_S` kernels on AVX2/AVX-512/NEON     | **2×–6× CPU speedup** over FP16 with sharp energy reduction; requires natively trained 1.58-bit checkpoints (e.g., `BitNet b1.58-2B-4T`).                                               |
+| **`SpinQuant` / `QuIP#`**    | Orthogonal matrix rotations (e.g., Hadamard / random orthogonal transforms) before quantization to smooth weight/activation outliers | Enables near-lossless 2-bit / ternary compression of pre-trained models; forms the mathematical basis for rotated-ternary checkpoints such as `LoyalAI/loyal-6gb` and `Bonsai 2.5 27B`. |
+
+### 6.2 Extreme KV-Cache Compression for Long Documents
+
+Long-document editing (32K–128K tokens) often makes KV cache larger than the model weights:
+
+| Method                                           | Mechanism                                                                                                                                                                               | Compression & Quality                                                                                                                         | Suitability for `ranuts/document`                                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **TurboQuant** _(Google DeepMind, ICLR 2026)_    | Fast Walsh-Hadamard random rotation + data-oblivious asymmetric vector quantization on the fly; community `llama.cpp` kernels (`TURBO2_0`, `TURBO3_0`, `TURBO4_0`) on CUDA, Metal, ROCm | **3.8×–6.4×** KV compression (`turbo3` ~4.3–4.9×) with `< 1.2%` perplexity delta and ~7–8% decode overhead; enables 64K–100K context on 24 GB | **High** — retains all tokens (no silent detail loss), ideal for long DOCX/PDF editing once merged/stabilized in mainline `llama.cpp`. |
+| **OCP-FP8 / `Q8_0` KV** _(mainline `llama.cpp`)_ | Standard 8-bit KV cache quantization                                                                                                                                                    | **2×** KV compression, virtually zero quality loss                                                                                            | **Production default today** (`-ctk q8_0 -ctv q8_0`).                                                                                  |
+| **KIVI**                                         | Asymmetric 2-bit per-channel Key + per-token Value quantization with unquantized residual window                                                                                        | ~4×–8× KV compression                                                                                                                         | Mostly Python/vLLM ecosystem; concepts inform GGML low-bit KV formats.                                                                 |
+| **SnapKV / H2O**                                 | Evicts low-attention historical tokens based on observation windows                                                                                                                     | Large memory savings on long CoT traces                                                                                                       | **Caution for document editing** — permanent token eviction risks dropping minor factual details needed for exact edits.               |
+
+### 6.3 Architecture-Level Memory Reduction: Hybrid SSM / Linear Attention
+
+- **Gated DeltaNet & Hybrid Layer Stacks** (e.g., `Qwen3-Next`, `Qwen3.5`, `Kimi Linear`, `LFM2.5` / `LFM3`): Interleave ~3 linear-attention / state-space layers (fixed-size recurrent state, $O(1)$ memory per layer regardless of sequence length) with 1 full-attention layer for exact in-context retrieval.
+- **Impact**: Cuts long-document KV memory to **~1/4** of a pure Transformer at comparable perplexity, with state-quantization techniques (e.g., PACE) shrinking multi-sequence footprints further.
+
+### 6.4 Next-Generation Speculative Decoding
+
+| Method                                            | Extra VRAM            |               Typical Speedup | Notes for Document Editing                                                                                                                    |
+| ------------------------------------------------- | --------------------- | ----------------------------: | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **N-gram speculation** _(built into `llama.cpp`)_ | **Zero**              | 1.2×–1.8× on repetitive edits | Reuses phrases/structure from the source document; **zero-cost win** for polishing, reformatting, and code edits.                             |
+| **DFlash** _(merged into mainline `llama.cpp`)_   | Tiny (~0.2–0.4 GB)    |                     1.5×–2.5× | Block-diffusion drafter (same family used by `Mobiinfer-Android`), now available directly in mainline `llama.cpp`.                            |
+| **MTP (Multi-Token Prediction)**                  | Minimal (native head) |                     1.5×–2.5× | Built natively into architectures like `DeepSeek-V3` and `Qwen4` (~85–90% 2nd-token acceptance); no separate standalone draft model required. |
+| **EAGLE-3** (`draft-eagle3`)                      | Small draft net       |                   **2.5×–3×** | Reads target low/mid/high hidden states to build dynamic draft trees; mature in vLLM/SGLang, actively progressing in `llama.cpp` (`#15902`).  |
+
+### 6.5 Other Production Edge Inference Frameworks (Non-`llama.cpp`)
+
+| Framework             | Maintainer & License                               | Strengths & Fit                                                                                                                                                                                                                            |
+| --------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`MNN-LLM`**         | Alibaba (**Apache-2.0**, clean commercial license) | Battle-tested in Taobao/DingTalk; supports ARM CPU, Mobile GPU, and Qualcomm Hexagon DSP with **DRAM-Flash hybrid storage** and combined INT4/INT8 quantization. Stronger license posture than `Mobiinfer-Android` for mobile native apps. |
+| **`ExecuTorch` 1.0+** | Meta (BSD)                                         | PyTorch-native edge runtime with graph-based quantization, edge FlashAttention, quantized KV caches, and delegates for Qualcomm QNN NPU and Apple CoreML.                                                                                  |
+| **`PowerInfer-2`**    | SJTU IPADS (same lab as `Mobiinfer`)               | Fine-grained neuron-cluster scheduling across mobile NPU+CPU exploiting power-law activation sparsity + segmented flash caching.                                                                                                           |
+
+### 6.6 Top Three Actionable Frontier Levers for `ranuts/document` Desktop Mode
+
+1. **Prefer Hybrid SSM (`Qwen3.5`) or Rotated-Ternary QAT (`LoyalAI/loyal-6gb`) models**: Attacks both weight size and long-document KV growth simultaneously.
+2. **Use `OCP-FP8`/`Q8_0` KV cache today, track `TurboQuant` (`turbo3`)**: Unlocks 64K–100K document contexts on 16–24 GB laptops without token eviction.
+3. **Enable zero-VRAM N-gram speculation + DFlash/MTP**: Document rewriting heavily reuses source tokens, giving high acceptance rates with minimal overhead.
+
+---
+
+## 7. `@mlc-ai/web-llm` Upstream Audit & Contribution Strategy
 
 GitHub API audit conducted on 2026-12-21:
 
@@ -196,7 +248,7 @@ GitHub API audit conducted on 2026-12-21:
 
 ---
 
-## 7. Decision Framework: Should We Create a New Standalone Repository?
+## 8. Decision Framework: Should We Create a New Standalone Repository?
 
 - **Do NOT create a new repository for**:
   - Training/quantizing models (fast-moving commodity; use Unsloth / OpenBMB / Qwen / MLC community builds).
