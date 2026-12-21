@@ -1,3 +1,4 @@
+import { fitTextResult, minimumTextResult } from '@ranuts/agent-core/runtime';
 import type { AgentTool } from '@ranuts/agent-core/types';
 import { requireEditorContext, requireEditorApi, type EditorApi } from './editor-bridge';
 import { readPdfPageText } from './pdf-text-read';
@@ -35,6 +36,7 @@ export const getPdfTextTool: AgentTool = {
     properties: { page: { type: 'integer', minimum: 1 }, maxChars: { type: 'integer', minimum: 1, maximum: 8000 } },
   },
   readOnlyHint: true,
+  fitResult: { minimum: minimumTextResult, fit: fitTextResult },
   execute: async (input) => {
     const api = requireEditorApi();
     getPdfDocument(api);

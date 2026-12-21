@@ -72,6 +72,7 @@ export const getSelectionTool: AgentTool<Record<string, never>, { type: string; 
     '("none" when nothing is selected) and the selected plain text.',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   readOnlyHint: true,
+  fitResult: { minimum: minimumTextResult, fit: fitTextResult },
   execute: async () => {
     const api = requireEditorApi();
     const type = api.pluginMethod_GetSelectionType();

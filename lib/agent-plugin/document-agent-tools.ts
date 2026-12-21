@@ -10,6 +10,22 @@ export interface DocumentAgentToolOptions {
   receipt(name: string, result: unknown): void;
   onTargetChanged?(target: DocumentToolTarget): void;
 }
+const RECOVERABLE_TOOL_ERRORS = new Set([
+  'Invalid document tool parameters',
+  'officeInvalidRange',
+  'officeInvalidTarget',
+  'officeTargetNotEmpty',
+  'officeRangeReadTooLarge',
+]);
+
+function isRecoverableToolError(content: string): boolean {
+  return (
+    content.startsWith('Invalid tool arguments:') ||
+    content.startsWith('Unknown tool:') ||
+    RECOVERABLE_TOOL_ERRORS.has(content)
+  );
+}
+
 /** One request's editor-scoped registry. Native calls and bounded plans use the same adapters. */
 export function createDocumentAgentTools(options: DocumentAgentToolOptions): Record<string, AgentTool> {
   let { target } = options;
@@ -21,7 +37,7 @@ export function createDocumentAgentTools(options: DocumentAgentToolOptions): Rec
         {
           ...tool,
           concludesTurn: ({ content, isError }: { content: string; isError: boolean }) => {
-            if (isError) return true;
+            if (isError) return !isRecoverableToolError(content);
             const outcome = JSON.parse(content);
             return outcome.status === 'completed'
               ? outcome.result?.unavailable === true ||
