@@ -26,6 +26,11 @@ Each item below corresponds to a real workaround currently carried in `packages/
 - [x] **Drop wllama CPU WASM fallback** ([#371](https://github.com/ranuts/document/pull/371)) — standardize browser-local AI on WebLLM (WebGPU).
 - [x] **Strip historical `<think>...</think>` blocks before WebLLM prefill** (`packages/agent-core/src/llm/webllm.ts`) — keep multi-turn prefixes compact and KV-cache friendly.
 - [x] **Pre-flight WebGPU buffer limit check** (`checkWebGPUSupport`) — fail fast before multi-GB model downloads when `maxBufferSize` or `maxStorageBufferBindingSize` is below 128 MiB.
+- [x] **Unify `Qwen3` prefix checks** (`packages/agent-core/src/llm/webllm.ts`) — match `Qwen3.5` / `Qwen3.6` / `Qwen3.8` consistently for `/no_think`, `enable_thinking: false`, and sampling temperature.
+- [ ] **Evaluate two-tier model preset list (built into `@mlc-ai/web-llm@0.2.89`)**: Keep the UI curated to at most 2 tiers (one primary 4B model + one lightweight 2B model) after benchmarking with `bin/evaluate-local-writing.mjs` and `bin/run-model-capabilities.mjs`:
+  - Primary 4B candidate: `Qwen3.5-4B-q4f16_1-MLC` (~3.87 GB VRAM) vs current `Qwen3-4B-q4f16_1-MLC` (~3.43 GB VRAM)
+  - Lightweight 2B candidate: `MiniCPM5-2B-q4f16_1-MLC` (~1.59 GB VRAM) for low-VRAM / integrated GPUs
+  - Multilingual reference candidate: `gemma-4-E2B-it-q4f16_1-MLC` (~3.39 GB VRAM)
 - [ ] **Idle GPU unload**: Unload the WebLLM worker after a configurable idle period when the assistant panel is closed or hidden, freeing multi-GB GPU VRAM without losing conversation state.
 - [ ] **Local server discovery UX**: One-click detection/preset guidance for local Ollama (`11434`), LM Studio (`1234`), and `llama.cpp` server (`8080`) endpoints so desktop power users can connect 30B-A3B MoE models seamlessly.
 - [ ] **Download resilience & mirror UX**: Evaluate multi-mirror fallback and OPFS/Cache management UX without diverging from upstream `@mlc-ai/web-llm`.

@@ -62,6 +62,24 @@ describe('WebLLMProvider historical thinking stripping', () => {
     const assistants = sent.filter((m) => m.role === 'assistant');
     expect(assistants).toEqual([{ role: 'assistant', content: 'Hello' }]);
   });
+
+  it('applies Qwen3 non-thinking system prompt and sampling temperature to Qwen3.5 models too', async () => {
+    const captured: Array<Record<string, unknown>> = [];
+    const provider = new WebLLMProvider({
+      model: 'Qwen3.5-4B-q4f16_1-MLC',
+      engine: mockStreamEngine(captured),
+      chatOnly: true,
+      generation: { temperature: 0.6 },
+    });
+
+    await provider.chat([{ role: 'user', content: 'Hi' }], []);
+    await provider.generateJSON([{ role: 'user', content: 'Classify' }], { type: 'object' });
+
+    const chatMessages = captured[0].messages as Array<{ role: string; content: string }>;
+    expect(chatMessages[0].content).toContain('/no_think');
+    expect(captured[0].extra_body).toEqual({ enable_thinking: false });
+    expect(captured[1].temperature).toBe(0.6);
+  });
 });
 
 describe('checkWebGPUSupport buffer limit guard', () => {

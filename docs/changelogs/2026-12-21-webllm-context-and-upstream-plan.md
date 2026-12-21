@@ -18,8 +18,9 @@ Following an evaluation of mobile NPU inference (`MobiInfer-Android`) and an aud
 - Updated `packages/agent-core/src/llm/webllm.ts`:
   - Reused `stripThinkingPrefix` in `WebLLMProvider.buildMessages` (only stripping historical `<think>...</think>` bodies >= 120 chars so tiny/empty markers do not invalidate WebLLM's KV-cache prefix for long answers) and unconditionally in the `generateJSON` message path (whose distinct system prompt already rebuilds KV cache).
   - Added `MIN_WEBGPU_BUFFER_BYTES` (128 MiB) check in `checkWebGPUSupport` for `adapter.limits.maxBufferSize` and `adapter.limits.maxStorageBufferBindingSize`.
+  - Unified `Qwen3` model prefix checks (`startsWith('Qwen3')`) so `Qwen3.5` / `Qwen3.6` / `Qwen3.8` models consistently receive `/no_think` and configured sampling temperature.
 - Added unit tests in `test/unit/webllm-context-and-gpu.test.ts`.
-- Added `docs/plans/2026-12-21-webllm-optimization-and-upstream-prs.md` documenting the no-patch upstream PR backlog and local WebLLM roadmap.
+- Added `docs/plans/2026-12-21-webllm-optimization-and-upstream-prs.md` documenting the no-patch upstream PR backlog, local WebLLM roadmap, and two-tier candidate model evaluation (`Qwen3.5-4B`, `MiniCPM5-2B`, `gemma-4-E2B`).
 
 ## Verification
 

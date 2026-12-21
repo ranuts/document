@@ -159,9 +159,9 @@ export class WebLLMProvider implements LocalLLMProvider {
     this.defaultSystemPrompt =
       options.systemPrompt ?? (this.chatOnly ? CHAT_ONLY_SYSTEM_PROMPT : DEFAULT_SYSTEM_PROMPT);
     const prompt = this.generation.systemPrompt ?? this.defaultSystemPrompt;
-    // Qwen3 supports this soft instruction; it is not a Transformers parameter
-    // and is not a guarantee that all model output is reasoning-free.
-    this.systemPrompt = this.chatOnly && this.model.startsWith('Qwen3-') ? `${prompt}\n/no_think` : prompt;
+    // Qwen3 family models support this soft instruction; it is not a Transformers
+    // parameter and is not a guarantee that all model output is reasoning-free.
+    this.systemPrompt = this.chatOnly && this.model.startsWith('Qwen3') ? `${prompt}\n/no_think` : prompt;
     this.onProgress = options.onProgress;
     this.onUnavailable = options.onUnavailable;
     this.engine = options.engine;
@@ -190,7 +190,7 @@ export class WebLLMProvider implements LocalLLMProvider {
   setGenerationOptions(options: GenerationOptions): void {
     this.generation = normalizeGenerationOptions(options);
     const prompt = this.generation.systemPrompt ?? this.defaultSystemPrompt;
-    this.systemPrompt = this.chatOnly && this.model.startsWith('Qwen3-') ? `${prompt}\n/no_think` : prompt;
+    this.systemPrompt = this.chatOnly && this.model.startsWith('Qwen3') ? `${prompt}\n/no_think` : prompt;
   }
 
   /** Download/load the model now (so the first message isn't blocked on it). */
@@ -353,7 +353,7 @@ export class WebLLMProvider implements LocalLLMProvider {
               // Qwen3 recommends sampling even in non-thinking mode. JSON
               // grammar constrains syntax; forcing greedy decoding does not
               // establish task accuracy and overrides the chosen settings.
-              temperature: this.model.startsWith('Qwen3-') ? this.generation.temperature : 0,
+              temperature: this.model.startsWith('Qwen3') ? this.generation.temperature : 0,
               response_format: { type: 'json_object', schema: JSON.stringify(schema) },
             }
           : {}),
