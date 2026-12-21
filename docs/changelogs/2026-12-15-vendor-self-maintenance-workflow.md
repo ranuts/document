@@ -6,12 +6,12 @@ An audit of `ranuts/document` showed 80.17 MB of minified JS (338 files, 0 sourc
 
 ## Thinking and evaluation
 
-| Option | Decision | Reason |
-| --- | --- | --- |
-| Decompile minified vendor JS into TypeScript | Rejected | 80 MB Closure-compiled JS with no source maps; decompilation cannot recover maintainable architecture and permanently severs upstream upgrades. |
-| Rely on upstream `ONLYOFFICE/sdkjs` PR turnaround | Rejected | 0/300 recent merged PRs were external; median open external PR age is 57 days. Upstream PR `ONLYOFFICE/sdkjs#4928` was filed for visibility, not as a dependency. |
-| Thin forks under `ranuts` (`sdkjs`, `web-apps`, `onlyoffice-x2t-wasm`) + automated CI releases + documented workflow | Chosen | Enables readable source edits, fast parallel CI with V3 source maps, 90.9% smaller `web-apps` bundles, and clean future upstream rebases while keeping `ranuts/document` styles/themes untouched. |
-| Remove `public/libs/sheetjs/xlsx.full.min.js` | Rejected | Required at runtime: `x2t.wasm` cannot import raw CSV or HTML-table `.xls` exports (`lib/converter.ts:71-80,108-119`). |
+| Option                                                                                                               | Decision | Reason                                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Decompile minified vendor JS into TypeScript                                                                         | Rejected | 80 MB Closure-compiled JS with no source maps; decompilation cannot recover maintainable architecture and permanently severs upstream upgrades.                                                   |
+| Rely on upstream `ONLYOFFICE/sdkjs` PR turnaround                                                                    | Rejected | 0/300 recent merged PRs were external; median open external PR age is 57 days. Upstream PR `ONLYOFFICE/sdkjs#4928` was filed for visibility, not as a dependency.                                 |
+| Thin forks under `ranuts` (`sdkjs`, `web-apps`, `onlyoffice-x2t-wasm`) + automated CI releases + documented workflow | Chosen   | Enables readable source edits, fast parallel CI with V3 source maps, 90.9% smaller `web-apps` bundles, and clean future upstream rebases while keeping `ranuts/document` styles/themes untouched. |
+| Remove `public/libs/sheetjs/xlsx.full.min.js`                                                                        | Rejected | Required at runtime: `x2t.wasm` cannot import raw CSV or HTML-table `.xls` exports (`lib/converter.ts:71-80,108-119`).                                                                            |
 
 ## Approach
 
@@ -19,7 +19,7 @@ An audit of `ranuts/document` showed 80.17 MB of minified JS (338 files, 0 sourc
   - `ranuts/sdkjs` (`ranuts-v9.3.0.133`): applied PR `#369` rowspan fix in `common/wordcopypaste.js`, extracted the 11 KB offline patch + 16-symbol contract check, added 4-way parallel CI with `--level=SIMPLE --map` (separate `sdkjs-sourcemaps.tar.gz`), and published `ranuts-v9.3.0.133-2`.
   - `ranuts/web-apps` (`ranuts-v9.3.0.133`): extracted offline controllers, refactored shared logic into `OfflineBase.js` (removing the hardcoded Chinese `errorBadImageUrl` string), applied the Safari CSP `onmousewheel` fix, added 5-way parallel CI trimming `resources/help`, and published `ranuts-v9.3.0.133-2`.
   - `ranuts/onlyoffice-x2t-wasm` (`main`): extended `.github/workflows/github-actions-release.yml` for `ranuts-v*` tags and `workflow_dispatch`.
-- Documented the full vendor maintenance workflow and decision tree in `docs/vendor-maintenance.md`, linked it from `AGENTS.md`, `readme.md`, and `readme.zh.md`, and mirrored the `docs/changelogs/` convention across all three vendor repos.
+- Documented the full vendor maintenance workflow and decision tree in `docs/vendor-maintenance.md` (with Chinese translation in `docs/vendor-maintenance.zh.md`), linked it from `AGENTS.md`, `readme.md`, and `readme.zh.md`, and mirrored the `docs/changelogs/` convention across all three vendor repos.
 
 ## Problems and fixes
 
