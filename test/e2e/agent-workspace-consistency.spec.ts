@@ -190,7 +190,7 @@ test('cached-model delete keeps its danger role through confirmation and pending
     const hold = new Promise<void>((resolve) => (release = resolve));
     IDBObjectStore.prototype.delete = function (query) {
       const key = String(query);
-      if (this.name === 'urls' && key.includes('Qwen3-4B-q4f16_1-MLC') && key.endsWith('/tensor-cache.json')) {
+      if (this.name === 'urls' && key.includes('Qwen3-4B-q4f16_1-MLC') && key.endsWith('/params_shard_0.bin')) {
         const db = this.transaction.db;
         const storeName = this.name;
         const fake = new EventTarget() as unknown as IDBRequest<undefined> & {
@@ -232,17 +232,22 @@ test('cached-model delete keeps its danger role through confirmation and pending
     });
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(['urls'], 'readwrite');
-      tx.objectStore('urls').put({
+      const store = tx.objectStore('urls');
+      store.put({
         url: 'https://huggingface.co/mlc-ai/Qwen3-4B-q4f16_1-MLC/resolve/main/tensor-cache.json',
-        data: { records: [] },
+        data: { records: [{ dataPath: 'params_shard_0.bin' }] },
+      });
+      store.put({
+        url: 'https://huggingface.co/mlc-ai/Qwen3-4B-q4f16_1-MLC/resolve/main/params_shard_0.bin',
+        data: new ArrayBuffer(1),
       });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-    return 1;
+    return 2;
   });
-  expect(seeded).toBe(1);
+  expect(seeded).toBe(2);
   await page.frameLocator('iframe[name="frameEditor"]').locator('.agent-sidebar-entry').click();
   await page.locator('.agent-panel-settings-toggle').click();
   await expect(page.locator('.agent-model-cache > summary')).toContainText('(1)');
