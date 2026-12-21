@@ -1193,3 +1193,9 @@ The three underlying editor engines are maintained under the `ranuts` organizati
 - **Engine change rule**: Prefer TypeScript runtime guards in `lib/onlyoffice/guards/*.ts` whenever possible; when engine internals must be changed, land a minimal commit in the corresponding `ranuts/*` source repo and update artifacts via its CI release. **Never edit minified JS under `public/sdkjs/` or `public/web-apps/` directly**, and do not decompile minified bundles into TypeScript.
 - **Required verification after vendor updates**: `test/unit/vendor-contract.test.ts` and relevant E2E regressions.
 - **SheetJS (`public/libs/sheetjs/xlsx.full.min.js`)**: Required (`x2t.wasm` cannot import CSV or HTML-table `.xls` files); manage as a standard third-party asset without forking.
+
+## Process changelog discipline (required)
+
+- Every non-trivial code, architecture, performance, or technical-decision change **must** include a detailed process log under `docs/changelogs/YYYY-MM-DD-<slug>.md` and an index row in `docs/changelogs/README.md`.
+- Every process log **must** contain all six required sections (`## Context`, `## Thinking and evaluation`, `## Approach`, `## Problems and fixes`, `## Verification`, `## Leftovers`) and explain the full background, alternatives evaluated, engineering trade-offs, and evidence behind the decision — never a one-line summary.
+- Default documentation language is English (`*.md`); translations live in locale-suffixed sibling files (e.g. `*.zh.md`).

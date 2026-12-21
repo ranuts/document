@@ -24,7 +24,7 @@ test('prepares only the requested runtime and keeps it available offline', async
   await page.goto('/');
   const lists = await assetLists(page);
   expect(lists.core.length).toBeGreaterThan(0);
-  expect(lists.capabilities.cpu.some((path) => path.endsWith('.wasm'))).toBe(true);
+  expect(lists.capabilities.webgpu.length).toBeGreaterThan(0);
   expect(lists.core.some((path) => path.endsWith('.wasm') || /webllm/.test(path))).toBe(false);
   const cached = await page.evaluate(
     async (assets) => Promise.all(assets.map(async (path) => Boolean(await caches.match(path)))),
@@ -38,13 +38,13 @@ test('prepares only the requested runtime and keeps it available offline', async
       () =>
         new Promise<boolean>((resolve, reject) => {
           const channel = new MessageChannel();
-          const timer = setTimeout(() => reject(new Error('CPU preparation timed out')), 60_000);
+          const timer = setTimeout(() => reject(new Error('WebGPU preparation timed out')), 60_000);
           channel.port1.onmessage = (event) => {
             clearTimeout(timer);
             channel.port1.close();
             resolve(event.data.type === 'ASSISTANT_PREPARED' && event.data.ok === true);
           };
-          navigator.serviceWorker.controller!.postMessage({ type: 'PREPARE_ASSISTANT', capability: 'cpu' }, [
+          navigator.serviceWorker.controller!.postMessage({ type: 'PREPARE_ASSISTANT', capability: 'webgpu' }, [
             channel.port2,
           ]);
         }),
@@ -56,25 +56,21 @@ test('prepares only the requested runtime and keeps it available offline', async
   expect(await prepare()).toBe(true);
   const unrelated = await page.evaluate(
     async (assets) => Promise.all(assets.map(async (path) => Boolean(await caches.match(path)))),
-    [...lists.capabilities.webgpu, ...lists.capabilities.pdf, ...lists.capabilities['cpu-compat']],
+    lists.capabilities.pdf,
   );
   expect(unrelated.every((present) => !present)).toBe(true);
   await context.setOffline(true);
   expect(await prepare()).toBe(true);
   const available = await page.evaluate(
     async (assets) => Promise.all(assets.map(async (path) => (await fetch(path)).ok)),
-    lists.capabilities.cpu,
+    lists.capabilities.webgpu,
   );
   expect(available.every(Boolean)).toBe(true);
   await page.goto('/editor?new=docx');
   await page.waitForFunction(() => Boolean(window.__ooFrames.readyEditor()), undefined, { timeout: 60_000 });
   // Only unprepared optional SDK discovery may fail here. WebKit reports
   // caught dynamic-import failures through pageerror as well as fetch rejection.
-  const optionalScripts = new Set(
-    [...lists.capabilities.webgpu, ...(lists.capabilities.wllama || []), ...lists.capabilities['cpu-compat']].filter(
-      (path) => path.endsWith('.js'),
-    ),
-  );
+  const optionalScripts = new Set(lists.capabilities.pdf.filter((path) => path.endsWith('.js')));
   const failed = new Set<string>();
   page.on('requestfailed', (request) => failed.add(new URL(request.url()).pathname));
   await page.frameLocator('iframe[name="frameEditor"]').locator('.agent-sidebar-entry').click();
@@ -83,7 +79,9 @@ test('prepares only the requested runtime and keeps it available offline', async
   if (projectName === 'webkit') {
     await expect.poll(() => [...failed].filter((path) => optionalScripts.has(path)).length).toBeGreaterThan(0);
   }
-  expect([...failed].filter((path) => lists.core.includes(path) || lists.capabilities.cpu.includes(path))).toEqual([]);
+  expect([...failed].filter((path) => lists.core.includes(path) || lists.capabilities.webgpu.includes(path))).toEqual(
+    [],
+  );
   expect([...failed].filter((path) => path.startsWith('/assets/') && !optionalScripts.has(path))).toEqual([]);
   const loaderDiagnostics = /^(?:Response served by service worker is an error|Cannot load \.)$/;
   const diagnostics = l0.pageErrors.filter((message) => loaderDiagnostics.test(message));
@@ -141,7 +139,7 @@ test('a new deployment restores the union of prepared capabilities from older wo
     const register = navigator.serviceWorker.register.bind(navigator.serviceWorker);
     navigator.serviceWorker.register = async (...args) => {
       for (const [build, capability] of [
-        ['old-a', 'cpu'],
+        ['old-a', 'webgpu'],
         ['old-b', 'pdf'],
       ]) {
         const cache = await caches.open(`document-editor-core-${build}`);
@@ -158,20 +156,18 @@ test('a new deployment restores the union of prepared capabilities from older wo
   await page.goto('/');
   const lists = await assetLists(page);
   const checked = await page.evaluate(
-    async ({ cpu, pdf, webgpu }) => ({
-      restored: await Promise.all([...cpu, ...pdf].map(async (path) => Boolean(await caches.match(path)))),
-      unrelated: await Promise.all(webgpu.map(async (path) => Boolean(await caches.match(path)))),
+    async ({ pdf, webgpu }) => ({
+      restored: await Promise.all([...webgpu, ...pdf].map(async (path) => Boolean(await caches.match(path)))),
     }),
-    lists.capabilities as { cpu: string[]; pdf: string[]; webgpu: string[] },
+    lists.capabilities as { pdf: string[]; webgpu: string[] },
   );
   expect(checked.restored.every(Boolean)).toBe(true);
-  expect(checked.unrelated.every((present) => !present)).toBe(true);
   await page.reload();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await context.setOffline(true);
   const available = await page.evaluate(
     async (assets) => Promise.all(assets.map(async (path) => (await fetch(path)).ok)),
-    [...lists.capabilities.cpu, ...lists.capabilities.pdf],
+    [...lists.capabilities.webgpu, ...lists.capabilities.pdf],
   );
   expect(available.every(Boolean)).toBe(true);
 });
