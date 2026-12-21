@@ -57,8 +57,9 @@ export function createLocalIdleUnload(options: LocalIdleUnloadOptions): LocalIdl
       reset();
       return;
     }
-    const started = idleSince ?? now();
-    const remaining = idleMs - (now() - started);
+    const current = now();
+    if (idleSince === null || current < idleSince) idleSince = current;
+    const remaining = idleMs - (current - idleSince);
     if (remaining > 0) {
       timer = setTimeout(check, remaining);
       return;
@@ -73,8 +74,9 @@ export function createLocalIdleUnload(options: LocalIdleUnloadOptions): LocalIdl
       reset();
       return;
     }
-    if (idleSince === null) idleSince = now();
-    const remaining = idleMs - (now() - idleSince);
+    const current = now();
+    if (idleSince === null || current < idleSince) idleSince = current;
+    const remaining = idleMs - (current - idleSince);
     if (remaining <= 0) {
       reset();
       options.unload();
