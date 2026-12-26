@@ -35,5 +35,5 @@
 
 ## Leftovers
 
-- If the host ignores `document:save-requested`, Save does nothing visible, and the editor cannot learn that an upload failed. A fallback download and an optional result message from the host would cover both; not decided yet.
+- If the host ignored `document:save-requested`, Save did nothing visible, and the editor could not learn that an upload failed. Solved in the same PR: [2026-12-27-embed-save-fallback-and-status.md](./2026-12-27-embed-save-fallback-and-status.md).
 - `ci-shard-timings.json` has no measurement for the new spec, so sharding uses the median.

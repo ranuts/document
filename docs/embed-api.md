@@ -203,10 +203,17 @@ window.addEventListener('message', (event) => {
 
 `embedSave` accepts `1`, `true` or an empty value, like `embed`. Without it nothing changes: Save downloads a copy as before. "Download as" and the File tab exports are not Save and always download.
 
-With `embedSave` on, the parent is responsible for Save:
+If the parent answers neither with `document:save` nor with `document:save-status` within 3 seconds, the editor tells the user and downloads a copy, so Save never does nothing.
 
-- Always answer `document:save-requested`. If the parent ignores it, the user presses Save and nothing happens: no download, no message.
-- Show upload progress and failures in your own UI. `document:saved` means the parent has the bytes, not that the upload succeeded, and the editor clears its unsaved-changes flag at that point (see [Tracking unsaved changes](#tracking-unsaved-changes)).
+`document:save-status` is optional and lets the editor tell the user how the save went. It gets no reply:
+
+```js
+sendEditorCommand('document:save-status', { status: 'pending' }); // More time needed, e.g. a dialog is open: no fallback download
+sendEditorCommand('document:save-status', { status: 'saved' }); // Shows "Saved"
+sendEditorCommand('document:save-status', { status: 'failed', message: 'Quota exceeded' }); // Shows an error; `message` is optional
+```
+
+Report `failed` when the upload fails. `document:saved` means the parent has the bytes, not that they are stored, and the editor clears its unsaved-changes flag at that point (see [Tracking unsaved changes](#tracking-unsaved-changes)). `failed` sets the flag again, so the user can retry with Save. `saved` is only a message; skip it if your page shows its own.
 
 ---
 
@@ -269,6 +276,7 @@ window.addEventListener('message', (event) => {
 | parent → iframe | `document:open-buffer`      | Open document from `ArrayBuffer` / `Uint8Array` |
 | parent → iframe | `document:set-readonly`     | Set read-only or editable                       |
 | parent → iframe | `document:save`             | Save and return `File`                          |
+| parent → iframe | `document:save-status`      | Report how a save went (`{ status, message? }`) |
 | parent → iframe | `document:get-state`        | Query current state                             |
 | iframe → parent | `document:ready`            | Editor initialised                              |
 | iframe → parent | `document:opened`           | Document opened                                 |
