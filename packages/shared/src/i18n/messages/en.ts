@@ -119,6 +119,7 @@ export const en: I18nMessages = {
   unsupportedFileType: 'Unsupported file type: ',
   invalidFileObject: 'Invalid file object',
   documentOperationFailed: 'Document operation failed: ',
+  hostSaveUnanswered: 'The page did not respond to Save. Downloading a copy instead.',
   openUrlTimeout: 'The download timed out. Try again or open a local copy.',
   openUrlTooLarge: 'The remote file exceeds {mb} MiB. Download it and open it from your device.',
   openUrlFailed: 'Could not open that link: ',

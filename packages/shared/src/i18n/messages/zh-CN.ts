@@ -113,6 +113,7 @@ export const zhCN: I18nMessages = {
   unsupportedFileType: '不支持的文件类型：',
   invalidFileObject: '无效的文件对象',
   documentOperationFailed: '文档操作失败：',
+  hostSaveUnanswered: '页面没有响应保存请求，改为下载一份副本。',
   openUrlTimeout: '下载超时。请重试，或打开本地副本。',
   openUrlTooLarge: '远程文件超过 {mb} MiB。请下载后从设备打开。',
   openUrlFailed: '无法打开该链接：',

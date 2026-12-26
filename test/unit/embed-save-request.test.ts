@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
-import { setSaveRequestedListener } from '../../lib/embed-save-request';
+import {
+  markSaveRequestAnswered,
+  SAVE_ANSWER_TIMEOUT_MS,
+  setSaveRequestedListener,
+} from '../../lib/embed-save-request';
 import { installServerlessSaveSemantics } from '../../lib/onlyoffice/guards/serverless-save';
+import { invalidateDocumentLifetime, resetOpenState } from '../../lib/onlyoffice/open-state';
 
 let frame: HTMLIFrameElement;
 let api: { asc_Save: (auto?: boolean) => unknown };
@@ -30,10 +35,13 @@ function installGuard(search: string): void {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
   history.replaceState(null, '', '/editor');
 });
 
 afterEach(() => {
+  markSaveRequestAnswered();
+  vi.useRealTimers();
   setSaveRequestedListener(null);
   frame.remove();
   history.replaceState(null, '', '/editor');
@@ -91,5 +99,44 @@ it('downloads when nobody listens for the request', () => {
 
   api.asc_Save();
 
+  expect(downloadAs).toHaveBeenCalledTimes(1);
+});
+
+it('downloads one copy when the host does not answer, however often Save is pressed', () => {
+  installGuard('?embed=1&embedSave=1');
+
+  api.asc_Save();
+  vi.advanceTimersByTime(SAVE_ANSWER_TIMEOUT_MS - 1);
+  api.asc_Save();
+  expect(downloadAs).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(downloadAs).toHaveBeenCalledTimes(1);
+
+  vi.advanceTimersByTime(SAVE_ANSWER_TIMEOUT_MS);
+  expect(downloadAs).toHaveBeenCalledTimes(1);
+});
+
+it('does not download once the host answered', () => {
+  installGuard('?embed=1&embedSave=1');
+
+  api.asc_Save();
+  markSaveRequestAnswered();
+  vi.advanceTimersByTime(SAVE_ANSWER_TIMEOUT_MS);
+
+  expect(downloadAs).not.toHaveBeenCalled();
+});
+
+it('drops the wait of a replaced document and starts a new one for the next', () => {
+  installGuard('?embed=1&embedSave=1');
+
+  api.asc_Save();
+  invalidateDocumentLifetime('replaced');
+  resetOpenState();
+  vi.advanceTimersByTime(SAVE_ANSWER_TIMEOUT_MS - 1);
+  api.asc_Save();
+  vi.advanceTimersByTime(1);
+  expect(downloadAs).not.toHaveBeenCalled();
+
+  vi.advanceTimersByTime(SAVE_ANSWER_TIMEOUT_MS);
   expect(downloadAs).toHaveBeenCalledTimes(1);
 });

@@ -126,6 +126,7 @@ export const de: Partial<I18nMessages> = {
   unsupportedFileType: 'Nicht unterstützter Dateityp: ',
   invalidFileObject: 'Ungültige Datei',
   documentOperationFailed: 'Dokumentvorgang fehlgeschlagen: ',
+  hostSaveUnanswered: 'Die Seite hat nicht auf das Speichern reagiert. Stattdessen wird eine Kopie heruntergeladen.',
   openUrlTimeout: 'Zeitüberschreitung beim Download. Erneut versuchen oder eine lokale Kopie öffnen.',
   openUrlTooLarge: 'Die entfernte Datei ist größer als {mb} MiB. Herunterladen und vom Gerät öffnen.',
   openUrlFailed: 'Dieser Link konnte nicht geöffnet werden: ',

@@ -122,6 +122,7 @@ export const es: Partial<I18nMessages> = {
   unsupportedFileType: 'Tipo de archivo no admitido: ',
   invalidFileObject: 'Archivo no válido',
   documentOperationFailed: 'Error al procesar el documento: ',
+  hostSaveUnanswered: 'La página no respondió al guardar. Se descargará una copia en su lugar.',
   openUrlTimeout: 'La descarga agotó el tiempo de espera. Inténtalo de nuevo o abre una copia local.',
   openUrlTooLarge: 'El archivo remoto supera los {mb} MiB. Descárgalo y ábrelo desde tu dispositivo.',
   openUrlFailed: 'No se pudo abrir ese enlace: ',

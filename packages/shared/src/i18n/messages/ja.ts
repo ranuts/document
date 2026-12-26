@@ -121,6 +121,7 @@ export const ja: Partial<I18nMessages> = {
   unsupportedFileType: 'サポートされていないファイル形式: ',
   invalidFileObject: '無効なファイルです',
   documentOperationFailed: 'ドキュメントの操作に失敗しました: ',
+  hostSaveUnanswered: 'ページが保存に応答しませんでした。代わりにコピーをダウンロードします。',
   openUrlTimeout: 'ダウンロードがタイムアウトしました。再試行するか、ローカルのコピーを開いてください。',
   openUrlTooLarge: 'リモートファイルが {mb} MiB を超えています。ダウンロードしてデバイスから開いてください。',
   openUrlFailed: 'そのリンクを開けませんでした: ',

@@ -1,6 +1,6 @@
 import { base64ToBytes, isInIframe, queryFlag } from 'ranuts/utils';
 import { clearActiveSource } from './active-document-source';
-import { setSaveRequestedListener } from './embed-save-request';
+import { markSaveRequestAnswered, setSaveRequestedListener } from './embed-save-request';
 import { clearDocumentSession } from './history/autosave';
 import { beginDocumentOpen, commitDocumentOpen, isMountedDocumentOpen } from './document-open';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
@@ -173,6 +173,7 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         break;
 
       case 'document:save': {
+        markSaveRequestAnswered();
         // Default to the open document's own format: a bare document:save on
         // a docx/pptx used to ask x2t for XLSX, which fails (code 88) and
         // only surfaced as a save timeout.
