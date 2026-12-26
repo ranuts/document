@@ -187,10 +187,17 @@ window.addEventListener('message', (event) => {
 
 `embedSave` 的取值与 `embed` 一样，可以是 `1`、`true` 或留空。不加这个参数时行为不变，保存仍会下载副本。"下载为"和文件菜单里的导出不属于保存，始终会下载。
 
-开启 `embedSave` 后，保存由父页面负责：
+如果父页面 3 秒内既没有发 `document:save`，也没有发 `document:save-status`，编辑器会提示用户并下载一份副本，不会出现按了保存却毫无反应的情况。
 
-- 必须响应 `document:save-requested`。如果父页面不处理，用户按下保存后不会有任何反应：既不下载，也没有提示。
-- 上传进度和失败提示由父页面自己展示。`document:saved` 只表示父页面已经拿到字节，不代表上传成功，而编辑器此时就会清除未保存标志（见[跟踪未保存的修改](#跟踪未保存的修改)）。
+`document:save-status` 是可选的，用来让编辑器把保存结果告诉用户，发送后没有回复消息：
+
+```js
+sendEditorCommand('document:save-status', { status: 'pending' }); // 还需要时间（例如正在弹确认框），不要退回下载
+sendEditorCommand('document:save-status', { status: 'saved' }); // 提示“已保存”
+sendEditorCommand('document:save-status', { status: 'failed', message: '空间不足' }); // 提示保存失败，message 可省略
+```
+
+上传失败时请发送 `failed`。`document:saved` 只表示父页面已经拿到字节，不代表已经存好，而编辑器此时就会清除未保存标志（见[跟踪未保存的修改](#跟踪未保存的修改)）。`failed` 会恢复这个标志，用户可以再次按保存重试。`saved` 只用于提示，父页面有自己的提示时可以不发。
 
 ---
 
@@ -234,6 +241,7 @@ window.addEventListener('message', (event) => {
 | 父页面 → iframe | `document:open-buffer`      | 通过 `ArrayBuffer` / `Uint8Array` 打开文档 |
 | 父页面 → iframe | `document:set-readonly`     | 设置只读或可编辑                           |
 | 父页面 → iframe | `document:save`             | 保存并返回 `File`                          |
+| 父页面 → iframe | `document:save-status`      | 告知保存结果（`{ status, message? }`）     |
 | 父页面 → iframe | `document:get-state`        | 查询当前状态                               |
 | iframe → 父页面 | `document:ready`            | 编辑器初始化完成                           |
 | iframe → 父页面 | `document:opened`           | 文档打开完成                               |
