@@ -9,6 +9,10 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- Embed mode: with `embedSave=1` in the editor address, Ctrl+S, the save icon and File > Save no longer
+  download a copy. The editor sends `document:save-requested` to the host page instead, which answers with
+  `document:save` and stores the file itself. Without `embedSave` nothing changes
+  ([#377](https://github.com/ranuts/document/issues/377)).
 - PDF measurement tool: open the ruler from the PDF editor sidebar to calibrate
   a custom scale or pick an architectural ratio (`1:1` – `1:500`), measure
   distances/polylines, polygon areas/perimeters, and 3-point angles with vector
