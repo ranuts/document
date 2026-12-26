@@ -35,6 +35,9 @@ on:
         description: "Pixel-diff original vs re-opened save (CORPUS_VISUAL, empty to skip)"
         default: "1"
 
+permissions:
+  contents: read
+
 jobs:
   # Which of tonight's jobs have anything to say. Cheap (one checkout, no
   # toolchain) and it runs every night, so the run itself is the record of why
