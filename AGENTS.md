@@ -12,10 +12,8 @@
 
 ## 提交流程（2026-08-16 起：PR 制，main 受保护）
 
-`main` 分支保护已开（含管理员）：**不能直推**，必须 PR，且必须通过 6 个必需检查——
-`Lint and Validate` / `E2E` / `E2E (Cloudflare Pages semantics)` / `E2E (Docker image)` /
-`Preview smoke against Cloudflare Pages`（`.github/workflows/preview-smoke.yml`：等 CF Pages
-为该 PR 提交构建好 preview，再对 preview URL 跑冒烟集）/ `Cloudflare Pages`；线性历史，
+`main` 分支保护已开（含管理员）：**不能直推**，必须 PR，且必须通过 4 个必需检查——
+`Lint and Validate` / `E2E` / `E2E (Cloudflare Pages semantics)` / `E2E (Docker image)`；线性历史，
 自动合并与合并后删分支已开。常规操作：
 
 ```bash
@@ -24,6 +22,12 @@ git push -u origin <topic>
 gh pr create --fill
 gh pr merge --auto --rebase      # 检查全绿后自动 rebase 合并（约 15 分钟）
 ```
+
+**外部贡献者（fork）的 PR**：`Cloudflare Pages` 只为本仓库分支构建预览，fork 的 PR 不会有这个检查，
+所以它不是必需检查（2026-12-27 移出），托管语义由 `E2E (Cloudflare Pages semantics)` 把关。
+GitHub 新账号首次贡献时，CI 仍需维护者在 PR 页面手动批准。需要在真实预览上验证时，把 PR 的提交
+原样推成本仓库的 `preview/pr-<号>` 分支，用完删除；`preview-smoke.yml` 只能手动触发。
+不要为了让 fork 跑 CI 改用 `pull_request_target`：它带仓库权限，执行外部代码会泄露密钥。
 
 若不小心提交到了本地 main：`git branch <topic> && git reset --hard origin/main` 再照上走。
 
