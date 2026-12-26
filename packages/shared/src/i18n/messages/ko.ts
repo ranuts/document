@@ -121,6 +121,8 @@ export const ko: Partial<I18nMessages> = {
   invalidFileObject: '잘못된 파일입니다',
   documentOperationFailed: '문서 작업에 실패했습니다: ',
   hostSaveUnanswered: '페이지가 저장 요청에 응답하지 않아 사본을 다운로드합니다.',
+  hostSaveSucceeded: '저장했습니다',
+  hostSaveFailed: '저장하지 못했습니다. 변경 내용은 그대로 있으니 다시 시도하세요.',
   openUrlTimeout: '다운로드 시간이 초과되었습니다. 다시 시도하거나 로컬 사본을 여세요.',
   openUrlTooLarge: '원격 파일이 {mb} MiB를 초과합니다. 다운로드한 후 기기에서 여세요.',
   openUrlFailed: '해당 링크를 열 수 없습니다: ',

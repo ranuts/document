@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { captureSavePoint, commitSavePoint } from '../../lib/onlyoffice/save-point';
+import { captureSavePoint, commitSavePoint, discardSavePoint } from '../../lib/onlyoffice/save-point';
 
 type FakeHistory = {
   Index: number;
@@ -75,5 +75,16 @@ describe('save point', () => {
     head.Items.push({});
     expect(commitSavePoint(point)).toBe(false);
     expect(history.Reset_SavedIndex).not.toHaveBeenCalled();
+  });
+
+  it('makes the document modified again when the saved bytes were lost', () => {
+    const { history, checkChangedDocument } = mountEditorFrame();
+    commitSavePoint(captureSavePoint());
+    checkChangedDocument.mockClear();
+
+    discardSavePoint();
+
+    expect(history).toMatchObject({ ForceSave: true });
+    expect(checkChangedDocument).toHaveBeenCalledOnce();
   });
 });
