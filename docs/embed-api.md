@@ -182,6 +182,8 @@ window.addEventListener('message', async (event) => {
 });
 ```
 
+> **Note:** Do not rely on `file.size` alone to detect changes. `.xlsx` is a zip archive — a minor edit can produce the exact same byte count. The built-in `/embed-demo.html` logs a `sha256` hash on every save for easier debugging.
+
 ### Handling the user's Save yourself (`embedSave`)
 
 In embed mode the user's Save (Ctrl+S, the toolbar save icon, File > Save) downloads a copy of the file, and the host is not told. A host that keeps its documents on a server can opt in to handling Save itself by adding `embedSave=1` to the editor address:
@@ -201,7 +203,10 @@ window.addEventListener('message', (event) => {
 
 `embedSave` accepts `1`, `true` or an empty value, like `embed`. Without it nothing changes: Save downloads a copy as before. "Download as" and the File tab exports are not Save and always download.
 
-> **Note:** Do not rely on `file.size` alone to detect changes. `.xlsx` is a zip archive — a minor edit can produce the exact same byte count. The built-in `/embed-demo.html` logs a `sha256` hash on every save for easier debugging.
+With `embedSave` on, the parent is responsible for Save:
+
+- Always answer `document:save-requested`. If the parent ignores it, the user presses Save and nothing happens: no download, no message.
+- Show upload progress and failures in your own UI. `document:saved` means the parent has the bytes, not that the upload succeeded, and the editor clears its unsaved-changes flag at that point (see [Tracking unsaved changes](#tracking-unsaved-changes)).
 
 ---
 

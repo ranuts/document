@@ -168,6 +168,30 @@ window.addEventListener('message', async (event) => {
 
 > **注意：** 不要只用 `file.size` 判断文件是否变化。`.xlsx` 是 zip 压缩包格式，轻微编辑后文件大小可能完全相同。内置的 `/embed-demo.html` 每次保存都会在日志中打印 `sha256` 哈希值，方便调试。
 
+### 由父页面处理用户的保存（`embedSave`）
+
+嵌入模式下，用户主动保存（Ctrl+S、工具栏保存图标、文件 > 保存）会下载一份副本，父页面不会收到通知。如果文档存在自己的服务器上，可以在编辑器地址里加 `embedSave=1`，改由父页面处理保存：
+
+```html
+<iframe src="https://your-deployment/editor?embed=1&embedSave=1&embedOrigin=https://your-system.example.com"></iframe>
+```
+
+开启后，编辑器向父页面发送 `document:save-requested`，不再下载。父页面用已有的 `document:save` 命令响应，并在 `document:saved` 中拿到文件：
+
+```js
+window.addEventListener('message', (event) => {
+  if (event.origin !== editorOrigin) return;
+  if (event.data?.type === 'document:save-requested') sendEditorCommand('document:save');
+});
+```
+
+`embedSave` 的取值与 `embed` 一样，可以是 `1`、`true` 或留空。不加这个参数时行为不变，保存仍会下载副本。"下载为"和文件菜单里的导出不属于保存，始终会下载。
+
+开启 `embedSave` 后，保存由父页面负责：
+
+- 必须响应 `document:save-requested`。如果父页面不处理，用户按下保存后不会有任何反应：既不下载，也没有提示。
+- 上传进度和失败提示由父页面自己展示。`document:saved` 只表示父页面已经拿到字节，不代表上传成功，而编辑器此时就会清除未保存标志（见[跟踪未保存的修改](#跟踪未保存的修改)）。
+
 ---
 
 ## 查询当前状态
@@ -216,5 +240,6 @@ window.addEventListener('message', (event) => {
 | iframe → 父页面 | `document:readonly-changed` | 只读状态已切换                             |
 | iframe → 父页面 | `document:saved`            | 保存完成，返回文件（含 `dirty`）           |
 | iframe → 父页面 | `document:dirty-changed`    | 未保存标志翻转（`{ dirty }`）              |
+| iframe → 父页面 | `document:save-requested`   | 用户按下保存（仅在 `embedSave=1` 时发送）  |
 | iframe → 父页面 | `document:state`            | 当前状态响应                               |
 | iframe → 父页面 | `document:error`            | 操作失败                                   |

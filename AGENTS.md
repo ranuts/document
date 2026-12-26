@@ -100,6 +100,7 @@ lib/                  # 应用层（纯 TypeScript，只在本站点用）
   pending-open.ts       # 静态落地页经 IndexedDB 交接文件（?open=local）
   unsaved-guard.ts      # 未保存提示（beforeunload）+ 全局脏位，编辑器 onDocumentStateChange 驱动
   embed-mode.ts         # isEmbedMode() 单一实现（save-stream / unsaved-guard / history 共用）
+  embed-save-request.ts # `?embedSave=1`：用户保存改为通知父页面（监听器由 embed-api 注入，避免循环依赖）
   save-target.ts        # 文档在磁盘上的那个文件：记住 File System Access 句柄，之后的保存直接写回
   history/              # 本地历史（自动保存恢复点），2026-08-22
     db.ts                 # IndexedDB schema：docs（元数据）+ blobs（字节）两个 store
@@ -169,8 +170,11 @@ history.html          # `/history`：本地历史页（noindex，只读 IndexedD
 | `document:save`                                                                       | 触发保存，父页面收到带 File 的 `document:saved` 响应                                            |
 | `document:get-state`                                                                  | 查询当前状态（readonly、hasDocument、dirty）                                                    |
 | `document:dirty-changed`（iframe → 父页面）                                           | 未保存标志翻转时推送；保存后由 `onlyoffice/save-point.ts` 移动 SDK 的保存点，之后的编辑才会再报 |
+| `document:save-requested`（iframe → 父页面）                                          | 用户主动保存时推送，仅在 `?embedSave=1` 时发送且不再下载；父页面用 `document:save` 响应         |
 
 使用 `?embedOrigin=https://example.com` 可限制消息来源。
+
+使用 `?embedSave=1` 可让父页面接管用户的保存（实现在 `embed-save-request.ts`，由 `guards/serverless-save.ts` 调用）。
 
 ### onlyoffice-editor.ts — 编辑器生命周期（门面）
 
