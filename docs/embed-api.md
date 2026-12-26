@@ -182,6 +182,25 @@ window.addEventListener('message', async (event) => {
 });
 ```
 
+### Handling the user's Save yourself (`embedSave`)
+
+In embed mode the user's Save (Ctrl+S, the toolbar save icon, File > Save) downloads a copy of the file, and the host is not told. A host that keeps its documents on a server can opt in to handling Save itself by adding `embedSave=1` to the editor address:
+
+```html
+<iframe src="https://your-deployment/editor?embed=1&embedSave=1&embedOrigin=https://your-system.example.com"></iframe>
+```
+
+With it, the editor sends `document:save-requested` to the parent and downloads nothing. The parent answers with the existing `document:save` command and receives the file in `document:saved`:
+
+```js
+window.addEventListener('message', (event) => {
+  if (event.origin !== editorOrigin) return;
+  if (event.data?.type === 'document:save-requested') sendEditorCommand('document:save');
+});
+```
+
+`embedSave` accepts `1`, `true` or an empty value, like `embed`. Without it nothing changes: Save downloads a copy as before. "Download as" and the File tab exports are not Save and always download.
+
 > **Note:** Do not rely on `file.size` alone to detect changes. `.xlsx` is a zip archive — a minor edit can produce the exact same byte count. The built-in `/embed-demo.html` logs a `sha256` hash on every save for easier debugging.
 
 ---
@@ -251,5 +270,6 @@ window.addEventListener('message', (event) => {
 | iframe → parent | `document:readonly-changed` | Read-only state changed                         |
 | iframe → parent | `document:saved`            | Save complete, file returned (with `dirty`)     |
 | iframe → parent | `document:dirty-changed`    | Unsaved-changes flag flipped (`{ dirty }`)      |
+| iframe → parent | `document:save-requested`   | User pressed Save (only with `embedSave=1`)     |
 | iframe → parent | `document:state`            | Current state response                          |
 | iframe → parent | `document:error`            | Operation failed                                |

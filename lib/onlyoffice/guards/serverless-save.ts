@@ -13,7 +13,10 @@
  *    in the document's own format, which produces the onlyoffice-file-stream
  *    our save UX consumes. Autosave-flagged calls keep the original path so
  *    nothing else changes.
+ * 5c. in embed mode with ?embedSave=1 the user-initiated save is reported to the host instead
+ *    (lib/embed-save-request.ts) and nothing is downloaded.
  */
+import { notifySaveRequested } from '../../embed-save-request';
 import { installSaveStreamTracking } from '../save-stream';
 
 export function installServerlessSaveSemantics(win: Window): boolean {
@@ -52,6 +55,8 @@ export function installServerlessSaveSemantics(win: Window): boolean {
     const DownloadOptions = saveWin.Asc.asc_CDownloadOptions;
     saveApi.asc_Save = function (isAutoSave?: boolean, isUndoRequest?: boolean) {
       if (isAutoSave) return origSave.call(this, isAutoSave, isUndoRequest);
+      // An embedding host that asked for it (?embedSave=1) saves by itself: tell it and download nothing.
+      if (notifySaveRequested()) return true;
       const format = typeof this.documentFormatSave === 'number' ? this.documentFormatSave : undefined;
       if (format === undefined || typeof this.asc_DownloadAs !== 'function') {
         return origSave.call(this, isAutoSave, isUndoRequest);

@@ -1,5 +1,6 @@
 import { base64ToBytes, isInIframe, queryFlag } from 'ranuts/utils';
 import { clearActiveSource } from './active-document-source';
+import { setSaveRequestedListener } from './embed-save-request';
 import { clearDocumentSession } from './history/autosave';
 import { beginDocumentOpen, commitDocumentOpen, isMountedDocumentOpen } from './document-open';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
@@ -248,6 +249,10 @@ export function initEmbedApi(): void {
   // switch, an idle timer) without exporting documents nobody touched.
   onUnsavedChangesChange((dirty) => {
     postToParent('document:dirty-changed', { dirty });
+  });
+  // The user pressed Save and the host asked to handle it (?embedSave=1): it answers with document:save.
+  setSaveRequestedListener(() => {
+    postToParent('document:save-requested');
   });
   window.addEventListener('message', (event) => {
     void handleMessage(event);
