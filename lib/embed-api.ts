@@ -3,12 +3,14 @@ import { clearActiveSource } from './active-document-source';
 import { markSaveRequestAnswered, setSaveRequestedListener } from './embed-save-request';
 import { clearDocumentSession } from './history/autosave';
 import { beginDocumentOpen, commitDocumentOpen, isMountedDocumentOpen } from './document-open';
+import { t } from '@ranuts/shared/i18n';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
 import { handleDocumentOperation, loadEditorApi } from './converter';
 import { openDocumentFromUrl } from './document';
 import { getReadonlyMode, requestSaveDocument, setReadonlyMode } from './onlyoffice-editor';
-import { captureSavePoint, commitSavePoint } from './onlyoffice/save-point';
-import { hasUnsavedChanges, markDocumentSaved, onUnsavedChangesChange } from './unsaved-guard';
+import { getDocumentLifetimeSignal } from './onlyoffice/open-state';
+import { captureSavePoint, commitSavePoint, discardSavePoint } from './onlyoffice/save-point';
+import { hasUnsavedChanges, markDocumentDirty, markDocumentSaved, onUnsavedChangesChange } from './unsaved-guard';
 
 type EmbedMessageType =
   | 'document:open'
@@ -17,6 +19,7 @@ type EmbedMessageType =
   | 'document:open-buffer'
   | 'document:set-readonly'
   | 'document:save'
+  | 'document:save-status'
   | 'document:get-state';
 
 type EmbedMessage = {
@@ -33,6 +36,8 @@ let initialized = false;
 let parentOrigin = '*';
 let acceptedParentOrigin: string | null = null;
 let isEmbedMode = false;
+// The document whose bytes the host received last; a late failure must not mark another document as unsaved.
+let lastSavedDocument: AbortSignal | null = null;
 
 function getQueryValue(key: string): string | null {
   return new URLSearchParams(window.location.search).get(key);
@@ -138,6 +143,25 @@ async function handleOpen(payload: Record<string, any>): Promise<void> {
   await openFile(makeFileFromPayload(payload), readonly);
 }
 
+/** The host reports what became of a save: it needs time (`pending`), stored the file (`saved`) or could not (`failed`). */
+function handleSaveStatus(payload: Record<string, any>): void {
+  const { status } = payload;
+  if (status !== 'pending' && status !== 'saved' && status !== 'failed') {
+    throw new Error('document:save-status requires status "pending", "saved" or "failed"');
+  }
+  markSaveRequestAnswered();
+  const toast = (window as unknown as { message?: Record<'success' | 'error', (msg: string) => void> }).message;
+  if (status === 'saved') toast?.success(t('hostSaveSucceeded'));
+  if (status === 'failed') {
+    // document:saved already cleared the unsaved state. Bring it back so that the user can save again.
+    if (lastSavedDocument && !lastSavedDocument.aborted) {
+      discardSavePoint();
+      markDocumentDirty();
+    }
+    toast?.error([t('hostSaveFailed'), payload.message].filter(Boolean).join(' '));
+  }
+}
+
 async function handleMessage(event: MessageEvent): Promise<void> {
   const message = event.data as EmbedMessage;
   if (
@@ -172,6 +196,10 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         postToParent('document:readonly-changed', { readonly: getReadonlyMode() }, message.id);
         break;
 
+      case 'document:save-status':
+        handleSaveStatus(payload);
+        break;
+
       case 'document:save': {
         markSaveRequestAnswered();
         // Default to the open document's own format: a bare document:save on
@@ -186,6 +214,7 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         // Taken before the export starts: edits made while it runs are not in
         // the bytes the host receives, so they must keep the document dirty.
         const savePoint = captureSavePoint();
+        const savedDocument = getDocumentLifetimeSignal();
         const file = await requestSaveDocument(payload.targetExt || defaultExt, {
           returnOriginalOnTimeout,
         });
@@ -195,6 +224,7 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         if (!returnOriginalOnTimeout && commitSavePoint(savePoint)) {
           markDocumentSaved();
         }
+        lastSavedDocument = savedDocument;
         postToParent(
           'document:saved',
           {

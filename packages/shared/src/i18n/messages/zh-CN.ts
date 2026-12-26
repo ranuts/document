@@ -114,6 +114,8 @@ export const zhCN: I18nMessages = {
   invalidFileObject: '无效的文件对象',
   documentOperationFailed: '文档操作失败：',
   hostSaveUnanswered: '页面没有响应保存请求，改为下载一份副本。',
+  hostSaveSucceeded: '已保存',
+  hostSaveFailed: '保存失败，修改仍保留在编辑器中，请重试。',
   openUrlTimeout: '下载超时。请重试，或打开本地副本。',
   openUrlTooLarge: '远程文件超过 {mb} MiB。请下载后从设备打开。',
   openUrlFailed: '无法打开该链接：',

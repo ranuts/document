@@ -7,7 +7,7 @@
  * and the host answers with the existing `document:save` command and receives the file in `document:saved`.
  *
  * A host that does not answer within SAVE_ANSWER_TIMEOUT_MS gets the old behavior back: the user is told and a copy is
- * downloaded, so Save never does nothing.
+ * downloaded, so Save never does nothing. A host that needs longer first answers `document:save-status` `pending`.
  *
  * Opt-in on purpose: existing embeds keep downloading as before. "Download as" and the File tab exports are not
  * Save and stay unchanged.

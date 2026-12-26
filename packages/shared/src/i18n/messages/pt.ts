@@ -122,6 +122,8 @@ export const pt: Partial<I18nMessages> = {
   invalidFileObject: 'Arquivo inválido',
   documentOperationFailed: 'Falha na operação do documento: ',
   hostSaveUnanswered: 'A página não respondeu ao salvamento. Uma cópia será baixada.',
+  hostSaveSucceeded: 'Salvo',
+  hostSaveFailed: 'Não foi possível salvar. Suas alterações continuam aqui, tente novamente.',
   openUrlTimeout: 'O tempo de download esgotou. Tente novamente ou abra uma cópia local.',
   openUrlTooLarge: 'O arquivo remoto excede {mb} MiB. Baixe e abra no seu dispositivo.',
   openUrlFailed: 'Não foi possível abrir esse link: ',

@@ -305,6 +305,61 @@ describe('embed-api', () => {
       );
     });
 
+    describe('document:save-status', () => {
+      const toast = { success: vi.fn(), error: vi.fn() };
+
+      beforeEach(() => {
+        window.history.pushState({}, '', '/?embed=1');
+        (window as any).message = toast;
+      });
+
+      afterEach(() => {
+        delete (window as any).message;
+      });
+
+      async function saveThenReport(payload: Record<string, unknown>, beforeReport?: () => Promise<void>) {
+        mockRequestSaveDocument.mockResolvedValueOnce(new File(['bytes'], 'a.docx'));
+        const { initEmbedApi } = await import('../../lib/embed-api');
+        const { hasUnsavedChanges } = await import('../../lib/unsaved-guard');
+        initEmbedApi();
+        await dispatchMessage({ type: 'document:save', id: 'status-save', payload: {} });
+        await beforeReport?.();
+        await dispatchMessage({ type: 'document:save-status', id: 'status', payload });
+        return hasUnsavedChanges();
+      }
+
+      it('marks the document unsaved again and shows the reason when the host could not store it', async () => {
+        expect(await saveThenReport({ status: 'failed', message: 'Quota exceeded' })).toBe(true);
+        expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Quota exceeded'));
+      });
+
+      it('confirms a stored file and leaves the document saved', async () => {
+        expect(await saveThenReport({ status: 'saved' })).toBe(false);
+        expect(toast.success).toHaveBeenCalledOnce();
+      });
+
+      it('shows nothing for pending', async () => {
+        await saveThenReport({ status: 'pending' });
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.error).not.toHaveBeenCalled();
+      });
+
+      it('does not mark another document unsaved when the failure arrives late', async () => {
+        const dirty = await saveThenReport({ status: 'failed' }, async () => {
+          const { invalidateDocumentLifetime, resetOpenState } = await import('../../lib/onlyoffice/open-state');
+          invalidateDocumentLifetime('replaced');
+          resetOpenState();
+        });
+        expect(dirty).toBe(false);
+        expect(toast.error).toHaveBeenCalledOnce();
+      });
+
+      it('rejects an unknown status', async () => {
+        await saveThenReport({ status: 'done' });
+        expectMessagePosted(postMessageSpy, 'document:error', 'status');
+      });
+    });
+
     it('responds to document:set-readonly and updates readonly mode', async () => {
       window.history.pushState({}, '', '/?embed=1');
       const { initEmbedApi } = await import('../../lib/embed-api');

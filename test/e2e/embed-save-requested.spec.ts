@@ -20,7 +20,10 @@ const FIXTURES = [
 
 const editorFrame = (page: Page) => page.frameLocator('#editorFrame').frameLocator('iframe[name="frameEditor"]');
 
-async function openEmbedded(page: Page, fixture: (typeof FIXTURES)[number], query: string) {
+// The toast renders its text in a closed shadow root; the attribute carries the same text.
+const toast = (page: Page, text: string) => page.frameLocator('#editorFrame').locator(`r-message[content*="${text}"]`);
+
+async function openEmbedded(page: Page, fixture: (typeof FIXTURES)[number], query: string, hostAnswers = true) {
   const downloads: string[] = [];
   page.on('download', (download) => downloads.push(download.suggestedFilename()));
   // The native picker emits no download event; without it saveFileToDisk uses the anchor.
@@ -30,16 +33,23 @@ async function openEmbedded(page: Page, fixture: (typeof FIXTURES)[number], quer
   await page.goto('/embed-demo.html');
   await expect(page.locator('#status')).toHaveText('ready', { timeout: 60_000 });
   await page.evaluate(
-    (src) =>
+    ({ src, hostAnswers }) =>
       new Promise<void>((resolve) => {
+        const frame = document.getElementById('editorFrame') as HTMLIFrameElement;
         (window as any).__saveRequests = 0;
         window.addEventListener('message', (event) => {
-          if (event.data?.type === 'document:save-requested') (window as any).__saveRequests += 1;
+          if (event.data?.type === 'document:save-requested') {
+            (window as any).__saveRequests += 1;
+            if (hostAnswers) {
+              const answer = { id: 'pending', type: 'document:save-status', payload: { status: 'pending' } };
+              frame.contentWindow!.postMessage(answer, '*');
+            }
+          }
           if (event.data?.type === 'document:ready') resolve();
         });
-        (document.getElementById('editorFrame') as HTMLIFrameElement).src = src;
+        frame.src = src;
       }),
-    `./editor?${query}`,
+    { src: `./editor?${query}`, hostAnswers },
   );
   await page.evaluate(
     async ({ fileName, base64 }) => {
@@ -65,7 +75,7 @@ test.describe('embedSave (real editor)', () => {
       await page.keyboard.press('Control+s');
       await expect.poll(saveRequests, { timeout: 15_000 }).toBe(1);
 
-      // The host has not answered yet, so the user must be able to ask again.
+      // The host only said it needs time, so the user must be able to ask again.
       await editor.locator('#slot-btn-dt-save button').click();
       await expect.poll(saveRequests, { timeout: 15_000 }).toBe(2);
 
@@ -79,6 +89,42 @@ test.describe('embedSave (real editor)', () => {
       expect(saved.dirty).toBe(false);
       expect(await saveRequests(), "the host's own save must not ask the host again").toBe(3);
       expect(downloads).toEqual([]);
+    });
+  }
+
+  test('a silent host does not lose the save: the user is told and gets a copy', async ({ page }) => {
+    const { kind, downloads, saveRequests } = await openEmbedded(page, FIXTURES[0], 'embed=1&embedSave=1', false);
+
+    await typeIntoDocument(page, kind, 'first');
+    await focusEditor(page);
+    await page.keyboard.press('Control+s');
+
+    await expect(toast(page, 'did not respond to Save')).toBeVisible();
+    await expect.poll(() => downloads, { timeout: 30_000 }).toEqual([FIXTURES[0].fileName]);
+    expect(await saveRequests()).toBe(1);
+  });
+
+  for (const fixture of FIXTURES) {
+    test(`${fixture.fileName}: a failed upload makes the document unsaved again`, async ({ page }) => {
+      const { kind, saveRequests } = await openEmbedded(page, fixture, 'embed=1&embedSave=1');
+      const isDirty = () => page.evaluate(async () => (await post('document:get-state', {})).dirty as boolean);
+
+      await typeIntoDocument(page, kind, 'first');
+      expect((await page.evaluate(() => post('document:save', {}))).dirty).toBe(false);
+      await page.evaluate(() => {
+        const frame = document.getElementById('editorFrame') as HTMLIFrameElement;
+        const payload = { status: 'failed', message: 'Quota exceeded' };
+        frame.contentWindow!.postMessage({ id: 'failed', type: 'document:save-status', payload }, '*');
+      });
+
+      await expect(toast(page, 'Quota exceeded')).toBeVisible();
+      await expect.poll(isDirty).toBe(true);
+
+      // The SDK disables its Save button when nothing changed, so this proves that the user can retry.
+      await editorFrame(page).locator('#slot-btn-dt-save button').click();
+      await expect.poll(saveRequests, { timeout: 15_000 }).toBe(1);
+      expect((await page.evaluate(() => post('document:save', {}))).dirty).toBe(false);
+      expect(await isDirty()).toBe(false);
     });
   }
 
