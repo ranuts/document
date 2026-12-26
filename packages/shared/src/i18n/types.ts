@@ -91,6 +91,9 @@ export interface I18nMessages {
   unsupportedFileType: string;
   invalidFileObject: string;
   documentOperationFailed: string;
+  hostSaveUnanswered: string;
+  hostSaveSucceeded: string;
+  hostSaveFailed: string;
   openUrlTimeout: string;
   openUrlTooLarge: string;
   openUrlFailed: string;

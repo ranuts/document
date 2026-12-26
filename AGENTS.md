@@ -12,10 +12,8 @@
 
 ## 提交流程（2026-08-16 起：PR 制，main 受保护）
 
-`main` 分支保护已开（含管理员）：**不能直推**，必须 PR，且必须通过 6 个必需检查——
-`Lint and Validate` / `E2E` / `E2E (Cloudflare Pages semantics)` / `E2E (Docker image)` /
-`Preview smoke against Cloudflare Pages`（`.github/workflows/preview-smoke.yml`：等 CF Pages
-为该 PR 提交构建好 preview，再对 preview URL 跑冒烟集）/ `Cloudflare Pages`；线性历史，
+`main` 分支保护已开（含管理员）：**不能直推**，必须 PR，且必须通过 4 个必需检查——
+`Lint and Validate` / `E2E` / `E2E (Cloudflare Pages semantics)` / `E2E (Docker image)`；线性历史，
 自动合并与合并后删分支已开。常规操作：
 
 ```bash
@@ -24,6 +22,15 @@ git push -u origin <topic>
 gh pr create --fill
 gh pr merge --auto --rebase      # 检查全绿后自动 rebase 合并（约 15 分钟）
 ```
+
+**外部贡献者（fork）的 PR**：`Cloudflare Pages` 只为本仓库分支构建预览，fork 的 PR 不会有这个检查，
+所以它不是必需检查（2026-12-27 移出），托管语义由 `E2E (Cloudflare Pages semantics)` 把关。
+GitHub 新账号首次贡献时，CI 仍需维护者在 PR 页面手动批准。需要在真实预览上验证时，把 PR 的提交
+原样推成本仓库的 `preview/pr-<号>` 分支，用完删除；`preview-smoke.yml` 只能手动触发。
+不要为了让 fork 跑 CI 改用 `pull_request_target`：它带仓库权限，执行外部代码会泄露密钥。
+
+**工作流权限**：仓库默认的 `GITHUB_TOKEN` 是只读的。新工作流都要写 `permissions:`，只有需要写的 job 才单独声明写权限
+（现有：`docker.yml` 的 `packages`、`release.yml` 的 `contents`、`pages-build-site.yml` 的 `pages` / `id-token`）。
 
 若不小心提交到了本地 main：`git branch <topic> && git reset --hard origin/main` 再照上走。
 
@@ -100,6 +107,7 @@ lib/                  # 应用层（纯 TypeScript，只在本站点用）
   pending-open.ts       # 静态落地页经 IndexedDB 交接文件（?open=local）
   unsaved-guard.ts      # 未保存提示（beforeunload）+ 全局脏位，编辑器 onDocumentStateChange 驱动
   embed-mode.ts         # isEmbedMode() 单一实现（save-stream / unsaved-guard / history 共用）
+  embed-save-request.ts # `?embedSave=1`：用户保存改为通知父页面（监听器由 embed-api 注入，避免循环依赖）
   save-target.ts        # 文档在磁盘上的那个文件：记住 File System Access 句柄，之后的保存直接写回
   history/              # 本地历史（自动保存恢复点），2026-08-22
     db.ts                 # IndexedDB schema：docs（元数据）+ blobs（字节）两个 store
@@ -162,15 +170,19 @@ history.html          # `/history`：本地历史页（noindex，只读 IndexedD
 
 支持的消息类型：
 
-| 消息类型                                                                              | 说明                                                                                            |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `document:open` / `document:open-url` / `document:open-file` / `document:open-buffer` | 打开文档（支持 url / File / Blob / ArrayBuffer / Uint8Array）                                   |
-| `document:set-readonly`                                                               | 切换只读模式                                                                                    |
-| `document:save`                                                                       | 触发保存，父页面收到带 File 的 `document:saved` 响应                                            |
-| `document:get-state`                                                                  | 查询当前状态（readonly、hasDocument、dirty）                                                    |
-| `document:dirty-changed`（iframe → 父页面）                                           | 未保存标志翻转时推送；保存后由 `onlyoffice/save-point.ts` 移动 SDK 的保存点，之后的编辑才会再报 |
+| 消息类型                                                                              | 说明                                                                                                                          |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `document:open` / `document:open-url` / `document:open-file` / `document:open-buffer` | 打开文档（支持 url / File / Blob / ArrayBuffer / Uint8Array）                                                                 |
+| `document:set-readonly`                                                               | 切换只读模式                                                                                                                  |
+| `document:save`                                                                       | 触发保存，父页面收到带 File 的 `document:saved` 响应                                                                          |
+| `document:get-state`                                                                  | 查询当前状态（readonly、hasDocument、dirty）                                                                                  |
+| `document:dirty-changed`（iframe → 父页面）                                           | 未保存标志翻转时推送；保存后由 `onlyoffice/save-point.ts` 移动 SDK 的保存点，之后的编辑才会再报                               |
+| `document:save-requested`（iframe → 父页面）                                          | 用户主动保存时推送，仅在 `?embedSave=1` 时发送；父页面用 `document:save` 响应，3 秒内不响应则提示用户并下载副本               |
+| `document:save-status`（父页面 → iframe）                                             | `pending` 取消兜底下载；`saved` / `failed` 提示用户，`failed` 同时恢复未保存标志（含 SDK 的 `ForceSave`，否则保存按钮不可用） |
 
 使用 `?embedOrigin=https://example.com` 可限制消息来源。
+
+使用 `?embedSave=1` 可让父页面接管用户的保存（实现在 `embed-save-request.ts`，由 `guards/serverless-save.ts` 调用）。
 
 ### onlyoffice-editor.ts — 编辑器生命周期（门面）
 
@@ -276,7 +288,7 @@ test/setup/vitest.ts          # 全局 mock：matchMedia、URL.createObjectURL�
 | 面向              | spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 站点 / 入口       | `app-smoke`、`main-site`（hero 打开 + Ctrl+S 下载）、`entry-paths`（`?file=` / `document:open-url` / `?open=local`）、`sw-warm`（SW 已控制页面）、`font-cache`（第二次打开字体全走缓存）、`editor-startup-payload`（启动脚本不含 agent 工具层与 PWA 安装组件）                                                                                                                                                                                                                           |
-| embed 协议        | `embed-api`、`embed-regression`（真实编辑器主回归）、`embed-save-default`（裸 save 用文档自身格式）、`embed-dirty-state`（未保存标志：保存后的编辑要再报，docx/xlsx/pptx）                                                                                                                                                                                                                                                                                                               |
+| embed 协议        | `embed-api`、`embed-regression`（真实编辑器主回归）、`embed-save-default`（裸 save 用文档自身格式）、`embed-dirty-state`（未保存标志：保存后的编辑要再报，docx/xlsx/pptx）、`embed-save-requested`（`?embedSave=1`：Ctrl+S / 工具栏 / 文件菜单保存都通知父页面且不下载；父页面不响应时下载副本；上传失败后可重试）                                                                                                                                                                       |
 | 格式与内容        | `filename-matrix`、`format-parity`（docx/pptx 导出 PDF + 只读 + 运行时切换）、`resave-idempotence`、`xlsx-features`（合并/公式/2 万行）、`xlsx-panes`（冻结窗格/筛选）、`docx-features`（修订/页眉页脚）、`docx-ruby`（注音底文）、`comments`、`image-insert`、`csv-encoding`（GBK）、`html-as-xls`、`pdf-route`、`pdf-roundtrip`（打开/注释/存回/只读）                                                                                                                                 |
 | 失败与守卫        | `open-failure`（-82 可见 + 保存快速拒绝，兼作 L0 自检）、`comment-bulk-actions`（守卫 8）、`wasm-memory`（守卫 14：x2t 跑在 worker 里、流式实例化、闲置后连堆一起回收）、`offline-seam`（vendor 的进程内服务端应答器 + x2t 的唯一接缝 + 跨 realm 安全）、`plugin-availability`（插件框架经 `editorConfig.plugins` 可达）、`font-picker-scroll`（字体列表滑到底不炸，#218）、`open-url-failure`（`?src=` 取不到文件时给的是本地化 toast 而不是 alert）、`bad-image-url-locale`（守卫 13） |
 | 视觉 / 性能       | `visual-roundtrip`（无基线：原始 vs 存回再打开逐像素）、`slow-network` _opt-in_ `SLOW_NET=1`                                                                                                                                                                                                                                                                                                                                                                                             |

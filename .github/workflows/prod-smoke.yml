@@ -17,6 +17,9 @@ concurrency:
   group: prod-smoke
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   smoke:
     name: Core E2E against production

@@ -168,6 +168,37 @@ window.addEventListener('message', async (event) => {
 
 > **注意：** 不要只用 `file.size` 判断文件是否变化。`.xlsx` 是 zip 压缩包格式，轻微编辑后文件大小可能完全相同。内置的 `/embed-demo.html` 每次保存都会在日志中打印 `sha256` 哈希值，方便调试。
 
+### 由父页面处理用户的保存（`embedSave`）
+
+嵌入模式下，用户主动保存（Ctrl+S、工具栏保存图标、文件 > 保存）会下载一份副本，父页面不会收到通知。如果文档存在自己的服务器上，可以在编辑器地址里加 `embedSave=1`，改由父页面处理保存：
+
+```html
+<iframe src="https://your-deployment/editor?embed=1&embedSave=1&embedOrigin=https://your-system.example.com"></iframe>
+```
+
+开启后，编辑器向父页面发送 `document:save-requested`，不再下载。父页面用已有的 `document:save` 命令响应，并在 `document:saved` 中拿到文件：
+
+```js
+window.addEventListener('message', (event) => {
+  if (event.origin !== editorOrigin) return;
+  if (event.data?.type === 'document:save-requested') sendEditorCommand('document:save');
+});
+```
+
+`embedSave` 的取值与 `embed` 一样，可以是 `1`、`true` 或留空。不加这个参数时行为不变，保存仍会下载副本。"下载为"和文件菜单里的导出不属于保存，始终会下载。
+
+如果父页面 3 秒内既没有发 `document:save`，也没有发 `document:save-status`，编辑器会提示用户并下载一份副本，不会出现按了保存却毫无反应的情况。
+
+`document:save-status` 是可选的，用来让编辑器把保存结果告诉用户，发送后没有回复消息：
+
+```js
+sendEditorCommand('document:save-status', { status: 'pending' }); // 还需要时间（例如正在弹确认框），不要退回下载
+sendEditorCommand('document:save-status', { status: 'saved' }); // 提示“已保存”
+sendEditorCommand('document:save-status', { status: 'failed', message: '空间不足' }); // 提示保存失败，message 可省略
+```
+
+上传失败时请发送 `failed`。`document:saved` 只表示父页面已经拿到字节，不代表已经存好，而编辑器此时就会清除未保存标志（见[跟踪未保存的修改](#跟踪未保存的修改)）。`failed` 会恢复这个标志，用户可以再次按保存重试。`saved` 只用于提示，父页面有自己的提示时可以不发。
+
 ---
 
 ## 查询当前状态
@@ -210,11 +241,13 @@ window.addEventListener('message', (event) => {
 | 父页面 → iframe | `document:open-buffer`      | 通过 `ArrayBuffer` / `Uint8Array` 打开文档 |
 | 父页面 → iframe | `document:set-readonly`     | 设置只读或可编辑                           |
 | 父页面 → iframe | `document:save`             | 保存并返回 `File`                          |
+| 父页面 → iframe | `document:save-status`      | 告知保存结果（`{ status, message? }`）     |
 | 父页面 → iframe | `document:get-state`        | 查询当前状态                               |
 | iframe → 父页面 | `document:ready`            | 编辑器初始化完成                           |
 | iframe → 父页面 | `document:opened`           | 文档打开完成                               |
 | iframe → 父页面 | `document:readonly-changed` | 只读状态已切换                             |
 | iframe → 父页面 | `document:saved`            | 保存完成，返回文件（含 `dirty`）           |
 | iframe → 父页面 | `document:dirty-changed`    | 未保存标志翻转（`{ dirty }`）              |
+| iframe → 父页面 | `document:save-requested`   | 用户按下保存（仅在 `embedSave=1` 时发送）  |
 | iframe → 父页面 | `document:state`            | 当前状态响应                               |
 | iframe → 父页面 | `document:error`            | 操作失败                                   |

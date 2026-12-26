@@ -22,6 +22,7 @@ type SdkHistory = {
   Index?: number;
   Points?: unknown[];
   Reset_SavedIndex?: (isUserSave?: boolean) => void;
+  ForceSave?: boolean;
 };
 
 type SdkFrameWindow = Window & {
@@ -99,4 +100,18 @@ export function commitSavePoint(point: SavePoint | null): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Undo commitSavePoint: the saved bytes were lost after the document was marked saved (the host's upload failed).
+ *
+ * `ForceSave` is the SDK's own "modified at every undo position" flag, and the next Reset_SavedIndex(true) clears it.
+ * Setting only our dirty flag would leave the SDK reporting "nothing to save", which disables the Save button.
+ */
+export function discardSavePoint(): void {
+  const frame = findSdkFrame();
+  const history = frame?.AscCommon?.History;
+  if (!frame || !history) return;
+  history.ForceSave = true;
+  frame.Asc?.editor?.CheckChangedDocument?.();
 }
