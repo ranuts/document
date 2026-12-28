@@ -24,8 +24,11 @@
    - 打 `ranuts-v*` 格式的 tag（如 `ranuts-v9.3.0.133-2`）并推送，CI 会自动发布带校验和的 GitHub Release；
    - 通用 bug 可视情况同步向上游提 PR，但不阻塞己方发版。
 3. **更新回 `ranuts/document`**
-   - 从对应仓库的 GitHub Release 下载产物并校验 `SHA256SUMS.txt` / `x2t.zip.sha512`；
-   - 替换 `public/` 下对应文件（注意保留 `NOTICE` 中记录的本仓自有补丁文件，如 `x2t_helper.js`、`x2t.worker.js`、`AllFonts.js`、定制字体缩略图与中性入口 HTML 样式）；
+   - 使用白名单保护的同步脚本拉取并校验产物（自动校验 `SHA256SUMS.txt` 后再解压、保留全部 `NOTICE` 记录的本仓定制文件、拦截未压缩 `x2t.wasm` / source map / help 目录，并在更新 `web-apps` 后自动补齐多语言键）：
+     ```bash
+     pnpm run sync:vendor -- --tag ranuts-v9.3.0.133-2 --dry-run
+     pnpm run sync:vendor -- --tag ranuts-v9.3.0.133-2
+     ```
    - 运行验证：
      ```bash
      pnpm test test/unit/vendor-contract.test.ts
