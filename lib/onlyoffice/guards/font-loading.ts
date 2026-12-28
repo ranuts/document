@@ -120,6 +120,7 @@ type FontWindow = Window & {
   Asc?: { editor?: EditorApi };
   AscCommon?: { g_font_loader?: FontLoader };
   __ooFontLoadAccelerated?: boolean;
+  __ooFontLoadWatched?: boolean;
   __ooFontNeedStylesHooked?: boolean;
   __ooFontNeedStylesClamped?: boolean;
   __ooFontNeedStylesDebug?: unknown;
@@ -185,12 +186,17 @@ export function installFontLoadAcceleration(win: Window): boolean {
   const fontApi = fontWin.Asc?.editor;
   if (!fontApi) return false;
 
+  // Disable default-font preloading immediately once Asc.editor exists, even
+  // before g_font_loader is attached: fast offline reloads from SW cache can
+  // call IsNeedDefaultFonts() before the parent-frame poll timer fires.
+  fontApi.IsNeedDefaultFonts = () => false;
+
   // DrawingDocument appears after FontLoader; keep trying on each poll.
   installNeedStylesClamp(fontWin, fontApi);
 
   const loader = fontWin.AscCommon?.g_font_loader ?? fontApi.FontLoader;
   if (loader && typeof loader.LoadDocumentFonts === 'function' && !fontWin.__ooFontLoadAccelerated) {
-    fontApi.IsNeedDefaultFonts = () => false;
+    fontWin.__ooFontLoadAccelerated = true;
     if (fontApi.FontLoader !== loader) fontApi.FontLoader = loader;
 
     const prefetchQueued = () => {
@@ -267,7 +273,6 @@ export function installFontLoadAcceleration(win: Window): boolean {
       };
     }
 
-    fontWin.__ooFontLoadAccelerated = true;
     console.log(
       '[OO] font-load acceleration installed (no default-font preload, parallel prefetch, open NeedStyles clamp)',
     );
@@ -280,4 +285,66 @@ export function installFontLoadAcceleration(win: Window): boolean {
   const clampOptional = /spreadsheeteditor|pdfeditor|celleditor/i.test(path);
   const clampReady = Boolean(fontWin.__ooFontNeedStylesHooked) || clampOptional;
   return Boolean(fontWin.__ooFontLoadAccelerated && clampReady);
+}
+
+function watchProp<T extends object, K extends keyof T>(target: T, key: K, onSet: (value: T[K]) => void): void {
+  try {
+    const desc = Object.getOwnPropertyDescriptor(target, key);
+    if (desc && !desc.configurable) return;
+    let current: T[K] = target[key];
+    Object.defineProperty(target, key, {
+      configurable: true,
+      enumerable: desc?.enumerable ?? true,
+      get: () => current,
+      set: (next: T[K]) => {
+        current = next;
+        if (next) onSet(next);
+      },
+    });
+    if (current) onSet(current);
+  } catch {
+    // Non-configurable or frozen vendor object; prepareEditorIframe() poll remains as fallback.
+  }
+}
+
+/**
+ * Pre-vendor synchronous watcher called from `bootstrapEditorFrame(win)`.
+ *
+ * When an editor reloads offline from Service Worker cache, OnlyOffice boots
+ * fast enough to invoke `IsNeedDefaultFonts()` and `LoadDocumentFonts()` before
+ * the parent frame's polling timer runs `installFontLoadAcceleration`. That
+ * caused offline reloads to request default/unclamped font faces that were
+ * skipped online and therefore missing from the SW cache. Watching `Asc`,
+ * `Asc.editor`, and `AscCommon.g_font_loader` synchronously guarantees the
+ * guard is in place before the first font request fires.
+ */
+export function watchFontLoadAcceleration(win: Window): void {
+  const fontWin = win as FontWindow;
+  if (fontWin.__ooFontLoadWatched) return;
+  fontWin.__ooFontLoadWatched = true;
+
+  const hookEditor = (editor: EditorApi): void => {
+    installFontLoadAcceleration(win);
+    watchProp(editor, 'FontLoader', () => installFontLoadAcceleration(win));
+    watchProp(editor, 'WordControl', (wc) => {
+      if (wc && typeof wc === 'object') {
+        installFontLoadAcceleration(win);
+        watchProp(wc, 'm_oDrawingDocument', () => installFontLoadAcceleration(win));
+      }
+    });
+  };
+
+  watchProp(fontWin, 'Asc', (asc) => {
+    if (asc && typeof asc === 'object') {
+      watchProp(asc, 'editor', (editor) => {
+        if (editor && typeof editor === 'object') hookEditor(editor);
+      });
+    }
+  });
+
+  watchProp(fontWin, 'AscCommon', (ascCommon) => {
+    if (ascCommon && typeof ascCommon === 'object') {
+      watchProp(ascCommon, 'g_font_loader', () => installFontLoadAcceleration(win));
+    }
+  });
 }

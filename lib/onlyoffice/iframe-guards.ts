@@ -7,7 +7,7 @@ import { installServerlessSaveSemantics } from './guards/serverless-save';
 import { installLongActionLeakGuard } from './guards/long-action';
 import { installStdevaGuard } from './guards/stdeva';
 import { installSeriesSettingsGuard } from './guards/series-settings';
-import { installFontLoadAcceleration } from './guards/font-loading';
+import { installFontLoadAcceleration, watchFontLoadAcceleration } from './guards/font-loading';
 import { installCommentSelectionGuard } from './guards/comment-selection';
 import { installCanvasLossGuard } from './guards/canvas-loss';
 import { releaseWasmBinary } from './guards/wasm-binary-release';
@@ -48,6 +48,7 @@ export function bootstrapEditorFrame(win: Window): void {
   installOpenFailureGuard(win);
   shadowSharedWorker(win);
   installUnloadPagehide(win);
+  watchFontLoadAcceleration(win);
   if (win.document) injectLocalChromeCss(win.document);
 }
 
