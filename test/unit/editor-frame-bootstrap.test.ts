@@ -70,6 +70,44 @@ describe('pre-vendor editor frame bootstrap', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it('synchronously hooks font-load acceleration before vendor scripts can request default fonts', () => {
+    registerEditorFrameBootstrapHost(window);
+    const doc = document.implementation.createHTMLDocument('Document Editor - ONLYOFFICE');
+    const frame = Object.assign(new EventTarget(), {
+      parent: window,
+      document: doc,
+      location: { pathname: '/web-apps/apps/documenteditor/main/index.html' },
+    }) as unknown as Window & {
+      Asc?: {
+        editor?: {
+          IsNeedDefaultFonts?: () => boolean;
+          WordControl?: { m_oDrawingDocument?: { CheckFontNeeds?: () => void } };
+        };
+      };
+      AscCommon?: { g_font_loader?: { LoadDocumentFonts?: () => void } };
+      __ooFontLoadAccelerated?: boolean;
+      __ooFontNeedStylesHooked?: boolean;
+    };
+
+    // Pre-vendor bootstrap runs before Asc / AscCommon exist.
+    new Function('window', BOOTSTRAP_SRC)(frame);
+
+    const origLoad = vi.fn();
+    const origCheck = vi.fn();
+    frame.Asc = {};
+    frame.Asc.editor = { IsNeedDefaultFonts: () => true };
+    expect(frame.Asc.editor.IsNeedDefaultFonts?.()).toBe(false);
+
+    frame.AscCommon = {};
+    frame.AscCommon.g_font_loader = { LoadDocumentFonts: origLoad };
+    expect(frame.__ooFontLoadAccelerated).toBe(true);
+    expect(frame.AscCommon.g_font_loader.LoadDocumentFonts).not.toBe(origLoad);
+
+    frame.Asc.editor.WordControl = { m_oDrawingDocument: { CheckFontNeeds: origCheck } };
+    expect(frame.__ooFontNeedStylesHooked).toBe(true);
+    expect(frame.Asc.editor.WordControl.m_oDrawingDocument?.CheckFontNeeds).not.toBe(origCheck);
+  });
+
   it('ignores cross-origin parent access errors without throwing', () => {
     const crossOriginFrame = {
       get parent() {
