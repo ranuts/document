@@ -2,9 +2,8 @@ ARG  NODE_VERSION=26
 FROM node:${NODE_VERSION} AS builder
 WORKDIR /app
 
-# Enable Corepack and install pnpm (Corepack reads packageManager from package.json)
-RUN corepack enable && \
-    corepack prepare pnpm@11.4.0 --activate && \
+# Node 26 no longer bundles Corepack; install pinned pnpm directly.
+RUN npm install -g pnpm@11.4.0 && \
     pnpm --version
 
 # Copy package manifests -- the workspace packages' manifests must be present
