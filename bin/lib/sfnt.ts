@@ -8,11 +8,53 @@
  * matches on, which is the Windows English one when a file has several.
  */
 
+export interface NameRecord {
+  platformId: number;
+  encodingId: number;
+  languageId: number;
+  nameId: number;
+  value: string;
+}
+
+export type FontNames = Record<number, string> & {
+  records?: NameRecord[];
+};
+
+export interface FaceMetrics {
+  unitsPerEm: number;
+  macStyle: number;
+  isCFF: boolean;
+  isFixedPitch: boolean;
+  avgCharWidth: number;
+  weight: number;
+  width: number;
+  fsType: number;
+  familyClass: number;
+  panose: number[];
+  unicodeRange: [number, number, number, number];
+  fsSelection: number;
+  typoAscender: number;
+  typoDescender: number;
+  typoLineGap: number;
+  codePageRange: [number, number];
+  xHeight: number;
+  capHeight: number;
+  hheaAscender: number;
+  hheaDescender: number;
+}
+
+export interface CmapSubtable {
+  platform: number;
+  encoding: number;
+  format: number;
+  off: number;
+}
+
 /** The catalog wire format: a TTF/OTF whose first 32 bytes are XOR'd. */
 export const XOR_KEY = [160, 102, 214, 32, 20, 150, 71, 250, 149, 105, 184, 80, 176, 65, 73, 72];
 
 /** Symmetric: the same call encodes a raw face and decodes a catalog slot. */
-export function xorPrefix(buf) {
+export function xorPrefix(buf: Buffer): Buffer {
   const out = Buffer.from(buf);
   for (let i = 0; i < Math.min(32, out.length); i++) out[i] ^= XOR_KEY[i % XOR_KEY.length];
   return out;
@@ -21,16 +63,16 @@ export function xorPrefix(buf) {
 const SFNT_MAGICS = new Set(['00010000', '4f54544f', '74727565', '74746366']);
 
 /** Accept either a raw face or a catalog slot; return the raw face. */
-export function asFace(buf) {
+export function asFace(buf: Buffer): Buffer {
   return SFNT_MAGICS.has(buf.subarray(0, 4).toString('hex')) ? buf : xorPrefix(buf);
 }
 
-export function tables(buf, offset = 0) {
+export function tables(buf: Buffer, offset = 0): Record<string, { off: number; len: number }> {
   if (buf.subarray(offset, offset + 4).toString('latin1') === 'ttcf') {
     return tables(buf, buf.readUInt32BE(offset + 12));
   }
   const count = buf.readUInt16BE(offset + 4);
-  const out = {};
+  const out: Record<string, { off: number; len: number }> = {};
   for (let i = 0; i < count; i++) {
     const p = offset + 12 + i * 16;
     out[buf.subarray(p, p + 4).toString('latin1')] = { off: buf.readUInt32BE(p + 8), len: buf.readUInt32BE(p + 12) };
@@ -44,14 +86,14 @@ export function tables(buf, offset = 0) {
  * the Mac English one. Getting this order wrong reads a localized name as the
  * family name and makes consistent catalogs look broken.
  */
-export function readNames(buf) {
+export function readNames(buf: Buffer): FontNames {
   const face = asFace(buf);
   const t = tables(face);
   if (!t.name) return {};
   const o = t.name.off;
   const count = face.readUInt16BE(o + 2);
   const strings = o + face.readUInt16BE(o + 4);
-  const records = [];
+  const records: NameRecord[] = [];
   for (let i = 0; i < count; i++) {
     const p = o + 6 + i * 12;
     const platformId = face.readUInt16BE(p);
@@ -69,7 +111,7 @@ export function readNames(buf) {
       // A malformed record is not a reason to misread the whole file.
     }
   }
-  const rank = (r) =>
+  const rank = (r: NameRecord): number =>
     r.platformId === 3 && r.encodingId === 1 && r.languageId === 0x409
       ? 0
       : r.platformId === 3 && r.languageId === 0x409
@@ -81,7 +123,7 @@ export function readNames(buf) {
             : r.platformId === 1 && r.languageId === 0
               ? 4
               : 5;
-  const out = {};
+  const out: FontNames = {};
   for (const nameId of new Set(records.map((r) => r.nameId))) {
     out[nameId] = records.filter((r) => r.nameId === nameId).sort((a, b) => rank(a) - rank(b))[0].value;
   }
@@ -90,7 +132,7 @@ export function readNames(buf) {
 }
 
 /** The OS/2 + head + hhea + post fields the selection index is built from. */
-export function faceMetrics(buf) {
+export function faceMetrics(buf: Buffer): FaceMetrics {
   const face = asFace(buf);
   const t = tables(face);
   const o = t['OS/2'].off;
@@ -127,13 +169,13 @@ export function faceMetrics(buf) {
 }
 
 /** cmap subtables as {platform, encoding, format, off}. */
-export function cmapSubtables(buf) {
+export function cmapSubtables(buf: Buffer): CmapSubtable[] {
   const face = asFace(buf);
   const t = tables(face);
   if (!t.cmap) return [];
   const o = t.cmap.off;
   const n = face.readUInt16BE(o + 2);
-  const subs = [];
+  const subs: CmapSubtable[] = [];
   for (let i = 0; i < n; i++) {
     const p = o + 4 + i * 8;
     const off = o + face.readUInt32BE(p + 4);
@@ -151,7 +193,7 @@ export function cmapSubtables(buf) {
  * Glyph id for a codepoint, 0 when the face has no glyph for it. Formats 0, 4,
  * 6 and 12 cover everything in this catalog.
  */
-export function glyphId(buf, codePoint, subtable) {
+export function glyphId(buf: Buffer, codePoint: number, subtable?: { off: number }): number {
   const face = asFace(buf);
   const subs = cmapSubtables(face);
   const sub =

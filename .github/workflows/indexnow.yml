@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: "lts/*"
 
       - name: Wait for Cloudflare Pages propagation
         if: github.event_name == 'push'

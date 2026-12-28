@@ -31,41 +31,66 @@
  * integer truncation -- rounding instead is off by one on a third of the
  * catalog.
  */
-import { readNames, faceMetrics } from './sfnt.mjs';
+import { faceMetrics, readNames } from './sfnt.ts';
 
-export function decode(base64) {
+export interface SelectionRecord {
+  name: string;
+  altNames: string[];
+  path: string;
+  index: number;
+  italic: number;
+  bold: number;
+  fixed: number;
+  panose: number[];
+  unicodeRange: number[];
+  codePageRange: number[];
+  weight: number;
+  width: number;
+  familyClass: number;
+  format: number;
+  avgCharWidth: number;
+  ascent: number;
+  descent: number;
+  lineGap: number;
+  xHeight: number;
+  capHeight: number;
+  type: number;
+  trailing?: Buffer;
+}
+
+export function decode(base64: string): { records: SelectionRecord[]; tail: Buffer } {
   const buf = Buffer.from(base64, 'base64');
   let p = 0;
-  const int32 = () => {
+  const int32 = (): number => {
     const v = buf.readInt32LE(p);
     p += 4;
     return v;
   };
-  const uint32 = () => {
+  const uint32 = (): number => {
     const v = buf.readUInt32LE(p);
     p += 4;
     return v;
   };
-  const uint16 = () => {
+  const uint16 = (): number => {
     const v = buf.readUInt16LE(p);
     p += 2;
     return v;
   };
-  const str = () => {
+  const str = (): string => {
     const n = int32();
     const s = buf.toString('utf8', p, p + n);
     p += n;
     return s;
   };
   const count = int32();
-  const records = [];
+  const records: SelectionRecord[] = [];
   for (let i = 0; i < count; i++) {
     const start = p;
     const size = int32();
     const name = str();
-    const altNames = [];
+    const altNames: string[] = [];
     for (let k = int32(); k > 0; k--) altNames.push(str());
-    const record = {
+    const record: SelectionRecord = {
       name,
       altNames,
       path: str(),
@@ -73,21 +98,21 @@ export function decode(base64) {
       italic: int32(),
       bold: int32(),
       fixed: int32(),
+      panose: Array.from({ length: int32() }, () => buf[p++]),
+      unicodeRange: [uint32(), uint32(), uint32(), uint32()],
+      codePageRange: [uint32(), uint32()],
+      weight: uint16(),
+      width: uint16(),
+      familyClass: uint16(),
+      format: uint16(),
+      avgCharWidth: uint16(),
+      ascent: uint16(),
+      descent: uint16(),
+      lineGap: uint16(),
+      xHeight: uint16(),
+      capHeight: uint16(),
+      type: uint16(),
     };
-    record.panose = Array.from({ length: int32() }, () => buf[p++]);
-    record.unicodeRange = [uint32(), uint32(), uint32(), uint32()];
-    record.codePageRange = [uint32(), uint32()];
-    record.weight = uint16();
-    record.width = uint16();
-    record.familyClass = uint16();
-    record.format = uint16();
-    record.avgCharWidth = uint16();
-    record.ascent = uint16();
-    record.descent = uint16();
-    record.lineGap = uint16();
-    record.xHeight = uint16();
-    record.capHeight = uint16();
-    record.type = uint16();
     // Anything a future generator appends inside the record stays put.
     record.trailing = buf.subarray(p, start + size);
     p = start + size;
@@ -96,28 +121,28 @@ export function decode(base64) {
   return { records, tail: buf.subarray(p) };
 }
 
-export function encode({ records, tail = Buffer.alloc(0) }) {
+export function encode({ records, tail = Buffer.alloc(0) }: { records: SelectionRecord[]; tail?: Buffer }): string {
   const header = Buffer.alloc(4);
   header.writeInt32LE(records.length, 0);
-  const parts = [header];
+  const parts: Buffer[] = [header];
   for (const r of records) {
-    const chunks = [];
-    const int32 = (v) => {
+    const chunks: Buffer[] = [];
+    const int32 = (v: number): void => {
       const b = Buffer.alloc(4);
       b.writeInt32LE(v, 0);
       chunks.push(b);
     };
-    const uint32 = (v) => {
+    const uint32 = (v: number): void => {
       const b = Buffer.alloc(4);
       b.writeUInt32LE(v >>> 0, 0);
       chunks.push(b);
     };
-    const uint16 = (v) => {
+    const uint16 = (v: number): void => {
       const b = Buffer.alloc(2);
       b.writeUInt16LE(v & 0xffff, 0);
       chunks.push(b);
     };
-    const str = (s) => {
+    const str = (s: string): void => {
       const b = Buffer.from(s, 'utf8');
       int32(b.length);
       chunks.push(b);
@@ -164,10 +189,10 @@ export function encode({ records, tail = Buffer.alloc(0) }) {
  * source path the generator recorded; nothing in the browser build reads it,
  * but keeping the shape consistent costs nothing.
  */
-export function buildRecord(buf, { path }) {
+export function buildRecord(buf: Buffer, { path }: { path: string }): SelectionRecord {
   const m = faceMetrics(buf);
   // C integer division, not rounding: that is what the shipped records show.
-  const scale = (v) => Math.trunc((v * 1000) / m.unitsPerEm) & 0xffff;
+  const scale = (v: number): number => Math.trunc((v * 1000) / m.unitsPerEm) & 0xffff;
   return {
     name: readNames(buf)[1],
     altNames: [],

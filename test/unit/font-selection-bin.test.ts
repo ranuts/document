@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { decode, encode, buildRecord } from '../../bin/lib/selection-bin.mjs';
-import { readNames, xorPrefix } from '../../bin/lib/sfnt.mjs';
+import { decode, encode, buildRecord } from '../../bin/lib/selection-bin.ts';
+import { readNames, xorPrefix } from '../../bin/lib/sfnt.ts';
 
 /**
  * `g_fonts_selection_bin` is the index the vendor's font matcher scores family

@@ -54,8 +54,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readNames, xorPrefix } from './lib/sfnt.mjs';
-import { decode, encode, buildRecord } from './lib/selection-bin.mjs';
+import { readNames, xorPrefix } from './lib/sfnt.ts';
+import { decode, encode, buildRecord } from './lib/selection-bin.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CATALOG_DIR = path.join(ROOT, 'public/fonts');
