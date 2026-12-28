@@ -24,13 +24,13 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-function crc32(buffer) {
+function crc32(buffer: Uint8Array): number {
   let c = 0xffffffff;
   for (const byte of buffer) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function chunk(type, data) {
+function chunk(type: string, data: Buffer): Buffer {
   const length = Buffer.alloc(4);
   length.writeUInt32BE(data.length, 0);
   const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
@@ -45,7 +45,7 @@ function chunk(type, data) {
  * (`d[i] = d[i+1] = d[i+2] = 255 - l; d[i+3] = l`). Same rule both ways, so
  * the two files describe the same picture.
  */
-export function encodeAlphaPng(alpha, width, height) {
+export function encodeAlphaPng(alpha: Uint8Array | number[], width: number, height: number): Buffer {
   const raw = Buffer.alloc(height * (1 + width * 4));
   let at = 0;
   for (let y = 0; y < height; y++) {
@@ -73,12 +73,17 @@ export function encodeAlphaPng(alpha, width, height) {
 }
 
 /** The alpha channel back out, for checking one file against the other. */
-export function decodeAlphaPng(bytes) {
+export function decodeAlphaPng(input: Uint8Array | Buffer): {
+  width: number;
+  height: number;
+  alpha: Uint8Array;
+} {
+  const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   if (!bytes.subarray(0, 8).equals(SIGNATURE)) throw new Error('not a PNG');
   let offset = 8;
   let width = 0;
   let height = 0;
-  const idat = [];
+  const idat: Buffer[] = [];
   while (offset < bytes.length) {
     const length = bytes.readUInt32BE(offset);
     const type = bytes.subarray(offset + 4, offset + 8).toString('latin1');

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { PDF_FONT_MANIFEST } from '@ranuts/converter';
 
-import { glyphId, readNames, xorPrefix } from '../../bin/lib/sfnt.mjs';
-import { decodeAlphaPng } from '../../bin/lib/png.mjs';
+import { glyphId, readNames, xorPrefix } from '../../bin/lib/sfnt.ts';
+import { decodeAlphaPng } from '../../bin/lib/png.ts';
 
 /**
  * The font catalog is redistributed from a public repository and a public

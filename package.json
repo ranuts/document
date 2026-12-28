@@ -31,7 +31,7 @@
     "sync:vendor": "node bin/sync-vendor.mjs"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
   "keywords": [
     "onlyoffice",

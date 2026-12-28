@@ -35,7 +35,7 @@
  * other, so the PNG is rebuilt from the mask every time.
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { encodeAlphaPng } from './lib/png.mjs';
+import { encodeAlphaPng } from './lib/png.ts';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
