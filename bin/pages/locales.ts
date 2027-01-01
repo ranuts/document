@@ -2,8 +2,17 @@
  * The languages the site ships, and the order the language menu lists them in.
  */
 
+export interface LocaleConfig {
+  prefix: string;
+  lang: string;
+  label: string;
+  home: string;
+  dir: string;
+  og: string;
+}
+
 /** Locales the shell knows about. `prefix` is the URL directory; '' = root. */
-export const LOCALES = {
+export const LOCALES: Record<string, LocaleConfig> = {
   en: { prefix: '', lang: 'en', label: 'English', home: '/', dir: 'ltr', og: 'en_US' },
   'zh-CN': { prefix: '/zh-CN', lang: 'zh-CN', label: '中文', home: '/zh-CN/', dir: 'ltr', og: 'zh_CN' },
   ja: { prefix: '/ja', lang: 'ja', label: '日本語', home: '/ja/', dir: 'ltr', og: 'ja_JP' },
@@ -14,6 +23,7 @@ export const LOCALES = {
   // editor loads (pt.json) are all Brazilian Portuguese.
   pt: { prefix: '/pt', lang: 'pt', label: 'Português', home: '/pt/', dir: 'ltr', og: 'pt_BR' },
 };
+
 export const DEFAULT_LOCALE = 'en';
 
 /**
@@ -28,4 +38,4 @@ export const DEFAULT_LOCALE = 'en';
  * Every locale in `LOCALES` must appear here; `landing-pages.test.ts` fails if
  * one is added and this is not.
  */
-export const MENU_ORDER = ['de', 'en', 'es', 'pt', 'zh-CN', 'ja', 'ko'];
+export const MENU_ORDER: string[] = ['de', 'en', 'es', 'pt', 'zh-CN', 'ja', 'ko'];

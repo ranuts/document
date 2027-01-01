@@ -3,9 +3,25 @@
  * than content. The pages themselves come from markdown; this is the frame
  * around them.
  */
-import { REPO } from './constants.mjs';
+import { REPO } from './constants.ts';
 
-export const UI = {
+export interface UiStrings {
+  siteName: string;
+  langAria: string;
+  themeLabel: string;
+  byAuthor: string;
+  home: string;
+  openEditor: string;
+  onThisPage: string;
+  more: string;
+  sideNote: string;
+  footer: [string, string][];
+  generatedNote: (src: string) => string;
+  ossNote: string;
+  trademark: string;
+}
+
+export const UI: Record<string, UiStrings> = {
   en: {
     siteName: 'Document Editor',
     langAria: 'Language',
@@ -233,16 +249,3 @@ export const UI = {
     trademark: `ONLYOFFICE é uma marca da Ascensio System SIA. Este site não é um produto oficial do ONLYOFFICE nem tem afiliação ou endosso da Ascensio System SIA.`,
   },
 };
-
-/**
- * Pages to generate. `sources` may point at any markdown file in the repo;
- * frontmatter (title / description / eyebrow / breadcrumb) is optional and
- * can be overridden per locale in `meta`. When a locale has no source of its
- * own it may reuse another (e.g. the changelog is maintained in English only)
- * -- `notice` is then rendered above the body.
- */
-/**
- * Landing-page slugs, in the order they were written. The list is explicit
- * rather than a directory scan so a stray markdown file cannot quietly become
- * a public page, and so the order the sitemap and llms.txt see is stable.
- */

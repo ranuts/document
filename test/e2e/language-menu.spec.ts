@@ -15,7 +15,7 @@ import { expect, test } from './lib/l0';
  * language, and that the whole thing still fits a phone.
  */
 const LOCALES = ['', 'zh-CN/', 'ja/', 'de/', 'es/', 'ko/', 'pt/'];
-/** Endonyms, in the order the menu lists them (bin/build-pages.mjs MENU_ORDER). */
+/** Endonyms, in the order the menu lists them (bin/build-pages.ts MENU_ORDER). */
 const ENDONYMS = ['Deutsch', 'English', 'Español', 'Português', '中文', '日本語', '한국어'];
 
 const openMenu = async (page: import('@playwright/test').Page) => {

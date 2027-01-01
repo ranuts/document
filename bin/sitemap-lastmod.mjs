@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOCALES, PAGES } from './build-pages.mjs';
+import { LOCALES, PAGES } from './build-pages.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = 'https://edit.chaxus.com';
@@ -28,7 +28,7 @@ const SITEMAP = resolve(ROOT, 'public/sitemap.xml');
  * up) would mean a template change no longer dated the pages it renders, and
  * nothing would have said so: the check would simply stop reporting them.
  */
-const GENERATOR = ['bin/build-pages.mjs', 'bin/pages'];
+const GENERATOR = ['bin/build-pages.ts', 'bin/pages'];
 
 /** Source files whose history dates a route. */
 function sourcesFor(route) {

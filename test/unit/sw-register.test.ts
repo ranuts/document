@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { generate } from '../../bin/build-pages.mjs';
+import { generate } from '../../bin/build-pages.ts';
 
 /**
  * public/sw-register.js -- the landing pages' service-worker update policy.

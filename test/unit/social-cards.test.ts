@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generate } from '../../bin/build-pages.mjs';
+import { generate } from '../../bin/build-pages.ts';
 
 const ROOT = resolve(__dirname, '../..');
 const ORIGIN = 'https://edit.chaxus.com';

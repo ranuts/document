@@ -25,4 +25,4 @@ export const AUTHOR = {
 };
 
 /** chaxus.com has an English root and a Chinese section; other locales get English. */
-export const authorHome = (locale) => (locale === 'zh-CN' ? 'https://chaxus.com/zh/' : AUTHOR.url);
+export const authorHome = (locale: string): string => (locale === 'zh-CN' ? 'https://chaxus.com/zh/' : AUTHOR.url);

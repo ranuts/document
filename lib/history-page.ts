@@ -516,7 +516,7 @@ async function render(forceSweep = false): Promise<void> {
  * The endonyms are already in the DOM, one per <a class="lang-option" lang>,
  * so the current entry is copied from the link that matches <html lang>
  * rather than from a second table that would have to be kept in step with
- * bin/pages/locales.mjs.
+ * bin/pages/locales.ts.
  */
 function syncPageChrome(): void {
   document.title = t('historyTitle');

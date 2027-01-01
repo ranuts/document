@@ -1,7 +1,7 @@
-import { ORIGIN } from './constants.mjs';
+import { ORIGIN } from './constants.ts';
 
 /** One public product image shared by all static page cards. */
-export function socialImageTags() {
+export function socialImageTags(): string {
   const image = `${ORIGIN}/social/document-editor-v1.png`;
   const alt = 'Online Document Editor: Word, Excel, PowerPoint and PDF; local editing, open source and no signup.';
   return `    <meta property="og:image" content="${image}" />

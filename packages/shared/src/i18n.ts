@@ -75,7 +75,7 @@ export const isRtlLanguage = (lang: Language): boolean => RTL_LANGUAGES.includes
 
 /**
  * Where a language's homepage lives. English is the site root; every other
- * language is a directory under it. Mirrors LOCALES in bin/build-pages.mjs,
+ * language is a directory under it. Mirrors LOCALES in bin/build-pages.ts,
  * which generates those pages -- the app needs it to send a reader back to the
  * homepage they came from rather than to the English one.
  */
