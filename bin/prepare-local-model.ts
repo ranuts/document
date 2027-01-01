@@ -12,12 +12,15 @@ if (!record) throw new Error('Choose a model ID in the installed WebLLM catalog'
 const repo = new URL(record.model).pathname.replace(/^\//, '').replace(/\/$/, '');
 if (new URL(record.model).hostname !== 'huggingface.co')
   throw new Error('Only Hugging Face catalog models are supported by this preparation script');
-const get = async (url) => {
+const get = async (url: string): Promise<Response> => {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Download failed: ${response.status} ${url}`);
   return response;
 };
-const metadata = await (await get(`https://huggingface.co/api/models/${repo}`)).json();
+const metadata = (await (await get(`https://huggingface.co/api/models/${repo}`)).json()) as {
+  sha: string;
+  siblings: Array<{ rfilename: string }>;
+};
 const revision = metadata.sha;
 if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Missing immutable model revision');
 const files = metadata.siblings
@@ -34,7 +37,8 @@ if (process.argv.includes('--download')) {
     await mkdir(resolve(target, '..'), { recursive: true });
     const url = file === 'model.wasm' ? record.model_lib : `https://huggingface.co/${repo}/resolve/${revision}/${file}`;
     const response = await get(url);
-    await pipeline(Readable.fromWeb(response.body), createWriteStream(`${target}.part`));
+    if (!response.body) throw new Error(`Missing response body: ${url}`);
+    await pipeline(Readable.fromWeb(response.body as never), createWriteStream(`${target}.part`));
     await rename(`${target}.part`, target);
     console.log(`Saved ${file}`);
   }

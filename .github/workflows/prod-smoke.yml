@@ -43,7 +43,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           PROD_URL: ${{ github.event.inputs.url || 'https://edit.chaxus.com' }}
-        run: node bin/wait-for-deploy.mjs "$PROD_URL" "$GITHUB_SHA"
+        run: node bin/wait-for-deploy.ts "$PROD_URL" "$GITHUB_SHA"
 
       - name: Smoke production
         env:

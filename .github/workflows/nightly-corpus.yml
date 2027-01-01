@@ -150,7 +150,7 @@ jobs:
 
       - name: Summarize
         if: always()
-        run: node bin/corpus-report.mjs test-results
+        run: node bin/corpus-report.ts test-results
 
       - name: Upload corpus report
         if: always()

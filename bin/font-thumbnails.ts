@@ -24,9 +24,9 @@
  * arrived with the vendor are never re-rendered.
  *
  * Usage:
- *   node bin/font-thumbnails.mjs            # append what is missing
- *   node bin/font-thumbnails.mjs --check    # report drift, write nothing
- *   node bin/font-thumbnails.mjs --calibrate # print vendor vs rendered metrics
+ *   node bin/font-thumbnails.ts            # append what is missing
+ *   node bin/font-thumbnails.ts --check    # report drift, write nothing
+ *   node bin/font-thumbnails.ts --calibrate # print vendor vs rendered metrics
  *
  * Both files are written. The `.png` twin beside each `.bin` is read only when
  * `supportBinaryFormat` is false, which requires the ONLYOFFICE desktop shell
@@ -44,7 +44,7 @@ const ALL_FONTS = resolve(ROOT, 'public/sdkjs/common/AllFonts.js');
 const FONT_DIR = resolve(ROOT, 'public/fonts');
 const IMAGE_DIR = resolve(ROOT, 'public/sdkjs/common/Images');
 
-/** Same 16-byte key bin/font-catalog.mjs and the vendor's fetchFonts use. */
+/** Same 16-byte key bin/font-catalog.ts and the vendor's fetchFonts use. */
 const XOR_KEY = [160, 102, 214, 32, 20, 150, 71, 250, 149, 105, 184, 80, 176, 65, 73, 72];
 
 /**
@@ -64,14 +64,45 @@ const LEFT_PX = 18;
 const BASELINE_PX = 20;
 const FONT_PX = 18;
 
-function deobfuscate(buffer) {
+interface FontInfo {
+  name: string;
+  indexR: number;
+}
+
+interface SpriteHeader {
+  width: number;
+  heightOne: number;
+  count: number;
+  payload: Buffer;
+}
+
+interface SpriteFile extends SpriteHeader {
+  path: string;
+  name: string;
+}
+
+interface TileRequest {
+  text: string;
+  family: string;
+  fallback: string;
+  width: number;
+  height: number;
+  scale: number;
+}
+
+interface FaceData {
+  family: string;
+  data: string;
+}
+
+function deobfuscate(buffer: Buffer): Buffer {
   const out = Buffer.from(buffer);
   for (let i = 0; i < Math.min(32, out.length); i++) out[i] ^= XOR_KEY[i % XOR_KEY.length];
   return out;
 }
 
 /** `__fonts_files` and `__fonts_infos`, as the catalog declares them. */
-function readCatalog() {
+function readCatalog(): { files: string[]; infos: FontInfo[] } {
   const source = readFileSync(ALL_FONTS, 'utf8');
   const filesAt = source.indexOf('__fonts_files');
   const infosAt = source.indexOf('__fonts_infos');
@@ -86,7 +117,7 @@ function readCatalog() {
 }
 
 /** The PNG twin's pixel size, straight out of IHDR. */
-function pngSize(path) {
+function pngSize(path: string): { width: number; height: number } | null {
   if (!existsSync(path)) return null;
   const bytes = readFileSync(path);
   // signature (8) + length (4) + 'IHDR' (4)
@@ -95,7 +126,7 @@ function pngSize(path) {
 }
 
 /** Header plus the raw RLE payload; the payload is never rewritten. */
-function readSprite(path) {
+function readSprite(path: string): SpriteHeader {
   const bytes = readFileSync(path);
   return {
     width: bytes.readUInt32BE(0),
@@ -110,8 +141,8 @@ function readSprite(path) {
  * followed by a run length of fully transparent pixels. Runs are one byte, so
  * anything longer is emitted as several.
  */
-function encodeTile(alpha) {
-  const out = [];
+function encodeTile(alpha: Uint8Array): Buffer {
+  const out: number[] = [];
   let i = 0;
   while (i < alpha.length) {
     if (alpha[i] === 0) {
@@ -128,7 +159,7 @@ function encodeTile(alpha) {
 }
 
 /** The whole mask, one byte of coverage per pixel. */
-function decodeSheet(sprite) {
+function decodeSheet(sprite: SpriteHeader): Uint8Array {
   const alpha = new Uint8Array(sprite.width * sprite.heightOne * sprite.count);
   const bytes = sprite.payload;
   let o = 0;
@@ -142,12 +173,12 @@ function decodeSheet(sprite) {
 }
 
 /** One tile out of the mask, for --calibrate. */
-function decodeTile(sprite, index) {
+function decodeTile(sprite: SpriteHeader, index: number): Uint8Array {
   const perTile = sprite.width * sprite.heightOne;
   return decodeSheet(sprite).subarray(index * perTile, (index + 1) * perTile);
 }
 
-function inkBox(alpha, width, height) {
+function inkBox(alpha: Uint8Array, width: number, height: number) {
   let minX = width;
   let maxX = -1;
   let minY = height;
@@ -173,7 +204,7 @@ function inkBox(alpha, width, height) {
  * answer instead, with the catalog's own Noto Sans behind it for names whose
  * own face has no Latin (Thaana and Syriac do not).
  */
-async function renderTiles(requests, faces) {
+async function renderTiles(requests: TileRequest[], faces: FaceData[]): Promise<number[][]> {
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch(
     process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
@@ -184,17 +215,18 @@ async function renderTiles(requests, faces) {
     const page = await browser.newPage();
     return await page.evaluate(
       async ({ requests, faces, metrics }) => {
-        const toBytes = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const toBytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
         for (const face of faces) {
           const loaded = await new FontFace(face.family, toBytes(face.data).buffer).load();
           document.fonts.add(loaded);
         }
-        const out = [];
+        const out: number[][] = [];
         for (const request of requests) {
           const canvas = document.createElement('canvas');
           canvas.width = request.width;
           canvas.height = request.height;
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (!ctx) throw new Error('2D canvas context unavailable');
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           ctx.fillStyle = '#000';
           ctx.textBaseline = 'alphabetic';
@@ -214,7 +246,7 @@ async function renderTiles(requests, faces) {
 }
 
 /** The face file backing a family, base64'd for the browser. */
-function faceFor(catalog, info) {
+function faceFor(catalog: { files: string[]; infos: FontInfo[] }, info: FontInfo): string | null {
   const fileName = catalog.files[info.indexR];
   if (!fileName) return null;
   const path = resolve(FONT_DIR, fileName);
@@ -227,7 +259,7 @@ async function main() {
   const catalog = readCatalog();
   const families = catalog.infos.length;
 
-  const sprites = [];
+  const sprites: SpriteFile[] = [];
   for (const variant of VARIANTS) {
     for (const ratio of RATIOS) {
       const path = resolve(IMAGE_DIR, `fonts_thumbnail${variant}${ratio}.png.bin`);
@@ -264,7 +296,7 @@ async function main() {
       console.log('every sprite already covers the catalog, and every png matches its mask');
       return;
     }
-    console.error('\nRun `node bin/font-thumbnails.mjs` after changing the catalog.');
+    console.error('\nRun `node bin/font-thumbnails.ts` after changing the catalog.');
     process.exit(1);
   }
   if (!short.length && !stalePng.length) {
@@ -273,10 +305,10 @@ async function main() {
   }
 
   // One browser for every missing tile of every sprite.
-  const faces = [];
-  const familyId = new Map();
-  const requests = [];
-  const plan = [];
+  const faces: FaceData[] = [];
+  const familyId = new Map<string, string>();
+  const requests: TileRequest[] = [];
+  const plan: SpriteFile[] = [];
   const fallbackInfo = catalog.infos.find((info) => info.name === 'Noto Sans') ?? catalog.infos[0];
   const fallbackData = faceFor(catalog, fallbackInfo);
   if (fallbackData) faces.push({ family: 'oo-fallback', data: fallbackData });
@@ -292,7 +324,7 @@ async function main() {
       }
       requests.push({
         text: info.name,
-        family: familyId.get(info.name),
+        family: familyId.get(info.name) ?? 'oo-fallback',
         fallback: 'oo-fallback',
         width: sprite.width,
         height: sprite.heightOne,
@@ -305,7 +337,7 @@ async function main() {
   console.log(`rendering ${requests.length} tiles across ${short.length} sprites...`);
   const rendered = await renderTiles(requests, faces);
 
-  const appended = new Map();
+  const appended = new Map<string, Buffer[]>();
   rendered.forEach((alpha, i) => {
     const sprite = plan[i];
     const chunks = appended.get(sprite.path) ?? [];

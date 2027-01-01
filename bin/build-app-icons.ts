@@ -1,6 +1,6 @@
 /** Rasterize the checked-in SVG sources without adding a runtime dependency.
  * npm install --prefix /tmp/document-icon-tools --no-audit --no-fund @resvg/resvg-js@2.6.2
- * node bin/build-app-icons.mjs /tmp/document-icon-tools/package.json
+ * node bin/build-app-icons.ts /tmp/document-icon-tools/package.json
  */
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';

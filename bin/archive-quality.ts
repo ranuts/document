@@ -3,11 +3,14 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { verifyArchive } from './evaluation-archive.ts';
+import type { ArchiveManifest } from './evaluation-archive.ts';
 
 const mode = process.argv[2];
 if (!['format', 'format:check', 'lint'].includes(mode)) throw new Error('Expected format, format:check or lint');
 const root = fileURLToPath(new URL('../', import.meta.url));
-const manifest = JSON.parse(readFileSync(join(root, 'docs/evaluations/archive-integrity.json'), 'utf8'));
+const manifest = JSON.parse(
+  readFileSync(join(root, 'docs/evaluations/archive-integrity.json'), 'utf8'),
+) as ArchiveManifest;
 console.log(`Verified ${verifyArchive(root, manifest)} immutable evaluation artifacts.`);
 // Ignore patterns resolve relative to the ignore file, so it must live at
 // the repository root. Exclusive creation avoids overwriting another run.

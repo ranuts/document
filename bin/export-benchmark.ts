@@ -15,7 +15,7 @@
  *
  * Run against any server for the built site:
  *   pnpm run build && pnpm run preview      # or E2E_PORT=... playwright's
- *   node bin/export-benchmark.mjs [baseUrl] [runs] [cpuThrottle]
+ *   node bin/export-benchmark.ts [baseUrl] [runs] [cpuThrottle]
  *
  * The third argument slows the CPU by that factor through the DevTools
  * protocol -- 4x and 6x are the usual stand-ins for a mid-range and a low-end
@@ -33,7 +33,9 @@ const RUNS = Number(process.argv[3] ?? 3);
 const CPU_THROTTLE = Number(process.argv[4] ?? 1);
 
 /** Document shapes worth separating: the cost is driven by content, not format alone. */
-const SHAPES = [
+type BenchmarkShape = { name: string; kind: 'docx'; paragraphs: number } | { name: string; kind: 'xlsx'; rows: number };
+
+const SHAPES: BenchmarkShape[] = [
   { name: 'docx, one paragraph', kind: 'docx', paragraphs: 1 },
   { name: 'docx, 200 paragraphs', kind: 'docx', paragraphs: 200 },
   { name: 'docx, 2000 paragraphs', kind: 'docx', paragraphs: 2000 },
@@ -41,13 +43,13 @@ const SHAPES = [
   { name: 'xlsx, 20k rows', kind: 'xlsx', rows: 20000 },
 ];
 
-const median = (xs) => {
+const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
   return s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2);
 };
 
 const browser = await chromium.launch();
-const rows = [];
+const rows: Array<{ shape: string; openMs: number; timings: number[]; bytes: number; inputBytes: number }> = [];
 
 for (const shape of SHAPES) {
   const context = await browser.newContext();
@@ -61,19 +63,30 @@ for (const shape of SHAPES) {
 
   const result = await page.evaluate(
     async ({ shape, runs }) => {
+      const g = globalThis as unknown as {
+        XLSX: {
+          utils: {
+            book_new(): unknown;
+            aoa_to_sheet(data: string[][]): unknown;
+            book_append_sheet(wb: unknown, ws: unknown, name: string): void;
+          };
+          write(wb: unknown, opts: { bookType: string; type: string }): ArrayLike<number>;
+        };
+        post(event: string, payload: Record<string, unknown>): Promise<{ file: { size: number } }>;
+      };
       // Built in the page so the fixtures never touch disk: SheetJS is already
       // loaded by the demo, and a docx is a handful of XML files in a zip.
-      const buildXlsx = (rowCount) => {
+      const buildXlsx = (rowCount: number) => {
         const data = [['Date', 'Customer', 'Amount', 'Status']];
         for (let i = 0; i < rowCount; i += 1) {
           data.push([`2026-01-${(i % 28) + 1}`, `Customer ${i}`, (i * 7.5).toFixed(2), i % 2 ? 'paid' : 'open']);
         }
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'Sheet1');
-        return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' })).buffer;
+        const wb = g.XLSX.utils.book_new();
+        g.XLSX.utils.book_append_sheet(wb, g.XLSX.utils.aoa_to_sheet(data), 'Sheet1');
+        return new Uint8Array(g.XLSX.write(wb, { bookType: 'xlsx', type: 'array' })).buffer;
       };
 
-      const buildDocx = async (paragraphs) => {
+      const buildDocx = async (paragraphs: number) => {
         const body = Array.from(
           { length: paragraphs },
           (_, i) => `<w:p><w:r><w:t xml:space="preserve">Paragraph ${i} of a benchmark document.</w:t></w:r></w:p>`,
@@ -88,8 +101,8 @@ for (const shape of SHAPES) {
         // Stored (uncompressed) zip: enough for the engine, and it keeps this
         // script free of a zip dependency.
         const encoder = new TextEncoder();
-        const parts = [];
-        const central = [];
+        const parts: Uint8Array<ArrayBuffer>[] = [];
+        const central: Uint8Array<ArrayBuffer>[] = [];
         let offset = 0;
         const crcTable = (() => {
           const table = new Uint32Array(256);
@@ -100,7 +113,7 @@ for (const shape of SHAPES) {
           }
           return table;
         })();
-        const crc32 = (bytes) => {
+        const crc32 = (bytes: Uint8Array) => {
           let c = 0xffffffff;
           for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
           return (c ^ 0xffffffff) >>> 0;
@@ -145,14 +158,14 @@ for (const shape of SHAPES) {
       const fileName = shape.kind === 'xlsx' ? 'bench.xlsx' : 'bench.docx';
 
       const openedAt = performance.now();
-      await post('document:open-buffer', { fileName, buffer, readonly: false });
+      await g.post('document:open-buffer', { fileName, buffer, readonly: false });
       const openMs = Math.round(performance.now() - openedAt);
 
-      const timings = [];
+      const timings: number[] = [];
       let bytes = 0;
       for (let i = 0; i < runs; i += 1) {
         const started = performance.now();
-        const saved = await post('document:save', {});
+        const saved = await g.post('document:save', {});
         timings.push(Math.round(performance.now() - started));
         bytes = saved.file.size;
       }
@@ -167,7 +180,7 @@ for (const shape of SHAPES) {
 
 await browser.close();
 
-const cols = [
+const cols: ReadonlyArray<readonly [string, number]> = [
   ['document', 24],
   ['open (ms)', 11],
   ['first export', 14],
@@ -192,7 +205,7 @@ for (const row of rows) {
 const MIN_MS = 30_000;
 const MAX_MS = 180_000;
 const DUTY = 300;
-const interval = (ms) => Math.min(MAX_MS, Math.max(MIN_MS, ms * DUTY));
+const interval = (ms: number): number => Math.min(MAX_MS, Math.max(MIN_MS, ms * DUTY));
 
 console.log(`\nCPU throttle: ${CPU_THROTTLE}x`);
 console.log('Warm export is what one autosave snapshot costs. The scheduler turns it into');

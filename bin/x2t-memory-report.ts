@@ -22,7 +22,7 @@
  * removes the ability to open large documents, and the glue's getHeapMax() is
  * hardcoded to 2 GB regardless.
  *
- * Usage: node bin/x2t-memory-report.mjs
+ * Usage: node bin/x2t-memory-report.ts
  */
 import { readFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WASM_PATH = resolve(ROOT, 'public/sdkjs/common/wasm/x2t/x2t.wasm.br');
 const PAGE_BYTES = 65536;
-const mb = (bytes) => (bytes / (1024 * 1024)).toFixed(1);
+const mb = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);
 
 const wasm = brotliDecompressSync(readFileSync(WASM_PATH));
 let offset = 8; // magic + version
@@ -73,7 +73,7 @@ const sleb = () => {
  * which the header above documents as fatal. That is the one wrong answer this
  * script must never give, so it says so out loud instead.
  */
-const expectExhausted = (id, end) => {
+const expectExhausted = (id: number, end: number): void => {
   if (offset !== end) {
     throw new Error(
       `section ${id}: decoder stopped at byte ${offset}, section ends at ${end}. ` +
@@ -157,7 +157,7 @@ console.log(
   `  initial  ${memory.initial} pages = ${mb(memory.initial * PAGE_BYTES)} MB   committed up front, per editor frame`,
 );
 console.log(
-  `  maximum  ${memory.maximum} pages = ${mb(memory.maximum * PAGE_BYTES)} MB   hard ceiling; growth above it fails`,
+  `  maximum  ${memory.maximum ?? 'unbounded'} pages = ${memory.maximum === null ? 'n/a' : `${mb(memory.maximum * PAGE_BYTES)} MB`}   hard ceiling; growth above it fails`,
 );
 console.log('');
 console.log('static footprint (the floor under `initial`):');

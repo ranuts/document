@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage: node bin/wait-for-deploy.mjs SITE EXACT_REVISION [WAIT_MS] [INTERVAL_MS]
+// Usage: node bin/wait-for-deploy.ts SITE EXACT_REVISION [WAIT_MS] [INTERVAL_MS]
 // Source SHA is compared exactly; the digest records that host's actual build
 // bytes (SW timestamps and Docker's WASM encoding intentionally differ).
 import { randomUUID } from 'node:crypto';

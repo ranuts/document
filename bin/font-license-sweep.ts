@@ -48,8 +48,8 @@
  * catalog already holds. Fetch them into vendor-fonts/ per docs/fonts.md.
  *
  * Usage:
- *   node bin/font-license-sweep.mjs --check   # report, touch nothing
- *   node bin/font-license-sweep.mjs           # apply
+ *   node bin/font-license-sweep.ts --check   # report, touch nothing
+ *   node bin/font-license-sweep.ts           # apply
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -179,7 +179,7 @@ const SANS_CJK_FAMILIES = new Set([
  * advance widths, so a document's line and page breaks do not move. The rest
  * have no metric twin; DejaVu is the closest open face with the coverage.
  */
-const LATIN_REPLACEMENTS = {
+const LATIN_REPLACEMENTS: Record<string, string> = {
   Arial: 'Liberation Sans',
   'Arial Black': 'Liberation Sans:bold',
   'Andale Mono': 'Liberation Mono',
@@ -203,7 +203,7 @@ const LATIN_REPLACEMENTS = {
  * stays on DejaVu Sans, which covers it better than Noto Sans does (94% vs
  * 84% of the block).
  */
-const SCRIPT_ROUTES = [
+const SCRIPT_ROUTES: ReadonlyArray<readonly [number, number, string]> = [
   // CJK: one family for ideographs, kana, hangul, bopomofo and the
   // punctuation and fullwidth forms that used to be split off from them.
   [0x2e80, 0x2fdf, 'Noto Sans SC'], // CJK and Kangxi radicals
@@ -241,13 +241,41 @@ const SCRIPT_ROUTES = [
   [0x0780, 0x07bf, 'Noto Sans Thaana'],
 ];
 
-const namesOfSlot = new Map();
-const slotNames = (slot) => {
+type FontInfoRow = [string, number, number, number, number, number, number, number, number];
+type FaceKey = 'reg' | 'ital' | 'bold' | 'bi';
+interface AddedFace {
+  sourceName: string;
+  slot: string;
+  position: number;
+}
+interface AddedFamilyEntry {
+  family: string;
+  faces: Array<AddedFace | null>;
+  row?: number;
+}
+interface PlannedSwap {
+  row: FontInfoRow;
+  idx: number;
+  face: FaceKey;
+  family: string;
+  from: string;
+  fromPos: number;
+  to: [number, number];
+}
+interface BoldAddition {
+  row: FontInfoRow;
+  idx: number;
+  family: string;
+  to: [number, number];
+}
+
+const namesOfSlot = new Map<string, Record<number, string>>();
+const slotNames = (slot: string): Record<number, string> => {
   if (!namesOfSlot.has(slot)) {
     const file = path.join(CATALOG_DIR, slot);
     namesOfSlot.set(slot, fs.existsSync(file) ? readNames(xorPrefix(fs.readFileSync(file))) : {});
   }
-  return namesOfSlot.get(slot);
+  return namesOfSlot.get(slot)!;
 };
 
 // --- license classification, read from each file's own name table ----------
@@ -259,7 +287,7 @@ const OPEN_LICENSE =
 const OPEN_FAMILY =
   /^(AR PL|Takao|Nanum|나눔|Droid|Lohit|Noto|OpenSymbol|ASCW|Symbola|DejaVu|Liberation|Carlito|Caladea|Open Sans|Free(Mono|Sans|Serif)|Kacst|mry_Kacst|Samyak|Rekha|padmaa|padmmaa|Pothana|Vemana|Jamrul|Likhan|Abyssinica|Asana|Ubuntu|Mitra|Ani|Khmer OS|Tibetan Machine|Padauk|WenQuanYi)/i;
 
-function isProprietary(slot) {
+function isProprietary(slot: string): boolean {
   const names = slotNames(slot);
   if (!names[1] && !names[0]) return false;
   const evidence = `${names[0] ?? ''} ${names[13] ?? ''} ${names[14] ?? ''}`;
@@ -270,7 +298,7 @@ function isProprietary(slot) {
 // --- registry parsing ------------------------------------------------------
 
 const source = fs.readFileSync(ALL_FONTS, 'utf8');
-function locate(key) {
+function locate(key: string): { bodyStart: number; bodyEnd: number } {
   const marker = `window["${key}"] = [`;
   const start = source.indexOf(marker);
   if (start < 0) throw new Error(`${key} not found in AllFonts.js`);
@@ -278,9 +306,9 @@ function locate(key) {
   return { bodyStart, bodyEnd: source.indexOf('];', bodyStart) };
 }
 const at = { files: locate('__fonts_files'), infos: locate('__fonts_infos'), ranges: locate('__fonts_ranges') };
-const files = JSON.parse(`[${source.slice(at.files.bodyStart, at.files.bodyEnd)}]`);
-const infos = JSON.parse(`[${source.slice(at.infos.bodyStart, at.infos.bodyEnd).replace(/\n/g, '')}]`);
-const flatRanges = JSON.parse(`[${source.slice(at.ranges.bodyStart, at.ranges.bodyEnd)}]`);
+const files = JSON.parse(`[${source.slice(at.files.bodyStart, at.files.bodyEnd)}]`) as string[];
+const infos = JSON.parse(`[${source.slice(at.infos.bodyStart, at.infos.bodyEnd).replace(/\n/g, '')}]`) as FontInfoRow[];
+const flatRanges = JSON.parse(`[${source.slice(at.ranges.bodyStart, at.ranges.bodyEnd)}]`) as number[];
 const selectionAt = (() => {
   const marker = 'window["g_fonts_selection_bin"] = "';
   const start = source.indexOf(marker) + marker.length;
@@ -289,13 +317,13 @@ const selectionAt = (() => {
 const selectionBase64 = source.slice(selectionAt.start, selectionAt.end);
 
 const proprietary = new Set(files.filter((slot) => fs.existsSync(path.join(CATALOG_DIR, slot)) && isProprietary(slot)));
-const bytesOf = (slot) => fs.statSync(path.join(CATALOG_DIR, slot)).size;
+const bytesOf = (slot: string): number => fs.statSync(path.join(CATALOG_DIR, slot)).size;
 
 // --- plan the face swaps ---------------------------------------------------
 
 /** face name -> index into an __fonts_infos row */
-const FACE_SLOT = { reg: 1, ital: 3, bold: 5, bi: 7 };
-const rowOf = (family) => infos.findIndex((row) => row[0] === family);
+const FACE_SLOT: Record<FaceKey, number> = { reg: 1, ital: 3, bold: 5, bi: 7 };
+const rowOf = (family: string): number => infos.findIndex((row) => row[0] === family);
 
 /** Positions the added faces will occupy, appended after the existing ones. */
 const nextSlot = (() => {
@@ -311,7 +339,7 @@ if (!toAdd.length && !proprietary.size) {
   process.exit(0);
 }
 
-const added = toAdd.map(({ family, faces }) => ({
+const added: AddedFamilyEntry[] = toAdd.map(({ family, faces }) => ({
   family,
   faces: faces.map((sourceName) => (sourceName ? { sourceName, slot: nextSlot(), position: -1 } : null)),
 }));
@@ -321,6 +349,7 @@ const added = toAdd.map(({ family, faces }) => ({
 for (const entry of added) {
   for (const face of entry.faces) if (face) face.position = files.push(face.slot) - 1;
   const [reg, bold] = entry.faces;
+  if (!reg) throw new Error(`missing regular face for ${entry.family}`);
   entry.row = infos.push([entry.family, reg.position, 0, -1, -1, (bold ?? reg).position, 0, -1, -1]) - 1;
   // Some upstream builds ship a bold whose nameID 1 is "<family> Bold" rather
   // than the RIBBI "<family>" + subfamily "Bold" (Noto Sans Georgian Bold is
@@ -338,22 +367,22 @@ for (const entry of added) {
 }
 
 /** Resolve "Liberation Sans" / "DejaVu Sans:bold" to [position, faceIndex]. */
-function replacementFace(spec, face) {
+function replacementFace(spec: string, face: FaceKey): [number, number] {
   const [family, forced] = spec.split(':');
   const row = infos[rowOf(family)];
   if (!row) throw new Error(`replacement family not in catalog: ${family}`);
-  const want = forced ?? face;
-  const slot = row[FACE_SLOT[want]] >= 0 ? FACE_SLOT[want] : FACE_SLOT.reg;
-  return [row[slot], row[slot + 1]];
+  const want = (forced ?? face) as FaceKey;
+  const slot = (row[FACE_SLOT[want]] as number) >= 0 ? FACE_SLOT[want] : FACE_SLOT.reg;
+  return [row[slot] as number, row[slot + 1] as number];
 }
 
-const swaps = [];
+const swaps: PlannedSwap[] = [];
 for (const row of infos) {
   const family = row[0];
-  for (const [face, idx] of Object.entries(FACE_SLOT)) {
-    const pos = row[idx];
+  for (const [face, idx] of Object.entries(FACE_SLOT) as Array<[FaceKey, number]>) {
+    const pos = row[idx] as number;
     if (pos < 0 || !proprietary.has(files[pos])) continue;
-    let target;
+    let target: [number, number];
     if (SERIF_CJK_FAMILIES.has(family)) target = replacementFace('Noto Serif SC', face);
     else if (SANS_CJK_FAMILIES.has(family)) target = replacementFace('Noto Sans SC', face);
     else if (LATIN_REPLACEMENTS[family]) target = replacementFace(LATIN_REPLACEMENTS[family], face);
@@ -368,9 +397,9 @@ for (const row of infos) {
  * regular face; the Noto CJK pair has a drawn bold and it costs nothing to
  * point at it. Only families this sweep is already re-pointing are touched.
  */
-const boldAdditions = [];
+const boldAdditions: BoldAddition[] = [];
 for (const s of swaps) {
-  if (s.face !== 'reg' || s.row[FACE_SLOT.bold] >= 0) continue;
+  if (s.face !== 'reg' || (s.row[FACE_SLOT.bold] as number) >= 0) continue;
   const isSerif = SERIF_CJK_FAMILIES.has(s.family);
   if (!isSerif && !SANS_CJK_FAMILIES.has(s.family)) continue;
   const [position, faceIndex] = replacementFace(isSerif ? 'Noto Serif SC' : 'Noto Sans SC', 'bold');
@@ -379,11 +408,11 @@ for (const s of swaps) {
 
 // --- report ----------------------------------------------------------------
 
-const totalMb = (list) => (list.reduce((sum, f) => sum + bytesOf(f), 0) / 1048576).toFixed(1);
+const totalMb = (list: string[]): string => (list.reduce((sum, f) => sum + bytesOf(f), 0) / 1048576).toFixed(1);
 const addedMb = (
   added
     .flatMap((a) => a.faces)
-    .filter(Boolean)
+    .filter((f): f is AddedFace => Boolean(f))
     .reduce(
       (sum, f) =>
         sum +
@@ -430,14 +459,19 @@ for (const s of [...swaps, ...boldAdditions]) {
  * applied by *splitting* the runs it overlaps rather than overwriting them
  * whole -- otherwise routing Hebrew would drag its neighbours along with it.
  */
-let runs = [];
+interface RangeRun {
+  first: number;
+  last: number;
+  row: number;
+}
+let runs: RangeRun[] = [];
 for (let i = 0; i < flatRanges.length; i += 3) {
   runs.push({ first: flatRanges[i], last: flatRanges[i + 1], row: flatRanges[i + 2] });
 }
 for (const [first, last, family] of SCRIPT_ROUTES) {
   const row = rowOf(family);
   if (row < 0) throw new Error(`route target not in catalog: ${family}`);
-  const next = [];
+  const next: RangeRun[] = [];
   for (const run of runs) {
     if (run.last < first || run.first > last) {
       next.push(run);
@@ -451,7 +485,7 @@ for (const [first, last, family] of SCRIPT_ROUTES) {
 }
 runs.sort((a, b) => a.first - b.first);
 // Merge neighbours that ended up pointing at the same family.
-const merged = [];
+const merged: RangeRun[] = [];
 for (const run of runs) {
   const prev = merged.at(-1);
   if (prev && prev.row === run.row && prev.last + 1 === run.first) prev.last = run.last;
@@ -475,7 +509,7 @@ for (const [position, slot] of files.entries()) {
     );
   }
 }
-function sourceOf(slot) {
+function sourceOf(slot: string): string {
   const face = added.flatMap((a) => a.faces).find((f) => f && f.slot === slot);
   if (!face) throw new Error(`unknown slot ${slot}`);
   return face.sourceName;
@@ -511,7 +545,7 @@ const rendered = {
 // Replace back-to-front so the earlier offsets stay valid: the selection blob
 // sits after the three arrays.
 let out = source.slice(0, selectionAt.start) + encode(selection) + source.slice(selectionAt.end);
-for (const key of ['ranges', 'infos', 'files']) {
+for (const key of ['ranges', 'infos', 'files'] as const) {
   out = out.slice(0, at[key].bodyStart) + rendered[key] + out.slice(at[key].bodyEnd);
 }
 fs.writeFileSync(ALL_FONTS, out);

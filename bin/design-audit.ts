@@ -9,8 +9,8 @@
  * visible side by side. Run it after adding a page or touching a stylesheet:
  *
  *   pnpm run preview                    # or any server for the built site
- *   node bin/design-audit.mjs [baseUrl]
- *   node bin/design-audit.mjs [baseUrl] --all   # every page in every language
+ *   node bin/design-audit.ts [baseUrl]
+ *   node bin/design-audit.ts [baseUrl] --all   # every page in every language
  *
  * The reference scale is in docs/design-system.md. Nothing here fails a build:
  * a number outside the range may be right for that page, and the audit exists
@@ -44,7 +44,8 @@ const UNTRANSLATED = [
   ['/embed-demo.html', 'embed-demo'],
 ];
 
-const localePath = (locale, path) => (locale === 'en' ? path : `${LOCALES[locale].prefix}${path === '/' ? '/' : path}`);
+const localePath = (locale: string, path: string): string =>
+  locale === 'en' ? path : `${LOCALES[locale].prefix}${path === '/' ? '/' : path}`;
 const PAGES = allLocales
   ? [
       ...Object.keys(LOCALES).flatMap((locale) =>
@@ -56,8 +57,9 @@ const PAGES = allLocales
 
 /** Everything measured inside the page, in one pass. */
 function probe() {
-  const cs = (el) => (el ? getComputedStyle(el) : null);
-  const px = (v) => (v && v !== 'normal' ? Math.round(parseFloat(v) * 10) / 10 : null);
+  const cs = (el: Element): CSSStyleDeclaration => getComputedStyle(el);
+  const px = (v: string | null | undefined): number | null =>
+    v && v !== 'normal' ? Math.round(parseFloat(v) * 10) / 10 : null;
   const container =
     document.querySelector('#landing-hero .wrap') ||
     document.querySelector('main.wrap') ||
@@ -67,7 +69,7 @@ function probe() {
     document.body;
 
   // The longest visible paragraph stands in for the reading measure.
-  const para = [...document.querySelectorAll('p, .history-intro, .sub')]
+  const para = ([...document.querySelectorAll('p, .history-intro, .sub')] as HTMLElement[])
     .filter((p) => (p.textContent || '').trim().length > 80 && p.offsetParent)
     .sort((a, b) => (b.textContent || '').length - (a.textContent || '').length)[0];
 
@@ -81,7 +83,7 @@ function probe() {
     latin: 'abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ',
     cjk: '\u6587\u5b57\u6392\u7248\u884c\u9577\u6e2c\u5b9a\u7528\u4f8b\u6a19\u672c\u6c49\u5b57\u5bbd\u5ea6',
   }[script];
-  let chars = null;
+  let chars: number | null = null;
   if (para) {
     const probeEl = document.createElement('span');
     probeEl.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs(para).font}`;
@@ -108,7 +110,7 @@ function probe() {
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 
-const COLS = [
+const COLS: ReadonlyArray<readonly [string, number]> = [
   ['page', 26],
   ['container', 11],
   ['chars/line', 12],

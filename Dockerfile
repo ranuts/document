@@ -30,7 +30,7 @@ ARG BUILD_REVISION
 
 # Build the workspace packages, encode WASM for plain HTTP, then build the app.
 # Do this before build.sh hashes the vendor tree, so sw.js names the served bytes.
-RUN pnpm -r run prepare && node bin/prepare-docker-wasm.mjs public && BUILD_REVISION="$BUILD_REVISION" pnpm run build
+RUN pnpm -r run prepare && node bin/prepare-docker-wasm.ts public && BUILD_REVISION="$BUILD_REVISION" pnpm run build
 
 #FROM nginxinc/nginx-unprivileged:stable-alpine
 #COPY --from=builder /app/dist /usr/share/nginx/html

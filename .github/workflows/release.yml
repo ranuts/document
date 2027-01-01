@@ -29,7 +29,7 @@ jobs:
         run: bash bin/build.sh
 
       - name: Create Single-File HTML
-        run: node bin/bundle_single_html.js
+        run: node bin/bundle_single_html.ts
 
       - name: Create ZIP archive
         run: |

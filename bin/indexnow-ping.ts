@@ -6,8 +6,8 @@
  * and submits all URLs to https://api.indexnow.org/indexnow.
  *
  * Usage:
- *   node bin/indexnow-ping.mjs            # Fetch live sitemap and submit
- *   node bin/indexnow-ping.mjs --dry-run  # Preview payload without sending
+ *   node bin/indexnow-ping.ts            # Fetch live sitemap and submit
+ *   node bin/indexnow-ping.ts --dry-run  # Preview payload without sending
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,10 +20,10 @@ const SITEMAP_URL = `https://${HOST}/sitemap.xml`;
 const DRY_RUN = process.argv.includes('--dry-run');
 const USE_LOCAL = process.argv.includes('--local');
 
-function extractUrls(xml) {
-  const urls = [];
+function extractUrls(xml: string): string[] {
+  const urls: string[] = [];
   const re = /<loc>([^<]+)<\/loc>/g;
-  let match;
+  let match: RegExpExecArray | null;
   while ((match = re.exec(xml)) !== null) {
     const url = match[1].trim();
     if (url.startsWith(`https://${HOST}/`)) {

@@ -7,14 +7,14 @@ const __dirname = path.dirname(__filename);
 const DIST_DIR = path.resolve(__dirname, '../dist');
 const OUTPUT_FILE = path.resolve(DIST_DIR, 'single-file.html');
 
-function getBase64(file) {
+function getBase64(file: string): string {
   const bitmap = fs.readFileSync(file);
   return Buffer.from(bitmap).toString('base64');
 }
 
-function getMimeType(filePath) {
+function getMimeType(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase();
-  const mimes = {
+  const mimes: Record<string, string> = {
     '.js': 'application/javascript',
     '.css': 'text/css',
     '.wasm': 'application/wasm',
@@ -29,7 +29,7 @@ function getMimeType(filePath) {
   return mimes[ext] || 'application/octet-stream';
 }
 
-function walkDir(dir, callback) {
+function walkDir(dir: string, callback: (filePath: string) => void): void {
   fs.readdirSync(dir).forEach((f) => {
     const dirPath = path.join(dir, f);
     const isDirectory = fs.statSync(dirPath).isDirectory();
@@ -43,7 +43,7 @@ function bundle() {
   let html = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
 
   // 1. Collect all files into VFS
-  const vfs = {};
+  const vfs: Record<string, { content: string; mime: string }> = {};
   walkDir(DIST_DIR, (filePath) => {
     const relativePath = path.relative(DIST_DIR, filePath);
     if (relativePath === 'index.html' || relativePath === 'single-file.html' || relativePath === 'sw.js') return;

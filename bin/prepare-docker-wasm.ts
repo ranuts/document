@@ -8,7 +8,7 @@ import { brotliDecompressSync, gzipSync } from 'node:zlib';
 // transport, not the .br suffix. sws.toml must declare gzip for this payload.
 // Run before Vite copies public and build.sh fingerprints the vendor tree.
 const root = process.argv[2];
-if (!root) throw new Error('Usage: node bin/prepare-docker-wasm.mjs <public-directory>');
+if (!root) throw new Error('Usage: node bin/prepare-docker-wasm.ts <public-directory>');
 const path = resolve(root, 'sdkjs/common/wasm/x2t/x2t.wasm.br');
 const wasm = brotliDecompressSync(readFileSync(path));
 const magic = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);

@@ -15,7 +15,7 @@ it('packages the real vendor WASM as gzip without changing the decoded module or
     const target = resolve(root, WASM_PATH);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, source);
-    const result = spawnSync(process.execPath, [resolve(ROOT, 'bin/prepare-docker-wasm.mjs'), root], {
+    const result = spawnSync(process.execPath, [resolve(ROOT, 'bin/prepare-docker-wasm.ts'), root], {
       encoding: 'utf8',
     });
     expect(result.status, result.stderr).toBe(0);
