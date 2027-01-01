@@ -239,7 +239,7 @@ describe('sws.toml (self-hosted Docker)', () => {
     expect(dockerfile).toMatch(/ENV SERVER_CONFIG_FILE=\/sws\.toml/);
     // Re-encode before the build hashes the served vendor tree for sw.js.
     expect(dockerfile).toMatch(
-      /node bin\/prepare-docker-wasm\.mjs public\s*&&\s*BUILD_REVISION="\$BUILD_REVISION" pnpm run build/,
+      /node bin\/prepare-docker-wasm\.ts public\s*&&\s*BUILD_REVISION="\$BUILD_REVISION" pnpm run build/,
     );
   });
 });
