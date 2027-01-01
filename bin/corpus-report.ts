@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Merge the per-worker corpus row files (JSON lines) written by test/e2e/corpus.spec.ts into
 // one JSON + a markdown table (stdout, and $GITHUB_STEP_SUMMARY when set).
-// Usage: node bin/corpus-report.mjs [test-results]
+// Usage: node bin/corpus-report.ts [test-results]
 import { readdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 
@@ -11,9 +11,30 @@ if (parts.length === 0) {
   console.log('corpus-report: no per-worker row files found in ' + dir);
   process.exit(0);
 }
+interface CorpusRow {
+  file: string;
+  open?: unknown;
+  edit?: unknown;
+  save?: unknown;
+  saveEdited?: unknown;
+  content?: unknown;
+  visual?: unknown;
+  exportPdf?: unknown;
+  readonly?: unknown;
+  ascErrors?: unknown[];
+  fatalDialog?: unknown;
+}
+
+interface ExtStats {
+  total: number;
+  bad: number;
+  loads?: number[];
+  saves?: number[];
+}
+
 let total = 0;
 let kept = 0;
-const rows = [];
+const rows: CorpusRow[] = [];
 for (const f of parts) {
   for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
     if (!line.trim()) continue;
@@ -24,7 +45,7 @@ for (const f of parts) {
   }
 }
 rows.sort((a, b) => a.file.localeCompare(b.file));
-const isBad = (r) =>
+const isBad = (r: CorpusRow): boolean =>
   !String(r.open).startsWith('ok') ||
   r.edit === 'fatal' ||
   String(r.save).startsWith('fail') ||
@@ -33,10 +54,10 @@ const isBad = (r) =>
   String(r.visual || '').startsWith('fail') ||
   String(r.exportPdf || '').startsWith('fail') ||
   String(r.readonly || '').startsWith('fail') ||
-  (r.ascErrors && r.ascErrors.length > 0) ||
-  r.fatalDialog;
+  Boolean(r.ascErrors && r.ascErrors.length > 0) ||
+  Boolean(r.fatalDialog);
 const bad = rows.filter(isBad);
-const byExt = {};
+const byExt: Record<string, ExtStats> = {};
 for (const r of rows) {
   const ext = (r.file.split('.').pop() || '').toLowerCase();
   byExt[ext] ??= { total: 0, bad: 0 };
@@ -50,7 +71,7 @@ writeFileSync(
 
 // L4 timing (strategy section 3): open seconds parsed from "ok (load Ns)",
 // save milliseconds from "ok (NNNms, ...)". Reported, not yet thresholded.
-const pct = (arr, p) => {
+const pct = (arr: number[], p: number): number | null => {
   if (!arr.length) return null;
   const sorted = [...arr].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
@@ -65,7 +86,7 @@ for (const r of rows) {
   if (save) byExt[ext].saves.push(Number(save[1]));
 }
 
-const lines = [];
+const lines: string[] = [];
 lines.push(
   `## Corpus matrix: ${rows.length} files ran (${kept} kept of ${total} discovered), ${bad.length} with findings`,
 );
@@ -73,7 +94,7 @@ lines.push('');
 lines.push('| ext | files | findings | open p50/p95 (s) | save p50/p95 (ms) |');
 lines.push('| --- | ---: | ---: | ---: | ---: |');
 for (const [ext, v] of Object.entries(byExt).sort()) {
-  const fmt = (arr) => (arr && arr.length ? `${pct(arr, 50)} / ${pct(arr, 95)}` : '-');
+  const fmt = (arr?: number[]) => (arr && arr.length ? `${pct(arr, 50)} / ${pct(arr, 95)}` : '-');
   lines.push(`| ${ext} | ${v.total} | ${v.bad} | ${fmt(v.loads)} | ${fmt(v.saves)} |`);
 }
 if (bad.length) {
@@ -83,7 +104,7 @@ if (bad.length) {
   );
   lines.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const r of bad) {
-    const esc = (v) =>
+    const esc = (v: unknown) =>
       String(v ?? '')
         .replace(/\|/g, '\\|')
         .slice(0, 120);

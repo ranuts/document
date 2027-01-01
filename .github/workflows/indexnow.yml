@@ -30,4 +30,4 @@ jobs:
 
       - name: Submit sitemap URLs to IndexNow
         continue-on-error: true
-        run: node bin/indexnow-ping.mjs
+        run: node bin/indexnow-ping.ts

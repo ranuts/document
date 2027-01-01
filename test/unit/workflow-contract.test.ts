@@ -302,11 +302,11 @@ describe('.github/workflows/prod-smoke.yml', () => {
   const src = readFileSync(resolve(WORKFLOW_DIR, 'prod-smoke.yml'), 'utf8');
   it('waits for the exact checkout revision through the executable identity gate and never smokes stale bytes', () => {
     const job = parseJobs(src)[0];
-    expect(src).toContain('node bin/wait-for-deploy.mjs "$PROD_URL" "$GITHUB_SHA"');
+    expect(src).toContain('node bin/wait-for-deploy.ts "$PROD_URL" "$GITHUB_SHA"');
     expect(src).not.toMatch(/assets\/editor-|::warning::production/);
-    expect(job.body.indexOf('bin/wait-for-deploy.mjs')).toBeLessThan(job.body.indexOf('name: Smoke production'));
+    expect(job.body.indexOf('bin/wait-for-deploy.ts')).toBeLessThan(job.body.indexOf('name: Smoke production'));
     expect(src).toContain("if: github.event_name == 'push'");
-    expect(readFileSync(resolve(ROOT, 'bin/build.sh'), 'utf8')).toContain('node bin/build-identity.mjs "$DIST_DIR"');
+    expect(readFileSync(resolve(ROOT, 'bin/build.sh'), 'utf8')).toContain('node bin/build-identity.ts "$DIST_DIR"');
     expect(readFileSync(resolve(ROOT, 'Dockerfile'), 'utf8')).toContain('ARG BUILD_REVISION');
     expect(readFileSync(resolve(ROOT, '.github/workflows/docker.yml'), 'utf8')).toContain(
       'BUILD_REVISION=${{ github.sha }}',
@@ -533,9 +533,9 @@ describe('.github/workflows/nightly-corpus.yml', () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts['lint:ts']).toBe('node bin/archive-quality.mjs lint && pnpm run tsc');
+    expect(pkg.scripts['lint:ts']).toBe('node bin/archive-quality.ts lint && pnpm run tsc');
     expect(pkg.scripts.tsc).toBe("pnpm --recursive --filter '@ranuts/*' build && tsc --noEmit");
-    const archiveGate = readFileSync(resolve(ROOT, 'bin/archive-quality.mjs'), 'utf8');
+    const archiveGate = readFileSync(resolve(ROOT, 'bin/archive-quality.ts'), 'utf8');
     expect(archiveGate).toContain("'oxlint'");
     expect(archiveGate).toContain("'--deny-warnings'");
     expect(archiveGate).toContain('verifyArchive(root, manifest)');

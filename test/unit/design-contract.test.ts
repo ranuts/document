@@ -12,7 +12,7 @@ import { generate } from '../../bin/build-pages.ts';
  * a standalone thing. Neither is visible until the pages are seen side by side,
  * which is why they are pinned here rather than left to review.
  *
- * The reference is docs/design-system.md; `node bin/design-audit.mjs` prints
+ * The reference is docs/design-system.md; `node bin/design-audit.ts` prints
  * the rendered numbers.
  */
 const ROOT = resolve(__dirname, '../..');
@@ -190,7 +190,7 @@ describe('page chrome', () => {
  * characters they actually run at.
  */
 describe('design audit coverage', () => {
-  const src = readFileSync(resolve(__dirname, '../../bin/design-audit.mjs'), 'utf8');
+  const src = readFileSync(resolve(__dirname, '../../bin/design-audit.ts'), 'utf8');
 
   it('derives its page list from the locale table, so a new language is audited on arrival', () => {
     expect(src).toMatch(/import \{ LOCALES \} from '\.\/build-pages\.ts'/);

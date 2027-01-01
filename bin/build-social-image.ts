@@ -1,6 +1,6 @@
 /** Render the product sharing artwork without a runtime dependency.
  * npm install --prefix <tools-dir> --no-audit --no-fund @resvg/resvg-js@2.6.2
- * node bin/build-social-image.mjs <tools-dir>/package.json
+ * node bin/build-social-image.ts <tools-dir>/package.json
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,14 +8,18 @@ import { resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('Pass the package.json path of an installation of @resvg/resvg-js.');
 const { Resvg } = createRequire(resolve(process.argv[2]))('@resvg/resvg-js');
-const brand = readFileSync(new URL('../public/icons/document-light.svg', import.meta.url), 'utf8').match(
+const brandMatch = readFileSync(new URL('../public/icons/document-light.svg', import.meta.url), 'utf8').match(
   /<g fill="#171717">([\s\S]*?)<\/g>/,
-)[1];
+);
+if (!brandMatch) throw new Error('Brand mark group not found in public/icons/document-light.svg');
+const brand = brandMatch[1];
 
-for (const [name, width, height] of [
+const VARIANTS: ReadonlyArray<readonly [string, number, number]> = [
   ['document-editor-v1', 1200, 630],
   ['document-editor-github-v1', 1280, 640],
-]) {
+];
+
+for (const [name, width, height] of VARIANTS) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <title>Online Document Editor</title>
   <desc>Open-source document editing in your browser. Word, Excel, PowerPoint and PDF. Local editing, no signup, optional AI (Experimental Beta), WebMCP and PWA.</desc>

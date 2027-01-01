@@ -35,7 +35,7 @@ for (const fixture of fixtures) {
     createHash('sha256').update(data).digest('hex') !== fixture.sha256
   )
     throw new Error(`Public fixture verification failed: ${fixture.path}`);
-  const name = fixture.path.split('/').at(-1);
+  const name = fixture.path.split('/').at(-1)!;
   await writeFile(new URL(name, destination), data);
   console.log(`Verified public fixture: ${name}`);
 }

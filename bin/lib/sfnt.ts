@@ -3,7 +3,7 @@
  * directory, the name table, and the OS/2 + head + post fields the vendor's
  * font matcher indexes.
  *
- * Shared by bin/font-license-sweep.mjs and the font unit tests so both read a
+ * Shared by bin/font-license-sweep.ts and the font unit tests so both read a
  * face the same way the engine does -- in particular the name the engine
  * matches on, which is the Windows English one when a file has several.
  */

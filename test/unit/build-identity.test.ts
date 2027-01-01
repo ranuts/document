@@ -22,7 +22,7 @@ it('records the actual served tree, including vendor, SW and static-only changes
   const root = await mkdtemp(join(tmpdir(), 'build-identity-'));
   try {
     const generate = async (dir: string) => {
-      const result = await run('build-identity.mjs', [dir], { BUILD_REVISION: revision });
+      const result = await run('build-identity.ts', [dir], { BUILD_REVISION: revision });
       expect(result.code, result.output).toBe(0);
       return JSON.parse(await readFile(join(dir, 'build-identity.json'), 'utf8'));
     };
@@ -81,18 +81,18 @@ it('polls the actual HTTP marker with a unique cache bypass and fails stale, abs
   const port = (server.address() as import('node:net').AddressInfo).port;
   try {
     const url = `http://127.0.0.1:${port}/`;
-    const good = await run('wait-for-deploy.mjs', [url, revision, '600', '10']);
+    const good = await run('wait-for-deploy.ts', [url, revision, '600', '10']);
     expect(good.code, good.output).toBe(0);
     expect(polls).toBeGreaterThan(1);
     expect(urls.every((url) => url.startsWith('/build-identity.json?deploy='))).toBe(true);
     expect(new Set(urls).size).toBe(urls.length);
     expect(headers.every((header) => /no-cache|no-store/.test(header))).toBe(true);
     for (mode of ['stale', 'missing', 'malformed', 'unsupported', 'digestless', 'error', 'hang']) {
-      const bad = await run('wait-for-deploy.mjs', [url, revision, '160', '10']);
+      const bad = await run('wait-for-deploy.ts', [url, revision, '160', '10']);
       expect(bad.code, mode + bad.output).toBe(1);
       expect(bad.output).toMatch(/deploy.*(failed|timed out)|deployment.*(failed|timed out)/i);
     }
-    expect((await run('wait-for-deploy.mjs', [url, '', '100', '10'])).code).toBe(1);
+    expect((await run('wait-for-deploy.ts', [url, '', '100', '10'])).code).toBe(1);
   } finally {
     for (const socket of sockets) socket.destroy();
     await new Promise<void>((done) => server.close(() => done()));
@@ -132,12 +132,12 @@ it('uses actual checkout HEAD over a synthetic GitHub event SHA and identifies m
     await mkdir(output);
     await writeFile(join(output, 'index.html'), 'built');
     const env = { BUILD_REVISION: '', GITHUB_SHA: 'b'.repeat(40), CF_PAGES_COMMIT_SHA: '' };
-    const local = await run('build-identity.mjs', [output], env);
+    const local = await run('build-identity.ts', [output], env);
     expect(local.code, local.output).toBe(0);
     const identity = JSON.parse(await readFile(join(output, 'build-identity.json'), 'utf8'));
     expect(identity.revision).toBe(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
-    const script = join(root, 'build-identity.mjs');
-    await copyFile(resolve('bin/build-identity.mjs'), script);
+    const script = join(root, 'build-identity.ts');
+    await copyFile(resolve('bin/build-identity.ts'), script);
     const archive = await run(script, [output], env);
     expect(archive.code, archive.output).toBe(0);
     expect(JSON.parse(await readFile(join(output, 'build-identity.json'), 'utf8')).revision).toBe(

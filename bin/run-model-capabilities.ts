@@ -1,12 +1,60 @@
 /** Import in an isolated localhost Vite browser page; only public test text. */
 import { WebLLMProvider } from '../packages/agent-core/src/llm/webllm.ts';
 import { WRITING_SYSTEM_PROMPT, buildWritingMessages } from '../packages/agent-core/src/llm/writing-task.ts';
+import type { WritingRequest } from '../packages/agent-core/src/llm/writing-task.ts';
 
-export async function runModelCapabilities(models, cases, checkpoint, onState = () => {}, afterCases) {
-  const { deleteModelAllInfoInCache } = await import('@mlc-ai/web-llm');
-  const adapter = await navigator.gpu?.requestAdapter();
+interface CapabilityCase {
+  id: string;
+  locale: string;
+  request: WritingRequest;
+}
+
+interface CapabilityResult {
+  id: string;
+  locale: string;
+  repetition: number;
+  request: WritingRequest;
+  output?: string;
+  firstMs?: number;
+  totalMs?: number;
+  stopReason?: string;
+  thinkingMarkup?: boolean;
+  literalsPreserved?: boolean;
+  error?: string;
+}
+
+interface CapabilityRecord {
+  model: string;
+  startedAt: string;
+  finishedAt?: string;
+  browser: string;
+  gpu: { vendor: string; architecture: string } | null;
+  parameters: { temperature: number; top_p: number; max_tokens: number; enable_thinking: boolean };
+  prompt: string;
+  status: string;
+  loadMs?: number;
+  error?: string;
+  lastProgress?: unknown;
+  results: CapabilityResult[];
+}
+
+export async function runModelCapabilities(
+  models: string[],
+  cases: CapabilityCase[],
+  checkpoint: (record: CapabilityRecord) => Promise<void> | void,
+  onState: (state: Record<string, unknown>) => void = () => {},
+  afterCases?: (provider: WebLLMProvider) => Promise<void> | void,
+): Promise<void> {
+  const webllmModule = '@mlc-ai/web-llm';
+  const { deleteModelAllInfoInCache } = (await import(webllmModule)) as {
+    deleteModelAllInfoInCache(modelId: string): Promise<void>;
+  };
+  const nav = navigator as Navigator & {
+    gpu?: { requestAdapter(): Promise<{ info?: { vendor: string; architecture: string } } | null> };
+  };
+  const adapter = await nav.gpu?.requestAdapter();
   for (const model of models) {
-    const record = {
+    const record: CapabilityRecord = {
       model,
       startedAt: new Date().toISOString(),
       browser: navigator.userAgent,
@@ -16,7 +64,7 @@ export async function runModelCapabilities(models, cases, checkpoint, onState = 
       status: 'loading',
       results: [],
     };
-    let lastProgress;
+    let lastProgress: unknown;
     const provider = new WebLLMProvider({
       model,
       chatOnly: true,
@@ -36,9 +84,14 @@ export async function runModelCapabilities(models, cases, checkpoint, onState = 
       for (let repetition = 1; repetition <= 3; repetition++) {
         for (const testCase of cases) {
           const started = performance.now();
-          let firstMs;
+          let firstMs: number | undefined;
           const signal = AbortSignal.timeout(120000);
-          const result = { id: testCase.id, locale: testCase.locale, repetition, request: testCase.request };
+          const result: CapabilityResult = {
+            id: testCase.id,
+            locale: testCase.locale,
+            repetition,
+            request: testCase.request,
+          };
           try {
             const response = await provider.chatStream(
               buildWritingMessages(testCase.request),

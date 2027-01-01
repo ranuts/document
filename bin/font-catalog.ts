@@ -6,9 +6,9 @@
  * is symmetric (encode and decode are the same operation).
  *
  * Usage:
- *   node bin/font-catalog.mjs encode <font.ttf> <public/fonts/NNN>
- *   node bin/font-catalog.mjs decode <public/fonts/NNN> <font.ttf>
- *   node bin/font-catalog.mjs verify <public/fonts/NNN>
+ *   node bin/font-catalog.ts encode <font.ttf> <public/fonts/NNN>
+ *   node bin/font-catalog.ts decode <public/fonts/NNN> <font.ttf>
+ *   node bin/font-catalog.ts verify <public/fonts/NNN>
  *
  * After encoding, register the file in public/sdkjs/common/AllFonts.js:
  * append its name to __fonts_files and add one row per font-name alias to
@@ -22,7 +22,7 @@ const OBFUSCATED_PREFIX_LENGTH = 32;
 // sfnt magics: TrueType (00 01 00 00), OpenType/CFF ("OTTO"), legacy Mac ("true")
 const VALID_MAGICS = ['00010000', '4f54544f', '74727565'];
 
-function transform(buffer) {
+function transform(buffer: Buffer): Buffer {
   const out = Buffer.from(buffer);
   const n = Math.min(OBFUSCATED_PREFIX_LENGTH, out.length);
   for (let i = 0; i < n; i++) {
@@ -31,11 +31,11 @@ function transform(buffer) {
   return out;
 }
 
-function magicOf(buffer) {
+function magicOf(buffer: Buffer): string {
   return buffer.subarray(0, 4).toString('hex');
 }
 
-function fail(message) {
+function fail(message: string): never {
   console.error(message);
   process.exit(1);
 }
@@ -43,7 +43,7 @@ function fail(message) {
 const [command, input, output] = process.argv.slice(2);
 
 if (!command || !input || (command !== 'verify' && !output)) {
-  fail('Usage: font-catalog.mjs <encode|decode|verify> <input> [output]');
+  fail('Usage: font-catalog.ts <encode|decode|verify> <input> [output]');
 }
 
 const bytes = readFileSync(input);

@@ -148,7 +148,7 @@ types/
 styles/
   base.css              # 全局样式（含 embed-mode 布局）
 public/               # v9 vendor（sdkjs / web-apps / x2t.wasm.gz / XOR 字体目录）+ 落地页、demo、SW
-bin/                  # build.sh、test-e2e-docker.sh、font-catalog.mjs、bundle_single_html.js、build-pages.ts（markdown→/help /changelog；由 vite 插件 `generated-pages` 在 build/dev 时渲染进 public/，产物不入库。它只是装配入口，各部分在 `bin/pages/`：constants / locales / ui / pages / entities / markdown / chrome / render-home / render-page；公开导出面仍从入口 re-export，调用方不用改）、sitemap-lastmod.mjs（改完落地页/内容后跑一次，按 git 提交日期刷新 sitemap 的 lastmod，`--check` 可校验）、font-thumbnails.mjs（字体下拉的缩略图精灵图，改完目录必跑，见下）、x2t-memory-report.mjs（只读：打印 x2t 向浏览器要多少内存，以及静态/BSS 下界——vendor 升级后跑一次，判断 `initial` 是否仍然动不了）
+bin/                  # build.sh、test-e2e-docker.sh、font-catalog.ts、bundle_single_html.ts、build-pages.ts（markdown→/help /changelog；由 vite 插件 `generated-pages` 在 build/dev 时渲染进 public/，产物不入库。它只是装配入口，各部分在 `bin/pages/`：constants / locales / ui / pages / entities / markdown / chrome / render-home / render-page；公开导出面仍从入口 re-export，调用方不用改）、sitemap-lastmod.ts（改完落地页/内容后跑一次，按 git 提交日期刷新 sitemap 的 lastmod，`--check` 可校验）、font-thumbnails.ts（字体下拉的缩略图精灵图，改完目录必跑，见下）、x2t-memory-report.ts（只读：打印 x2t 向浏览器要多少内存，以及静态/BSS 下界——vendor 升级后跑一次，判断 `initial` 是否仍然动不了）
 content/              # 生成页面的 markdown 源（content/<locale>/*.md，frontmatter title/description）
 docs/                 # embed-api / fonts 文档、explorations/（每次改动的记录）、superpowers/plans/
 index.ts              # 编辑器入口（初始化事件、UI、PWA），挂在 editor.html
@@ -273,7 +273,7 @@ test/setup/vitest.ts          # 全局 mock：matchMedia、URL.createObjectURL�
   `CORPUS_FILTER=<包含正则>` / `CORPUS_EXCLUDE=<排除正则>` /
   `CORPUS_LIMIT=<上限，截断会打印>` / `CORPUS_VISUAL=1`（L3：原始 vs 存回再
   打开的渲染逐像素比对）；每条用例结束即追加一行到
-  `test-results/corpus-rows-<worker>.jsonl`，`node bin/corpus-report.mjs [dir]`
+  `test-results/corpus-rows-<worker>.jsonl`，`node bin/corpus-report.ts [dir]`
   合并出 JSON + markdown 表（含 L2 内容、L3 视觉、open/save p50/p95）；**CI 每周日**
   由 `.github/workflows/nightly-corpus.yml`
   拉 Apache POI test-data 公开语料跑同一套（红=信号非门禁，可
@@ -669,7 +669,7 @@ docs/explorations/2026-08-19-ci-e2e-sharding.md。
    **正文行宽 45–75 字符**（用 `max-width: 60–72ch` 限制段落，不是限制容器）、
    **内容页有顶栏 + 页脚，应用页有顶栏无页脚**（`/history`、`/embed-demo` 属后者）、
    **顶栏页脚只有一份样式**（`landing.css`，页面复用其类名而不是抄数值）。取值与业界依据见
-   [docs/design-system.md](docs/design-system.md)，`node bin/design-audit.mjs <baseUrl>`
+   [docs/design-system.md](docs/design-system.md)，`node bin/design-audit.ts <baseUrl>`
    渲染所有页面打印这些数字，`test/unit/design-contract.test.ts` 把宽度与顶栏钉死。
 5. **用例固化制度（2026-08-15 起）**：每个缺陷修复与新功能必须附带
    对应的自动化用例（E2E 优先），否则不算完成；回归类用例优先使用
@@ -940,7 +940,7 @@ v7 代码分支（OO_VARIANT、页面级 x2t 打开转换、empty_bin 模板、v
   vendor 升级后手动重跑 `brotli -q 11 -c x2t.wasm > x2t.wasm.br`，`vendor-contract`
   的尺寸门会提醒）。Pages 与 Vite 声明 `Content-Encoding: br`（`public/_headers` /
   `vite.config.ts` 的 `precompressedAssets` 中间件）。Docker 在构建容器中运行
-  `bin/prepare-docker-wasm.mjs public`，把同一 URL 的文件转换为 gzip，`sws.toml`
+  `bin/prepare-docker-wasm.ts public`，把同一 URL 的文件转换为 gzip，`sws.toml`
   对应声明 `Content-Encoding: gzip`：Chrome 不解码普通 HTTP 非 localhost 来源的
   Brotli（#267）。转换必须在 `pnpm run build` 前做，使 SW 指纹对应实际投递的字节；
   不改仓库里的 Brotli 文件或 Pages/Vite 的响应头。**浏览器在网络层
@@ -1013,7 +1013,7 @@ v7 代码分支（OO_VARIANT、页面级 x2t 打开转换、empty_bin 模板、v
   铺到 ~267 MB（2501 个不可变 i32 global，最高地址 267.3 MB），声明的 4533 页与下界
   4277 页之间只有 16 MB 余量；降到 64 MB 会在实例化时
   `RuntimeError: memory access out of bounds`，读文件之前就死。数字用
-  `node bin/x2t-memory-report.mjs` 现场量，别抄本文。`maximum` 也别调小：它是
+  `node bin/x2t-memory-report.ts` 现场量，别抄本文。`maximum` 也别调小：它是
   硬上限（`_emscripten_resize_heap` 直接 `return false`），砍它等于砍大文档的能力，而
   glue 的 `getHeapMax()` 又硬编码 2 GB。要降低这个要求只能换一个 `INITIAL_MEMORY` 更小
   的 x2t 构建。详见 docs/explorations/2026-08-20-x2t-wasm-oom-misclassified.md。
@@ -1054,11 +1054,11 @@ v7 代码分支（OO_VARIANT、页面级 x2t 打开转换、empty_bin 模板、v
   `lib/onlyoffice-editor.ts` 的 `getSdkEditorApi`；E2E "runtime readonly
   toggle" 守护）。别改回 view 模式挂载——那是单向门。
 - **字体**：`public/fonts/{index}` 是 XOR 混淆的 catalog 线格式（裸 TTF
-  放进去无效），编解码用 `bin/font-catalog.mjs`，体系说明见 docs/fonts.md；
+  放进去无效），编解码用 `bin/font-catalog.ts`，体系说明见 docs/fonts.md；
   x2t 转 PDF 的字体注入见 `packages/converter` 的 `PDF_FONT_MANIFEST`。
   **catalog 已全部是可再分发的字体（2026-08-22）**：vendor 原本带着 79 个专有字体
   （171 MB，华文 / 方正 / 中易 / 长城 / Stone 的中文字体 + 微软 Core Fonts +
-  Monotype 的 Arial / Times / Courier），已由 `bin/font-license-sweep.mjs` 换成
+  Monotype 的 Arial / Times / Courier），已由 `bin/font-license-sweep.ts` 换成
   开源字体——**换的是注册表不是字节**：专有 family 的 `__fonts_infos` 行改指到替代
   字体已经占着的位置上，文件不改名、不复制。`public/fonts/` 327 MB → 184 MB，
   文档里写着"宋体" / "Arial" 照常解析。改这块前先读
@@ -1086,7 +1086,7 @@ v7 代码分支（OO_VARIANT、页面级 x2t 打开转换、empty_bin 模板、v
      `RangeError: Invalid typed array length` —— 滑到底直接抛，之后每次滚动再抛一次，
      文档没法编辑了。上游不会踩是因为 `allfontsgen` 一次性写出 AllFonts.js 和精灵图
      （对照一个官方部署：144 families / 144 瓦片），我们是手改目录的。
-     改完目录跑 `node bin/font-thumbnails.mjs`（幂等，只补缺的；`--check` 只报不写）——它同时
+     改完目录跑 `node bin/font-thumbnails.ts`（幂等，只补缺的；`--check` 只报不写）——它同时
      **从掩码重建 `.png` 孪生文件**（只有 ONLYOFFICE 桌面壳读它，浏览器永远走不到，但一张图两种
      编码不由同一处生成就会走散），
      `font-catalog-licensing.test.ts` 钉住"每张精灵图的瓦片数 ≥ family 数"且
