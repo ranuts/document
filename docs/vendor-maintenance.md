@@ -24,7 +24,7 @@ To avoid relying on opaque third-party offline bundles or slow upstream merge cy
    - Tag with the `ranuts-v*` format (e.g., `ranuts-v9.3.0.133-2`) and push; CI automatically publishes a GitHub Release with checksums.
    - Open an upstream PR for general fixes when appropriate, without blocking our own release.
 3. **Sync artifacts back into `ranuts/document`**
-   - Run the whitelist-protected sync script (downloads the release tarballs, verifies `SHA256SUMS.txt` before extracting, preserves every `NOTICE`-documented local file, blocks uncompressed `x2t.wasm` / source maps / help trees, and re-runs `bin/locale-fill.mjs` when `web-apps` changes):
+   - Run the whitelist-protected sync script (downloads the release tarballs, verifies `SHA256SUMS.txt` before extracting, preserves every `NOTICE`-documented local file, blocks uncompressed `x2t.wasm` / source maps / help trees, and re-runs `bin/locale-fill.ts` when `web-apps` changes):
      ```bash
      pnpm run sync:vendor -- --tag ranuts-v9.3.0.133-2 --dry-run
      pnpm run sync:vendor -- --tag ranuts-v9.3.0.133-2

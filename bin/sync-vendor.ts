@@ -9,8 +9,8 @@
  * and blocking unwanted artifacts (uncompressed x2t.wasm, source maps, help).
  *
  * Usage:
- *   node bin/sync-vendor.mjs [--component sdkjs|web-apps|all] [--tag ranuts-v9.3.0.133-2] [--dry-run]
- *   node bin/sync-vendor.mjs --component sdkjs --from-dir /path/to/extracted/sdkjs [--dry-run]
+ *   node bin/sync-vendor.ts [--component sdkjs|web-apps|all] [--tag ranuts-v9.3.0.133-2] [--dry-run]
+ *   node bin/sync-vendor.ts --component sdkjs --from-dir /path/to/extracted/sdkjs [--dry-run]
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -28,11 +28,47 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+export type VendorComponent = 'sdkjs' | 'web-apps';
+
+export type VendorFileDisposition = 'sync' | 'protected' | 'blocked';
+
+export interface VendorComponentConfig {
+  readonly repo: string;
+  readonly asset: string;
+  readonly topDir: string;
+  readonly targetRel: string;
+}
+
+export interface SyncVendorOptions {
+  component: VendorComponent;
+  sourceDir: string;
+  targetDir: string;
+  dryRun?: boolean;
+}
+
+export interface SyncVendorResult {
+  component: VendorComponent;
+  dryRun: boolean;
+  totalScanned: number;
+  written: string[];
+  unchanged: string[];
+  protectedFiles: string[];
+  blockedFiles: string[];
+}
+
+export interface SyncVendorCliOptions {
+  component: VendorComponent | 'all';
+  tag: string;
+  fromDir: string | null;
+  dryRun: boolean;
+  skipPost: boolean;
+}
+
 const ROOT = resolve(import.meta.dirname, '..');
 
 export const DEFAULT_VENDOR_TAG = 'ranuts-v9.3.0.133-2';
 
-export const VENDOR_COMPONENTS = Object.freeze({
+export const VENDOR_COMPONENTS: Readonly<Record<VendorComponent, VendorComponentConfig>> = Object.freeze({
   sdkjs: Object.freeze({
     repo: 'ranuts/sdkjs',
     asset: 'sdkjs-offline.tar.gz',
@@ -52,7 +88,7 @@ export const VENDOR_COMPONENTS = Object.freeze({
  * test/unit/vendor-contract.test.ts. These must never be overwritten by a
  * vendor tarball sync.
  */
-export const PROTECTED_VENDOR_PATHS = Object.freeze({
+export const PROTECTED_VENDOR_PATHS: Readonly<Record<VendorComponent, readonly (string | RegExp)[]>> = Object.freeze({
   sdkjs: Object.freeze([
     'common/wasm/x2t/x2t_helper.js',
     'common/wasm/x2t/x2t.worker.js',
@@ -68,23 +104,23 @@ export const PROTECTED_VENDOR_PATHS = Object.freeze({
  * Artifacts that must never be copied into public/ even if present in a
  * tarball (uncompressed 42 MB x2t.wasm, source maps, trimmed help trees).
  */
-export const BLOCKED_VENDOR_PATHS = Object.freeze({
+export const BLOCKED_VENDOR_PATHS: Readonly<Record<VendorComponent, readonly (string | RegExp)[]>> = Object.freeze({
   sdkjs: Object.freeze(['common/wasm/x2t/x2t.wasm', /\.map$/]),
   'web-apps': Object.freeze([/^apps\/[^/]+\/main\/resources\/help(?:\/|$)/, /\.map$/]),
 });
 
-function matchesAny(relPath, rules) {
+function matchesAny(relPath: string, rules: readonly (string | RegExp)[]): boolean {
   for (const rule of rules) {
     if (typeof rule === 'string' ? relPath === rule : rule.test(relPath)) return true;
   }
   return false;
 }
 
-export function normalizeRelPath(relPath) {
+export function normalizeRelPath(relPath: string): string {
   return relPath.replaceAll('\\', '/').replace(/^\/+/, '');
 }
 
-export function classifyVendorFile(component, relPath) {
+export function classifyVendorFile(component: VendorComponent, relPath: string): VendorFileDisposition {
   const normalized = normalizeRelPath(relPath);
   const protectedRules = PROTECTED_VENDOR_PATHS[component];
   const blockedRules = BLOCKED_VENDOR_PATHS[component];
@@ -96,8 +132,8 @@ export function classifyVendorFile(component, relPath) {
   return 'sync';
 }
 
-export function parseSha256Sums(text) {
-  const sums = new Map();
+export function parseSha256Sums(text: string): Map<string, string> {
+  const sums = new Map<string, string>();
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
@@ -108,11 +144,11 @@ export function parseSha256Sums(text) {
   return sums;
 }
 
-export function sha256File(filePath) {
+export function sha256File(filePath: string): string {
   return createHash('sha256').update(readFileSync(filePath)).digest('hex');
 }
 
-export function verifyFileSha256(filePath, expectedHash) {
+export function verifyFileSha256(filePath: string, expectedHash: string): string {
   const actual = sha256File(filePath);
   const expected = expectedHash.toLowerCase();
   if (actual !== expected) {
@@ -121,7 +157,7 @@ export function verifyFileSha256(filePath, expectedHash) {
   return actual;
 }
 
-function walkFiles(baseDir, currentDir = baseDir, acc = []) {
+function walkFiles(baseDir: string, currentDir: string = baseDir, acc: string[] = []): string[] {
   for (const entry of readdirSync(currentDir, { withFileTypes: true })) {
     const fullPath = join(currentDir, entry.name);
     if (entry.isDirectory()) {
@@ -134,15 +170,20 @@ function walkFiles(baseDir, currentDir = baseDir, acc = []) {
   return acc;
 }
 
-export function syncVendorTree({ component, sourceDir, targetDir, dryRun = false }) {
+export function syncVendorTree({
+  component,
+  sourceDir,
+  targetDir,
+  dryRun = false,
+}: SyncVendorOptions): SyncVendorResult {
   if (!existsSync(sourceDir)) {
     throw new Error(`Source directory does not exist: ${sourceDir}`);
   }
   const files = walkFiles(sourceDir).sort();
-  const written = [];
-  const unchanged = [];
-  const protectedFiles = [];
-  const blockedFiles = [];
+  const written: string[] = [];
+  const unchanged: string[] = [];
+  const protectedFiles: string[] = [];
+  const blockedFiles: string[] = [];
 
   for (const rel of files) {
     const disposition = classifyVendorFile(component, rel);
@@ -178,8 +219,8 @@ export function syncVendorTree({ component, sourceDir, targetDir, dryRun = false
   };
 }
 
-export function parseArgs(argv) {
-  const opts = {
+export function parseArgs(argv: string[]): SyncVendorCliOptions {
+  const opts: SyncVendorCliOptions = {
     component: 'all',
     tag: DEFAULT_VENDOR_TAG,
     fromDir: null,
@@ -193,7 +234,7 @@ export function parseArgs(argv) {
     } else if (arg === '--skip-post') {
       opts.skipPost = true;
     } else if (arg === '--component' && argv[i + 1]) {
-      opts.component = argv[++i];
+      opts.component = argv[++i] as VendorComponent | 'all';
     } else if (arg === '--tag' && argv[i + 1]) {
       opts.tag = argv[++i];
     } else if (arg === '--from-dir' && argv[i + 1]) {
@@ -201,7 +242,7 @@ export function parseArgs(argv) {
     } else if (arg === '--help' || arg === '-h') {
       console.log(
         [
-          'Usage: node bin/sync-vendor.mjs [options]',
+          'Usage: node bin/sync-vendor.ts [options]',
           '',
           'Options:',
           '  --component <sdkjs|web-apps|all>  Component to sync (default: all)',
@@ -225,7 +266,7 @@ export function parseArgs(argv) {
   return opts;
 }
 
-async function downloadToFile(url, destPath) {
+async function downloadToFile(url: string, destPath: string): Promise<void> {
   const response = await fetch(url, { redirect: 'follow' });
   if (!response.ok) {
     throw new Error(`Download failed (${response.status} ${response.statusText}): ${url}`);
@@ -234,7 +275,11 @@ async function downloadToFile(url, destPath) {
   writeFileSync(destPath, bytes);
 }
 
-async function syncComponentFromRelease(component, tag, dryRun) {
+async function syncComponentFromRelease(
+  component: VendorComponent,
+  tag: string,
+  dryRun: boolean,
+): Promise<SyncVendorResult> {
   const cfg = VENDOR_COMPONENTS[component];
   const baseUrl = `https://github.com/${cfg.repo}/releases/download/${encodeURIComponent(tag)}`;
   const workDir = mkdtempSync(join(tmpdir(), `ranuts-sync-${component}-`));
@@ -268,10 +313,10 @@ async function syncComponentFromRelease(component, tag, dryRun) {
   }
 }
 
-async function main() {
+async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
-  const components = opts.component === 'all' ? ['sdkjs', 'web-apps'] : [opts.component];
-  const results = [];
+  const components: VendorComponent[] = opts.component === 'all' ? ['sdkjs', 'web-apps'] : [opts.component];
+  const results: SyncVendorResult[] = [];
 
   for (const component of components) {
     const cfg = VENDOR_COMPONENTS[component];
@@ -294,8 +339,8 @@ async function main() {
 
   const webAppsResult = results.find((r) => r.component === 'web-apps');
   if (!opts.dryRun && !opts.skipPost && webAppsResult && webAppsResult.written.length > 0) {
-    console.log('[sync-vendor] Running bin/locale-fill.mjs to preserve filled web-apps locale keys...');
-    execFileSync(process.execPath, [resolve(ROOT, 'bin/locale-fill.mjs')], { cwd: ROOT, stdio: 'inherit' });
+    console.log('[sync-vendor] Running bin/locale-fill.ts to preserve filled web-apps locale keys...');
+    execFileSync(process.execPath, [resolve(ROOT, 'bin/locale-fill.ts')], { cwd: ROOT, stdio: 'inherit' });
   }
 
   if (!opts.dryRun) {

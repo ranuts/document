@@ -13,8 +13,8 @@
  * than none -- it is wrong text presented as authoritative. The output is
  * gitignored and produced by the `generated-pages` vite plugin.
  *
- *   node bin/llms-full.mjs           # write public/llms-full.txt
- *   node bin/llms-full.mjs --check   # exit 1 if the output would change
+ *   node bin/llms-full.ts           # write public/llms-full.txt
+ *   node bin/llms-full.ts --check   # exit 1 if the output would change
  */
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -30,8 +30,8 @@ const OUT = resolve(PUBLIC, 'llms-full.txt');
 const SKIP_DIRS = new Set(['web-apps', 'sdkjs', 'fonts', 'img', 'ranui', 'ran-fonts', 'libs', 'open-local']);
 const SKIP_FILES = new Set(['404.html', 'embed-demo.html']);
 
-function walk(dir) {
-  const out = [];
+function walk(dir: string): string[] {
+  const out: string[] = [];
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) {
@@ -43,12 +43,12 @@ function walk(dir) {
   return out;
 }
 
-const routeOf = (file) => {
+const routeOf = (file: string): string => {
   const rel = '/' + relative(PUBLIC, file).replace(/\\/g, '/');
   return rel.replace(/\/index\.html$/, '/').replace(/\.html$/, '');
 };
 
-const decode = (s) =>
+const decode = (s: string): string =>
   s
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -63,7 +63,7 @@ const decode = (s) =>
  * items keep their bullet, and everything else collapses to a paragraph -- which
  * is all a model needs and a fraction of the bytes the markup would cost.
  */
-function extract(html) {
+function extract(html: string): string {
   let s = html;
   s = s.replace(/<script[\s\S]*?<\/script>/g, '');
   s = s.replace(/<style[\s\S]*?<\/style>/g, '');
@@ -73,9 +73,9 @@ function extract(html) {
   s = s.replace(/<footer[\s\S]*?<\/footer>/g, '');
   s = s.replace(/<nav\b[\s\S]*?<\/nav>/g, '');
 
-  const out = [];
+  const out: string[] = [];
   const re = /<(h1|h2|h3|p|li)\b[^>]*>([\s\S]*?)<\/\1>/g;
-  let m;
+  let m: RegExpExecArray | null;
   while ((m = re.exec(s))) {
     const tag = m[1];
     const text = decode(m[2].replace(/<[^>]+>/g, ''))
@@ -91,7 +91,7 @@ function extract(html) {
   return out.join('\n');
 }
 
-const meta = (html, re) => {
+const meta = (html: string, re: RegExp): string => {
   const m = re.exec(html);
   return m ? decode(m[1]).trim() : '';
 };
@@ -108,9 +108,11 @@ const meta = (html, re) => {
 const TRANSLATION_PREFIXES = Object.values(LOCALES)
   .map((l) => l.prefix)
   .filter(Boolean);
-const isTranslation = (route) => TRANSLATION_PREFIXES.some((p) => route === `${p}/` || route.startsWith(`${p}/`));
+const isTranslation = (route: string): boolean =>
+  TRANSLATION_PREFIXES.some((p) => route === `${p}/` || route.startsWith(`${p}/`));
 
-export function render() {
+/** The assembled full-text file, as it would be written. */
+export function render(): string {
   const files = walk(PUBLIC)
     .filter((file) => !isTranslation(routeOf(file)))
     .sort((a, b) => routeOf(a).localeCompare(routeOf(b)));
@@ -155,7 +157,11 @@ export function render() {
   return parts.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
 }
 
-export function generate({ check = false } = {}) {
+/**
+ * Write public/llms-full.txt, or with `check` report whether it is current
+ * without writing (true = up to date).
+ */
+export function generate({ check = false }: { check?: boolean } = {}): boolean {
   const next = render();
   const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : null;
   if (check) return current === next;
@@ -167,7 +173,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const check = process.argv.includes('--check');
   const ok = generate({ check });
   if (check && !ok) {
-    console.error('[llms-full] public/llms-full.txt is stale; run node bin/llms-full.mjs');
+    console.error('[llms-full] public/llms-full.txt is stale; run node bin/llms-full.ts');
     process.exit(1);
   }
   if (!check) console.log(`[llms-full] wrote ${relative(ROOT, OUT)} (${render().length} bytes)`);

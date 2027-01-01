@@ -31,12 +31,12 @@ it('defines native destructive action states without a literal foreground', () =
 });
 
 it('resolves every authored and freshly generated page role with scoped dependencies', async () => {
-  const { auditDesignTokens } = await import('../../bin/design-tokens.mjs');
+  const { auditDesignTokens } = await import('../../bin/design-tokens.ts');
   const { generate } = await import('../../bin/build-pages.mjs');
   expect(auditDesignTokens(process.cwd(), generate({ outDir: null }))).toEqual([]);
 });
 it('rejects unknown foundation and removed local roles even with fallbacks', async () => {
-  const { unresolvedTokens } = await import('../../bin/design-tokens.mjs');
+  const { unresolvedTokens } = await import('../../bin/design-tokens.ts');
   expect(
     unresolvedTokens('a{color:var(--ran-typo,red);background:var(--ink,white)}', [' :root{--ran-color-text:black}']),
   ).toEqual(['--ink', '--ran-typo']);
@@ -62,7 +62,7 @@ it('includes the application role layer before page styles on every entry and ge
 });
 
 it('rejects raw semantic metrics while allowing fluid geometry and real standalone fallbacks', async () => {
-  const { semanticLiterals, designTokenSources, authoredStyles } = await import('../../bin/design-tokens.mjs');
+  const { semanticLiterals, designTokenSources, authoredStyles } = await import('../../bin/design-tokens.ts');
   expect(semanticLiterals('a{padding:8px 16px;font-size:13px;border-radius:12px}')).toHaveLength(3);
   expect(semanticLiterals('a{padding:var(--ran-space-2,8px);font-size:clamp(24px,4vw,40px);margin:-1px}')).toEqual([]);
   // Logical properties carry more than one hyphen; the property name has to be
@@ -83,7 +83,7 @@ it('never transitions a palette property, so a theme flip is instant', async () 
   // CSS cannot tell why a colour changed, so a palette property in a transition
   // also fades when the theme flips its token — each surface at its own
   // duration while the page around it snaps. DESIGN.md §5 bans the default.
-  const { paletteTransitions, designTokenSources, authoredStyles } = await import('../../bin/design-tokens.mjs');
+  const { paletteTransitions, designTokenSources, authoredStyles } = await import('../../bin/design-tokens.ts');
   expect(paletteTransitions('a{transition:0.15s ease}')).toHaveLength(1);
   expect(paletteTransitions('a{transition:all .2s}')).toHaveLength(1);
   expect(paletteTransitions('a{transition:background .15s, color .15s}')).toHaveLength(1);
@@ -101,7 +101,7 @@ it('never transitions a palette property, so a theme flip is instant', async () 
   }
 });
 it('does not borrow application roles when an HTML consumer omits the role stylesheet', async () => {
-  const { auditDesignTokens } = await import('../../bin/design-tokens.mjs');
+  const { auditDesignTokens } = await import('../../bin/design-tokens.ts');
   expect(
     auditDesignTokens(process.cwd(), [
       {
@@ -113,7 +113,7 @@ it('does not borrow application roles when an HTML consumer omits the role style
 });
 
 it('rejects unary signs prefixed to CSS functions in every authored and generated stylesheet', async () => {
-  const { invalidTokenArithmetic, authoredStyles, designTokenSources } = await import('../../bin/design-tokens.mjs');
+  const { invalidTokenArithmetic, authoredStyles, designTokenSources } = await import('../../bin/design-tokens.ts');
   const { generate } = await import('../../bin/build-pages.mjs');
   expect(invalidTokenArithmetic('a{margin:-var(--ran-space-2);margin-left:-calc(var(--ran-space-3)/2)}')).toEqual([
     '-var(',

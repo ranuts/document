@@ -11,7 +11,7 @@ import {
   parseSha256Sums,
   syncVendorTree,
   verifyFileSha256,
-} from '../../bin/sync-vendor.mjs';
+} from '../../bin/sync-vendor.ts';
 
 const tempDirs: string[] = [];
 
@@ -35,7 +35,7 @@ afterEach(() => {
   }
 });
 
-describe('bin/sync-vendor.mjs', () => {
+describe('bin/sync-vendor.ts', () => {
   it('parses SHA256SUMS.txt entries including binary-mode asterisk prefixes', () => {
     const digestA = 'a'.repeat(64);
     const digestB = 'B'.repeat(64);

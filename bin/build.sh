@@ -29,10 +29,10 @@ fi
 
 # Keep the vendored ranui component modules in sync (same idea as the token layer
 # above: static pages under $PUBLIC_DIR/ have no bundler, so they <script type="module">
-# these to register <r-button>/<r-card>/<r-popover>). bin/sync-ranui-esm.mjs bundles
+# these to register <r-button>/<r-card>/<r-popover>). bin/sync-ranui-esm.ts bundles
 # only the components referenced by $PUBLIC_DIR/ HTML into $PUBLIC_DIR/ranui/ (with
 # deduplicated shared chunks) on every build so they never drift from the installed version.
-node bin/sync-ranui-esm.mjs
+node bin/sync-ranui-esm.ts
 
 # Keep the vendored Geist faces in sync (same idea: ranui ships them as
 # dist/fonts/ since 0.2.0-alpha.3 — fonts.css + variable woff2 + OFL license).
@@ -49,15 +49,15 @@ fi
 # Run Vite build
 # The vendor's locale files are short against en.json, and some of the missing
 # strings exist only there -- a gap can surface as a modal "an error occurred"
-# on a blank document (see bin/locale-fill.mjs). Fill them for the languages the
+# on a blank document (see bin/locale-fill.ts). Fill them for the languages the
 # site ships before the tree is hashed into VENDOR_VERSION and copied to dist.
-node bin/locale-fill.mjs
+node bin/locale-fill.ts
 
 pnpm vite build $VITE_MODE_ARGS
 
 # Hash exact inline bootstrap bytes after Vite transforms the editor entry.
 # The meta policy travels with the cached shell on every static host.
-node bin/editor-csp.mjs "$DIST_DIR"
+node bin/editor-csp.ts "$DIST_DIR"
 
 # Fingerprint the vendored design tokens.
 #
@@ -99,7 +99,7 @@ else
     echo "Warning: $TOKENS_DIST not found, skipping token fingerprint."
 fi
 
-node ./bin/offline-assets.mjs "$DIST_DIR"
+node ./bin/offline-assets.ts "$DIST_DIR"
 
 # Inject the version stamps into sw.js.
 #

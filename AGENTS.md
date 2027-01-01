@@ -234,7 +234,7 @@ test/setup/vitest.ts          # 全局 mock：matchMedia、URL.createObjectURL�
 全局门槛为 lines/functions/statements 80%、branches 75%；Agent 应用层、历史、shared、converter、agent-core 与 chat-ui
 另有独立模块门槛。实际数字以 `pnpm run test:coverage` 为准。
 
-开发与 Vitest 通过 `bin/workspace-aliases.mjs` 从 workspace 的 `exports` 派生源码别名，
+开发与 Vitest 通过 `bin/workspace-aliases.ts` 从 workspace 的 `exports` 派生源码别名，
 避免读取旧 `dist`。生产构建继续使用编译包，并由 `bin/build.sh` 先重建。源码别名
 必须精确匹配包入口与子路径；WebLLM 的开发 Worker 响应策略同时覆盖源码路径。
 
@@ -1039,7 +1039,7 @@ v7 代码分支（OO_VARIANT、页面级 x2t 打开转换、empty_bin 模板、v
   "文档处理时发生错误，请用『另存为』保存备份"的模态框。**空白文档、还没打字就弹**。
   韩语实测撞到的是 `DE.Views.Statusbar.tipMultiplePages`（en 有、ko 没有，状态栏渲染时读）。
   两道防线，都要在：
-  1. `node bin/locale-fill.mjs` 把**站点 7 种语言**的 locale 用 en 值补齐（共 ~110 KB，
+  1. `node bin/locale-fill.ts` 把**站点 7 种语言**的 locale 用 en 值补齐（共 ~110 KB，
      幂等，`bin/build.sh` 在 vite build 前跑它，所以补齐结果参与 `VENDOR_VERSION` 哈希）。
      **vendor 升级后必须重跑**，`test/unit/vendor-locale.test.ts` 会拦下漏跑。
   2. 守卫 11（`guards/hint-fallback.ts`）：把 `updateHint(undefined)` 变成空操作。
@@ -1192,7 +1192,7 @@ other-format exports retain their independent output.
 
 ## Runtime and storage maintenance (2026-10-13)
 
-- `bin/offline-assets.mjs` derives mandatory app dependencies from Vite's emitted manifest. Inference chunks/WASM are optional; the small assistant UI static graph stays in core for live-page compatibility. `PREPARE_ASSISTANT` follows explicit or persisted opt-in, and a prepared marker refreshes runtime assets before later worker activation. Model weights and external endpoints remain outside app caches. Preserve the vendor precache for first offline export.
+- `bin/offline-assets.ts` derives mandatory app dependencies from Vite's emitted manifest. Inference chunks/WASM are optional; the small assistant UI static graph stays in core for live-page compatibility. `PREPARE_ASSISTANT` follows explicit or persisted opt-in, and a prepared marker refreshes runtime assets before later worker activation. Model weights and external endpoints remain outside app caches. Preserve the vendor precache for first offline export.
 - `pnpm run tsc` rebuilds workspace declarations before checking the app; `lint:ts` calls it. Do not rely on an earlier production build to refresh package contracts.
 - History v3 uses key-only revision/size indexing for retention; latest snapshot reads only one value. Conversation storage keeps explicit opt-in and atomic revision conflicts while updating individual sessions.
 - Panel context synchronization is lifecycle-owned: no periodic reads while closed, disabled or hidden, and BFCache restoration reinstalls observers. Keep extracted settings/context owners rather than adding them back to `panel.ts`.

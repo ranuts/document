@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** Final HTML bytes define the allowed bootstrap; never permit arbitrary inline scripts. */
-export function secureEditorHtml(html) {
+export function secureEditorHtml(html: string): string {
   if (/http-equiv\s*=\s*["']Content-Security-Policy["']/i.test(html)) throw new Error('Editor CSP already exists');
   if (!/<head\b[^>]*>/i.test(html)) throw new Error('Editor HTML needs a head insertion point');
   const hashes = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
@@ -32,8 +32,10 @@ export function secureEditorHtml(html) {
     (head) => `${head}\n<meta http-equiv="Content-Security-Policy" content="${policy}">`,
   );
 }
-export async function stampEditorCsp(directory) {
+
+export async function stampEditorCsp(directory: string): Promise<void> {
   const path = join(directory, 'editor.html');
   await writeFile(path, secureEditorHtml(await readFile(path, 'utf8')));
 }
-if (process.argv[1]?.endsWith('/editor-csp.mjs')) await stampEditorCsp(process.argv[2] ?? 'dist');
+
+if (process.argv[1]?.endsWith('/editor-csp.ts')) await stampEditorCsp(process.argv[2] ?? 'dist');

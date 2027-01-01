@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { playwrightArtifacts } from '../../bin/ci-artifacts.mjs';
+import { playwrightArtifacts } from '../../bin/ci-artifacts.ts';
 
 it('keeps normal and serial traces and HTML in separate uploadable directories', () => {
   const normal = playwrightArtifacts('default-report', 'default-results', {
@@ -29,7 +29,7 @@ it('retains a failed first pass report and attachment after a successful second 
   const root = await mkdtemp(join(tmpdir(), 'ci-artifacts-'));
   try {
     const playwright = require.resolve('@playwright/test');
-    const helper = pathToFileURL(resolve('bin/ci-artifacts.mjs')).href;
+    const helper = pathToFileURL(resolve('bin/ci-artifacts.ts')).href;
     await writeFile(
       join(root, 'playwright.config.mjs'),
       `import {playwrightArtifacts} from ${JSON.stringify(helper)}; export default {testDir: '.', ...playwrightArtifacts('unused-report','unused-results')};`,

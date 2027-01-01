@@ -2,11 +2,11 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { computeProvenanceBanner } from '../../bin/sync-ranui-esm.mjs';
+import { computeProvenanceBanner } from '../../bin/sync-ranui-esm.ts';
 
 /**
  * ranui vendoring sentinel. Static pages under public/ cannot import bare
- * specifiers from node_modules, so bin/sync-ranui-esm.mjs (called by
+ * specifiers from node_modules, so bin/sync-ranui-esm.ts (called by
  * bin/build.sh) compiles the per-component ESM entrypoints the pages reference
  * into public/ranui/ (with deduplicated shared chunks) from the INSTALLED
  * ranui. The copies are committed; if someone edits or forgets to rebuild
@@ -32,7 +32,7 @@ describe('ranui vendored ESM modules', () => {
       const filePath = resolve(vendoredDir, f);
       const content = readFileSync(filePath, 'utf8');
       const firstLine = content.split('\n', 1)[0];
-      expect(firstLine, `${f} drifted from installed ranui — run node bin/sync-ranui-esm.mjs`).toBe(
+      expect(firstLine, `${f} drifted from installed ranui — run node bin/sync-ranui-esm.ts`).toBe(
         computeProvenanceBanner(name),
       );
       for (const m of content.matchAll(/(?:from|import)\s*["'](\.[^"']+)["']/g)) {

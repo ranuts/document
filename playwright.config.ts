@@ -1,5 +1,5 @@
-import { ciTestMatch } from './bin/ci-shards.mjs';
-import { playwrightArtifacts } from './bin/ci-artifacts.mjs';
+import { ciTestMatch } from './bin/ci-shards.ts';
+import { playwrightArtifacts } from './bin/ci-artifacts.ts';
 import { defineConfig, devices } from '@playwright/test';
 
 // Override when several E2E runs share a machine (parallel sessions each
@@ -40,7 +40,7 @@ export default defineConfig({
   webServer: REMOTE
     ? undefined
     : {
-        command: `./node_modules/.bin/vite build --outDir ${OUT_DIR} && node bin/offline-assets.mjs ${OUT_DIR} && ./node_modules/.bin/vite preview --outDir ${OUT_DIR} --host 127.0.0.1 --port ${PORT}`,
+        command: `./node_modules/.bin/vite build --outDir ${OUT_DIR} && node bin/offline-assets.ts ${OUT_DIR} && ./node_modules/.bin/vite preview --outDir ${OUT_DIR} --host 127.0.0.1 --port ${PORT}`,
         url: `http://127.0.0.1:${PORT}`,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

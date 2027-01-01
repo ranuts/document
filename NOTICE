@@ -130,7 +130,7 @@ The changes made to it are:
     are rendered by bin/font-thumbnails.mjs. Without them the editor threw on
     scrolling the font list to the end (GitHub #218).
   * public/web-apps/apps/*/main/locale/*.json -- missing keys filled in from
-    en.json by bin/locale-fill.mjs for the seven site languages. Untranslated
+    en.json by bin/locale-fill.ts for the seven site languages. Untranslated
     keys returned `undefined` and crashed the tooltip renderer. Values only;
     no key is removed.
   * public/web-apps/apps/api/documents/api.js -- modified 2026-10-15 to
