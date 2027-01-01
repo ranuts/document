@@ -101,4 +101,17 @@ describe('landing page -> editor file handoff', () => {
     expect(await takePendingFile()).toBeInstanceOf(File);
     expect(await takePendingFile()).toBeNull();
   });
+
+  it('keeps the landing-page file picker accept filter in sync with lib/document.ts (#384)', () => {
+    const landingSrc = readFileSync(resolve(__dirname, '../../public/open-local.js'), 'utf8');
+    const appSrc = readFileSync(resolve(__dirname, '../../lib/document.ts'), 'utf8');
+    const landingMatch = /input\.accept\s*=\s*'([^']+)'/.exec(landingSrc);
+    const appMatch = /\.attr\('accept',\s*'([^']+)'\)/.exec(appSrc);
+    expect(landingMatch?.[1]).toBeTruthy();
+    expect(appMatch?.[1]).toBeTruthy();
+    expect(landingMatch![1]).toBe(appMatch![1]);
+    for (const ext of ['.odt', '.ods', '.odp', '.rtf', '.txt']) {
+      expect(landingMatch![1].split(',')).toContain(ext);
+    }
+  });
 });
