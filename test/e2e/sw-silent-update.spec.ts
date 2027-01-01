@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from './lib/l0';
 import { settleEditor } from './lib/visual';
-import { stampOfflineAssets } from '../../bin/offline-assets.mjs';
+import { stampOfflineAssets } from '../../bin/offline-assets.ts';
 
 /**
  * A tab whose service worker is an older build moves itself onto the new one,

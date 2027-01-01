@@ -16,7 +16,7 @@
  * `DE.Views.Statusbar.tipMultiplePages` is in en.json, absent from ko.json, and
  * the status bar reads it while rendering.
  *
- * bin/locale-fill.mjs closes the gaps for the languages this site is
+ * bin/locale-fill.ts closes the gaps for the languages this site is
  * translated into, which is the real fix and the one users see (they get an
  * English tooltip rather than a broken editor). This guard covers the rest: the
  * editor accepts any of the vendor's 45 locales through `?locale=`, and a

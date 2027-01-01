@@ -1,13 +1,26 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+interface ManifestChunk {
+  file: string;
+  src?: string;
+  isEntry?: boolean;
+  css?: string[];
+  assets?: string[];
+  imports?: string[];
+  dynamicImports?: string[];
+}
+
+type ViteManifest = Record<string, ManifestChunk>;
+type OfflineCapability = 'webgpu' | 'pdf';
+
 const ASSISTANT_ENTRY = 'lib/agent-plugin/agent-plugin.ts';
 const GENERATED_ASSET = /^assets\/[A-Za-z0-9_.-]+\.(?:m?js|css|wasm|woff2)$/;
 
-const CAPABILITIES = ['webgpu', 'pdf'];
+const CAPABILITIES: readonly OfflineCapability[] = ['webgpu', 'pdf'];
 
 // Online-only dynamic dependencies never execute offline (install prompt, cloud LLM SDKs).
-function isOnlineOnly(source) {
+function isOnlineOnly(source: string): boolean {
   const normalized = '/' + source;
   return (
     /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)@khmyznikov\/pwa-install\//.test(normalized) ||
@@ -20,7 +33,7 @@ function isOnlineOnly(source) {
 const USED_RANUI_DYNAMIC_ASSET =
   /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)ranui\/dist\/(?:chunks|pure)\/(?:circle-spin|loading|loading-scene|chevron-down|close|close-circle|close-circle-fill|search|check|check-circle|check-circle-fill|warning-circle|warning-circle-fill|info-circle|info-circle-fill)(?:-[A-Za-z0-9_-]+)?\.js$/;
 
-function isUnusedRanuiDynamicAsset(source) {
+function isUnusedRanuiDynamicAsset(source: string): boolean {
   const normalized = '/' + source;
   if (!/\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)ranui\/dist\/(?:chunks|pure)\//.test(normalized)) {
     return false;
@@ -29,7 +42,7 @@ function isUnusedRanuiDynamicAsset(source) {
 }
 
 // Match source identities, never emitted hashes or arbitrary page-supplied URLs.
-function capabilityFor(source) {
+function capabilityFor(source: string): OfflineCapability | undefined {
   if (/\/node_modules\/@mlc-ai\/web-llm\//.test('/' + source)) return 'webgpu';
   if (
     /\/node_modules\/(?:(?:\.pnpm\/[^/]+\/node_modules\/)?)pdfjs-dist\//.test('/' + source) ||
@@ -38,18 +51,25 @@ function capabilityFor(source) {
     /(?:^|\/)lib\/pdf-measure\/(?:overlay|pdf-persist|snap|mcp-bridge)\.ts$/.test(source)
   )
     return 'pdf';
+  return undefined;
 }
 
 /** Follow edges within one capability; shared UI cycles never pull other engines in. */
-function collectAssets(manifest, roots, assetOwners, allowed, owner) {
-  const visited = new Set();
-  const assets = new Set();
-  const add = (asset) => {
+function collectAssets(
+  manifest: ViteManifest,
+  roots: string[],
+  assetOwners: Map<string, OfflineCapability>,
+  allowed?: Set<string>,
+  owner?: OfflineCapability,
+) {
+  const visited = new Set<string>();
+  const assets = new Set<string>();
+  const add = (asset: string) => {
     if (!GENERATED_ASSET.test(asset)) throw new Error(`Unsupported offline asset: ${asset}`);
     const capability = assetOwners.get(asset) ?? (/(?:^|\/)webllm\.worker-/.test(asset) ? 'webgpu' : undefined);
     if (!capability || capability === owner) assets.add(`/${asset}`);
   };
-  const visit = (key) => {
+  const visit = (key: string) => {
     if (visited.has(key)) return;
     visited.add(key);
     const chunk = manifest[key];
@@ -67,8 +87,8 @@ function collectAssets(manifest, roots, assetOwners, allowed, owner) {
 }
 
 /** Core app dependencies install first; optional inference assets need explicit opt-in. */
-export async function stampOfflineAssets(directory) {
-  const manifest = JSON.parse(await readFile(join(directory, '.vite', 'manifest.json'), 'utf8'));
+export async function stampOfflineAssets(directory: string): Promise<string[]> {
+  const manifest = JSON.parse(await readFile(join(directory, '.vite', 'manifest.json'), 'utf8')) as ViteManifest;
   const entries = Object.entries(manifest)
     .filter(([, chunk]) => chunk.isEntry)
     .map(([key]) => key);
@@ -76,13 +96,13 @@ export async function stampOfflineAssets(directory) {
     (key) => key === ASSISTANT_ENTRY || manifest[key].src === ASSISTANT_ENTRY,
   );
   if (!entries.length || assistant.length !== 1) throw new Error('Missing offline app or assistant manifest entry');
-  const assetOwners = new Map();
+  const assetOwners = new Map<string, OfflineCapability>();
   for (const [key, chunk] of Object.entries(manifest)) {
     const capability = capabilityFor(chunk.src ?? key);
     if (capability) for (const asset of [chunk.file, ...(chunk.assets ?? [])]) assetOwners.set(asset, capability);
   }
   const { assets: core } = collectAssets(manifest, [...entries, ...assistant], assetOwners);
-  const capabilityAssets = {};
+  const capabilityAssets: Record<string, string[]> = {};
   // Traversing a runtime root can point back into the UI chunk. Cut those
   // shared edges at the already-collected core graph before following lazy imports.
   const runtimeKeys = new Set(Object.keys(manifest).filter((key) => !core.has(`/${manifest[key].file}`)));
@@ -120,4 +140,5 @@ export async function stampOfflineAssets(directory) {
   );
   return assets;
 }
-if (process.argv[1]?.endsWith('/offline-assets.mjs')) await stampOfflineAssets(process.argv[2] ?? 'dist');
+
+if (process.argv[1]?.endsWith('/offline-assets.ts')) await stampOfflineAssets(process.argv[2] ?? 'dist');

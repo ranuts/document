@@ -24,8 +24,8 @@
  * Idempotent -- run it again after a vendor upgrade (bin/build.sh does, and
  * test/unit/vendor-locale.test.ts fails if it has not been run).
  *
- *   node bin/locale-fill.mjs           # fill in place
- *   node bin/locale-fill.mjs --check   # exit 1 if any gap remains
+ *   node bin/locale-fill.ts           # fill in place
+ *   node bin/locale-fill.ts --check   # exit 1 if any gap remains
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -41,29 +41,29 @@ const APPS_DIR = resolve(ROOT, 'public/web-apps/apps');
  * by `zh.json`. Mirrors resolveEditorLocale() in packages/shared/src/i18n.ts,
  * which decides what `lang=` the editor is loaded with.
  */
-const VENDOR_LOCALE = { 'zh-CN': 'zh' };
-const vendorCodeFor = (locale) => VENDOR_LOCALE[locale] ?? locale;
+const VENDOR_LOCALE: Record<string, string> = { 'zh-CN': 'zh' };
+const vendorCodeFor = (locale: string): string => VENDOR_LOCALE[locale] ?? locale;
 
 /** Apps that have a locale directory (documenteditor, pdfeditor, ...). */
-function localeDirs() {
+function localeDirs(): string[] {
   return readdirSync(APPS_DIR)
     .map((app) => resolve(APPS_DIR, app, 'main/locale'))
     .filter((dir) => existsSync(dir) && existsSync(resolve(dir, 'en.json')));
 }
 
 /** Keys en.json has that `locale` does not, in en.json's order. */
-function gaps(dir, code) {
+function gaps(dir: string, code: string) {
   const target = resolve(dir, `${code}.json`);
   if (!existsSync(target)) return null;
-  const en = JSON.parse(readFileSync(resolve(dir, 'en.json'), 'utf8'));
-  const translated = JSON.parse(readFileSync(target, 'utf8'));
+  const en = JSON.parse(readFileSync(resolve(dir, 'en.json'), 'utf8')) as Record<string, unknown>;
+  const translated = JSON.parse(readFileSync(target, 'utf8')) as Record<string, unknown>;
   const missing = Object.keys(en).filter((key) => !(key in translated));
   return { target, en, translated, missing };
 }
 
-export function fill({ check = false } = {}) {
+export function fill({ check = false }: { check?: boolean } = {}): Array<{ file: string; count: number }> {
   const codes = Object.keys(LOCALES).map(vendorCodeFor);
-  const report = [];
+  const report: Array<{ file: string; count: number }> = [];
   for (const dir of localeDirs()) {
     for (const code of codes) {
       if (code === 'en') continue;
@@ -73,7 +73,7 @@ export function fill({ check = false } = {}) {
       if (check) continue;
       // Rebuild in en.json's key order so the file stays diffable rather than
       // growing an appendix of filled keys at the bottom.
-      const merged = {};
+      const merged: Record<string, unknown> = {};
       for (const key of Object.keys(found.en)) merged[key] = found.translated[key] ?? found.en[key];
       for (const [key, value] of Object.entries(found.translated)) if (!(key in merged)) merged[key] = value;
       // Keep the vendor's formatting. These files ship minified on one line;
@@ -86,14 +86,14 @@ export function fill({ check = false } = {}) {
   return report;
 }
 
-if (process.argv[1] && process.argv[1].endsWith('locale-fill.mjs')) {
+if (process.argv[1] && process.argv[1].endsWith('locale-fill.ts')) {
   const check = process.argv.includes('--check');
   const report = fill({ check });
   if (!report.length) {
     console.log('[locale-fill] every shipped locale covers en.json');
   } else if (check) {
     for (const { file, count } of report) console.error(`  ${file}: ${count} keys missing`);
-    console.error('[locale-fill] vendor locales are short; run node bin/locale-fill.mjs');
+    console.error('[locale-fill] vendor locales are short; run node bin/locale-fill.ts');
     process.exit(1);
   } else {
     for (const { file, count } of report) console.log(`  ${file}: filled ${count} keys from en.json`);

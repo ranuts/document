@@ -27,8 +27,8 @@
     "lint:docker": "docker compose -f docker-compose.yaml config --quiet",
     "lint": "pnpm run lint:ts && pnpm run lint:docker",
     "test:e2e:corpus": "playwright test test/e2e/corpus.spec.ts",
-    "test:archive": "node bin/evaluation-archive.mjs",
-    "sync:vendor": "node bin/sync-vendor.mjs"
+    "test:archive": "node bin/evaluation-archive.ts",
+    "sync:vendor": "node bin/sync-vendor.ts"
   },
   "engines": {
     "node": ">=26.0.0"

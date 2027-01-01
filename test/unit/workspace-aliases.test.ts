@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { createServer } from 'vite';
-import { workspaceSourceAliases } from '../../bin/workspace-aliases.mjs';
+import { workspaceSourceAliases } from '../../bin/workspace-aliases.ts';
 it('loads current source instead of stale package exports, including subpaths and live edits', async () => {
   const root = await mkdtemp(join(tmpdir(), 'workspace-source-'));
   const pkg = join(root, 'packages/local');

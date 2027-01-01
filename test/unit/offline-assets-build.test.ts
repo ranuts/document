@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { stampOfflineAssets } from '../../bin/offline-assets.mjs';
+import { stampOfflineAssets } from '../../bin/offline-assets.ts';
 
 async function fixture() {
   const dir = await mkdtemp(join(tmpdir(), 'document-offline-'));

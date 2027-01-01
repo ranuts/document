@@ -1,5 +1,5 @@
-import { ciTestMatch } from './bin/ci-shards.mjs';
-import { playwrightArtifacts } from './bin/ci-artifacts.mjs';
+import { ciTestMatch } from './bin/ci-shards.ts';
+import { playwrightArtifacts } from './bin/ci-artifacts.ts';
 import { defineConfig, devices } from '@playwright/test';
 
 // Runs the SAME e2e suite (test/e2e) against the production Docker image

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { balanceTestFiles, selectShard } from '../../bin/ci-shards.mjs';
+import { balanceTestFiles, selectShard } from '../../bin/ci-shards.ts';
 
 describe('duration-informed CI partitions', () => {
   it('balances measured long suites and gives new specs a deterministic place without duplicates', () => {
@@ -28,7 +28,7 @@ it('assigns every current spec once in both CI topologies, including unmeasured 
   const { spawnSync } = await import('node:child_process');
   const { pathToFileURL } = await import('node:url');
   const { resolve } = await import('node:path');
-  const moduleUrl = pathToFileURL(resolve('bin/ci-shards.mjs')).href;
+  const moduleUrl = pathToFileURL(resolve('bin/ci-shards.ts')).href;
   const files = readdirSync('test/e2e').filter((file) => file.endsWith('.spec.ts'));
   const run = (suite: string, shard: string) => {
     const result = spawnSync(
@@ -67,7 +67,7 @@ it('keeps nested specs in isolated repository partitions', async () => {
   try {
     await mkdir(join(root, 'bin'));
     await mkdir(join(root, 'test/e2e/nested/deep'), { recursive: true });
-    await copyFile('bin/ci-shards.mjs', join(root, 'bin/ci-shards.mjs'));
+    await copyFile('bin/ci-shards.ts', join(root, 'bin/ci-shards.ts'));
     await writeFile(join(root, 'bin/ci-shard-timings.json'), JSON.stringify({ preview: { 'root.spec.ts': 10 } }));
     await writeFile(join(root, 'test/e2e/root.spec.ts'), '');
     await writeFile(join(root, 'test/e2e/nested/deep/new.spec.ts'), '');
@@ -78,7 +78,7 @@ it('keeps nested specs in isolated repository partitions', async () => {
         [
           '--input-type=module',
           '-e',
-          `import {ciTestMatch} from ${JSON.stringify(pathToFileURL(join(root, 'bin/ci-shards.mjs')).href)}; console.log(JSON.stringify(ciTestMatch('preview').testMatch));`,
+          `import {ciTestMatch} from ${JSON.stringify(pathToFileURL(join(root, 'bin/ci-shards.ts')).href)}; console.log(JSON.stringify(ciTestMatch('preview').testMatch));`,
         ],
         {
           env: { ...process.env, E2E_SHARD: shard },
@@ -99,17 +99,19 @@ it('runs root and nested specs with the same basename exactly once through the r
   const { tmpdir } = await import('node:os');
   const { join, resolve } = await import('node:path');
   const { createRequire } = await import('node:module');
+  const { pathToFileURL } = await import('node:url');
   const { spawnSync } = await import('node:child_process');
   const require = createRequire(resolve('package.json'));
   const root = await mkdtemp(join(tmpdir(), 'ci-colliding-shards-'));
   try {
     await mkdir(join(root, 'bin'));
     await mkdir(join(root, 'test/e2e/nested'), { recursive: true });
-    await copyFile('bin/ci-shards.mjs', join(root, 'bin/ci-shards.mjs'));
+    await writeFile(join(root, 'package.json'), JSON.stringify({ type: 'module' }));
+    await copyFile('bin/ci-shards.ts', join(root, 'bin/ci-shards.ts'));
     await writeFile(join(root, 'bin/ci-shard-timings.json'), JSON.stringify({ preview: { 'same.spec.ts': 10 } }));
     await writeFile(
-      join(root, 'playwright.config.mjs'),
-      "import {ciTestMatch} from './bin/ci-shards.mjs'; export default {testDir:'./test/e2e', ...ciTestMatch('preview')};",
+      join(root, 'playwright.config.ts'),
+      "import {ciTestMatch} from './bin/ci-shards.ts'; export default {testDir:'./test/e2e', ...ciTestMatch('preview')};",
     );
     for (const [file, title] of [
       ['same.spec.ts', 'root same'],
@@ -117,7 +119,7 @@ it('runs root and nested specs with the same basename exactly once through the r
     ]) {
       await writeFile(
         join(root, 'test/e2e', file),
-        `const {test}=require(${JSON.stringify(require.resolve('@playwright/test'))});test(${JSON.stringify(title)},()=>{});`,
+        `import pw from ${JSON.stringify(pathToFileURL(require.resolve('@playwright/test')).href)}; pw.test(${JSON.stringify(title)}, () => {});`,
       );
     }
     const selected: string[] = [];
@@ -132,7 +134,7 @@ it('runs root and nested specs with the same basename exactly once through the r
           require.resolve('@playwright/test/cli'),
           'test',
           '-c',
-          join(root, 'playwright.config.mjs'),
+          join(root, 'playwright.config.ts'),
           '--list',
           '--reporter=json',
         ],

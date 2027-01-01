@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { verifyArchive } from '../../bin/evaluation-archive.mjs';
+import { verifyArchive } from '../../bin/evaluation-archive.ts';
 
 const roots: string[] = [];
 function fixture(text = '{}', extension = 'json') {

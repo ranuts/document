@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { secureEditorHtml } from '../../bin/editor-csp.mjs';
+import { secureEditorHtml } from '../../bin/editor-csp.ts';
 it('places the policy before scripts and allows only exact inline script hashes', () => {
   const code = '\nwindow.theme = "dark";\n';
   const html = `<html><head><script>${code}</script><script src="/app.js"></script></head></html>`;

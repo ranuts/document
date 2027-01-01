@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../bin/build-pages.mjs';
-import { fill } from '../../bin/locale-fill.mjs';
+import { fill } from '../../bin/locale-fill.ts';
 
 /**
  * The vendor's translation files, for the languages this site claims to ship.
@@ -14,7 +14,7 @@ import { fill } from '../../bin/locale-fill.mjs';
  * catches the TypeError as a document error and shows "an error occurred while
  * working with the document" on a blank page. Korean did exactly this.
  *
- * bin/locale-fill.mjs backfills the gaps from en.json. This is the check that
+ * bin/locale-fill.ts backfills the gaps from en.json. This is the check that
  * it has been run: after a vendor upgrade it will not have been.
  */
 const ROOT = resolve(__dirname, '../..');

@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { verifyArchive } from './evaluation-archive.mjs';
+import { verifyArchive } from './evaluation-archive.ts';
 
 const mode = process.argv[2];
 if (!['format', 'format:check', 'lint'].includes(mode)) throw new Error('Expected format, format:check or lint');

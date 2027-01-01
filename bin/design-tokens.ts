@@ -1,13 +1,19 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const clean = (source) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
-const definitions = (source) => [...clean(source).matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]);
+export interface TokenAuditError {
+  file: string;
+  missing: string[];
+}
+
+const clean = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+const definitions = (source: string): string[] =>
+  [...clean(source).matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]);
 
 /** Resolve each consumer against its dependencies, never another unrelated page.
  * Fallbacks are intentionally irrelevant: a removed role remains a contract bug.
  */
-export function unresolvedTokens(source, dependencies = [], external = []) {
+export function unresolvedTokens(source: string, dependencies: string[] = [], external: string[] = []): string[] {
   const known = new Set([...dependencies, source].flatMap(definitions).concat(external));
   return [...new Set([...clean(source).matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]))]
     .filter((name) => !known.has(name))
@@ -18,9 +24,9 @@ export function unresolvedTokens(source, dependencies = [], external = []) {
  * are excluded; generators are checked through their freshly rendered output.
  * New authored stylesheets in styles/ or public/ are automatically included.
  */
-export function designTokenSources(root) {
-  const sources = [];
-  const collectCss = (directory) => {
+export function designTokenSources(root: string): string[] {
+  const sources: string[] = [];
+  const collectCss = (directory: string) => {
     for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
       const file = `${directory}/${entry.name}`;
       if (entry.isDirectory() && directory.startsWith('styles')) collectCss(file);
@@ -40,19 +46,22 @@ export function designTokenSources(root) {
   ];
 }
 
-export function authoredStyles(file, source) {
+export function authoredStyles(file: string, source: string): string {
   return file.endsWith('.html')
     ? [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>|\bstyle="([^"]*)"/gi)].map((m) => m[1] ?? m[2]).join('\n')
     : source;
 }
 
-export function auditDesignTokens(root, generated = []) {
-  const read = (path) => readFileSync(join(root, path), 'utf8');
+export function auditDesignTokens(
+  root: string,
+  generated: Array<{ rel: string; html: string }> = [],
+): TokenAuditError[] {
+  const read = (path: string) => readFileSync(join(root, path), 'utf8');
   const foundation = read('public/ran-tokens.css');
   const application = read('public/app-tokens.css');
   const sharedChat = read('packages/chat-ui/src/styles.ts');
-  const errors = [];
-  const inspect = (file, source) => {
+  const errors: TokenAuditError[] = [];
+  const inspect = (file: string, source: string) => {
     // Only CSS in HTML participates: text, SVG artwork, meta colours and script
     // strings are not stylesheet consumers.
     const css = authoredStyles(file, source);
@@ -80,12 +89,12 @@ export function auditDesignTokens(root, generated = []) {
  * 1px optical offsets and the screen-reader-only -1px sentinel are geometry.
  * Standalone component fallbacks are allowed only inside validated var() calls.
  */
-export function semanticLiterals(source) {
+export function semanticLiterals(source: string): string[] {
   let css = clean(source);
   // Remove balanced var()/clamp() expressions so nested standalone fallbacks
   // do not look like new literal design decisions.
-  const removeFunctions = (text) => {
-    let previous;
+  const removeFunctions = (text: string) => {
+    let previous: string;
     do {
       previous = text;
       text = text.replace(/\b(?:var|clamp)\([^()]*\)/g, 'TOKEN');
@@ -118,12 +127,12 @@ export function semanticLiterals(source) {
  * there means the property was omitted, i.e. `all`. A lone `var(--…-transition)`
  * is the documented opt-in hook and is skipped -- its value is the consumer's.
  */
-export function paletteTransitions(source) {
+export function paletteTransitions(source: string): string[] {
   const palette =
     /^(?:all|background|background-color|color|border|border-color|border-[\w-]*color|box-shadow|fill|stroke|outline-color|text-decoration-color)$/;
   const timing =
     /^(?:[\d.]+m?s|ease|linear|ease-in|ease-out|ease-in-out|step-start|step-end|cubic-bezier\(.*\)|steps\(.*\))$/;
-  const found = [];
+  const found: string[] = [];
   for (const match of clean(source).matchAll(/(?:^|[;{])\s*transition(?:-property)?\s*:\s*([^;}]+)/g)) {
     const value = match[1].replace(/var\([^()]*\)/g, 'VAR').trim();
     if (value === 'VAR') continue;
@@ -142,6 +151,6 @@ export function paletteTransitions(source) {
 /** CSS functions cannot take a prefixed unary sign: negate their numeric value
  * inside calc(), e.g. calc(-1 * var(--space)), instead of -var(--space).
  */
-export function invalidTokenArithmetic(source) {
+export function invalidTokenArithmetic(source: string): string[] {
   return [...clean(source).matchAll(/[+-](?:var|calc|clamp|min|max|env)\(/g)].map((match) => match[0]);
 }

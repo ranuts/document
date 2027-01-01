@@ -4,9 +4,18 @@ import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export function verifyArchive(root, manifest, { syntax = true } = {}) {
+export interface ArchiveManifest {
+  version: number;
+  files: { path: string; sha256: string }[];
+}
+
+export function verifyArchive(
+  root: string,
+  manifest: ArchiveManifest,
+  { syntax = true }: { syntax?: boolean } = {},
+): number {
   if (manifest.version !== 1 || !Array.isArray(manifest.files)) throw new Error('Invalid archive manifest');
-  const seen = new Set();
+  const seen = new Set<string>();
   for (const entry of manifest.files) {
     const { path, sha256 } = entry;
     if (
@@ -17,7 +26,7 @@ export function verifyArchive(root, manifest, { syntax = true } = {}) {
     )
       throw new Error('Invalid or duplicate archive entry');
     seen.add(path);
-    let bytes;
+    let bytes: Buffer;
     try {
       bytes = readFileSync(resolve(root, path));
     } catch {
@@ -42,6 +51,8 @@ export function verifyArchive(root, manifest, { syntax = true } = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('../', import.meta.url));
-  const manifest = JSON.parse(readFileSync(resolve(root, 'docs/evaluations/archive-integrity.json'), 'utf8'));
+  const manifest = JSON.parse(
+    readFileSync(resolve(root, 'docs/evaluations/archive-integrity.json'), 'utf8'),
+  ) as ArchiveManifest;
   console.log(`Verified ${verifyArchive(root, manifest)} archived files (SHA-256, JSON and script syntax).`);
 }
