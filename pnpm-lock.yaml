@@ -8,6 +8,7 @@ overrides:
   katex: 0.18.2
   source-map-js: 1.2.2
   undici: 8.12.3
+  ws: '>=8.23.4'
 
 patchedDependencies:
   '@mlc-ai/web-llm@0.2.89': a292c517348fc7dcbd162f14f65d14daaabe05c002172f77c643dd47c9809ca8
@@ -2016,8 +2017,8 @@ packages:
     engines: {node: '>=22.19.0'}
     hasBin: true
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -3172,7 +3173,7 @@ snapshots:
       sharp: 0.35.5(@types/node@26.6.11)
       undici: 8.12.3
       workerd: 1.20261208.1
-      ws: 8.23.1
+      ws: 8.23.4
       youch: 4.1.0-beta.10
       zod: 4.6.6
     transitivePeerDependencies:
@@ -3606,7 +3607,7 @@ snapshots:
       - utf-8-validate
       - vitest
 
-  ws@8.23.1: {}
+  ws@8.23.4: {}
 
   xml-name-validator@5.0.0: {}
 
