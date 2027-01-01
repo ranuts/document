@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { generate } from '../../bin/build-pages.mjs';
+import { generate } from '../../bin/build-pages.ts';
 
 const routes = generate({ outDir: null }).map((o) => o.route);
 

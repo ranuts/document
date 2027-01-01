@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generate } from '../../bin/build-pages.mjs';
+import { generate } from '../../bin/build-pages.ts';
 
 /**
  * The two things that decide whether a site reads as one site: how wide its
@@ -18,7 +18,7 @@ import { generate } from '../../bin/build-pages.mjs';
 const ROOT = resolve(__dirname, '../..');
 const PUBLIC = resolve(ROOT, 'public');
 // Most pages are rendered from markdown at build time and are not committed
-// (bin/build-pages.mjs, vite plugin `generated-pages`), so they are taken from
+// (bin/build-pages.ts, vite plugin `generated-pages`), so they are taken from
 // a fresh in-memory render rather than from disk -- the chrome contract is the
 // shell's, and the shell is the generator's.
 const GENERATED = generate({ outDir: null }) as Array<{ rel: string; html: string }>;
@@ -193,7 +193,7 @@ describe('design audit coverage', () => {
   const src = readFileSync(resolve(__dirname, '../../bin/design-audit.mjs'), 'utf8');
 
   it('derives its page list from the locale table, so a new language is audited on arrival', () => {
-    expect(src).toMatch(/import \{ LOCALES \} from '\.\/build-pages\.mjs'/);
+    expect(src).toMatch(/import \{ LOCALES \} from '\.\/build-pages\.ts'/);
     expect(src).toMatch(/Object\.keys\(LOCALES\)/);
   });
 

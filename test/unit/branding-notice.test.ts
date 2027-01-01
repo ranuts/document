@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { injectLocalChromeCss } from '../../lib/onlyoffice/guards/chrome';
 import { installAboutSourceNotice } from '../../lib/onlyoffice/guards/about-source';
-import { generate } from '../../bin/build-pages.mjs';
+import { generate } from '../../bin/build-pages.ts';
 
 /** Legal attribution stays available independently of product branding. */
 const ROOT = resolve(__dirname, '../..');

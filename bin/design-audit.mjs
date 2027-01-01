@@ -17,7 +17,7 @@
  * to make the choice deliberate, not to forbid it.
  */
 import { chromium } from '@playwright/test';
-import { LOCALES } from './build-pages.mjs';
+import { LOCALES } from './build-pages.ts';
 
 const base = process.argv[2] ?? 'http://localhost:4173';
 /** `--all` measures every locale; by default only English, which is the scale. */

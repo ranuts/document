@@ -32,7 +32,7 @@ it('defines native destructive action states without a literal foreground', () =
 
 it('resolves every authored and freshly generated page role with scoped dependencies', async () => {
   const { auditDesignTokens } = await import('../../bin/design-tokens.ts');
-  const { generate } = await import('../../bin/build-pages.mjs');
+  const { generate } = await import('../../bin/build-pages.ts');
   expect(auditDesignTokens(process.cwd(), generate({ outDir: null }))).toEqual([]);
 });
 it('rejects unknown foundation and removed local roles even with fallbacks', async () => {
@@ -51,7 +51,7 @@ it('rejects unknown foundation and removed local roles even with fallbacks', asy
   ).toEqual([]);
 });
 it('includes the application role layer before page styles on every entry and generated page', async () => {
-  const { generate } = await import('../../bin/build-pages.mjs');
+  const { generate } = await import('../../bin/build-pages.ts');
   const pages = ['index.html', 'editor.html', 'history.html', 'public/404.html', 'public/embed-demo.html'].map(
     (file) => ({ rel: file, html: read(file) }),
   );
@@ -71,7 +71,7 @@ it('rejects raw semantic metrics while allowing fluid geometry and real standalo
     'padding-inline-start: 12px',
     'margin-block-end: 8px',
   ]);
-  const { generate } = await import('../../bin/build-pages.mjs');
+  const { generate } = await import('../../bin/build-pages.ts');
   for (const file of designTokenSources(process.cwd())) {
     expect(semanticLiterals(authoredStyles(file, read(file))), file).toEqual([]);
   }
@@ -92,7 +92,7 @@ it('never transitions a palette property, so a theme flip is instant', async () 
   expect(paletteTransitions('a{transition:none}')).toEqual([]);
   // The documented opt-in hook is the consumer's value, not ours to judge.
   expect(paletteTransitions('a{transition:var(--ran-input-transition, none)}')).toEqual([]);
-  const { generate } = await import('../../bin/build-pages.mjs');
+  const { generate } = await import('../../bin/build-pages.ts');
   for (const file of designTokenSources(process.cwd())) {
     expect(paletteTransitions(authoredStyles(file, read(file))), file).toEqual([]);
   }
@@ -114,7 +114,7 @@ it('does not borrow application roles when an HTML consumer omits the role style
 
 it('rejects unary signs prefixed to CSS functions in every authored and generated stylesheet', async () => {
   const { invalidTokenArithmetic, authoredStyles, designTokenSources } = await import('../../bin/design-tokens.ts');
-  const { generate } = await import('../../bin/build-pages.mjs');
+  const { generate } = await import('../../bin/build-pages.ts');
   expect(invalidTokenArithmetic('a{margin:-var(--ran-space-2);margin-left:-calc(var(--ran-space-3)/2)}')).toEqual([
     '-var(',
     '-calc(',

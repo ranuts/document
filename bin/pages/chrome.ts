@@ -4,7 +4,8 @@
  * under a locale's prefix.
  */
 import { Div, View } from 'ranui/builder';
-import { LOCALES, MENU_ORDER } from './locales.mjs';
+import { LOCALES, MENU_ORDER } from './locales.ts';
+import type { UiStrings } from './ui.ts';
 
 /**
  * The language switcher: a disclosure button over a list of real links.
@@ -35,7 +36,12 @@ import { LOCALES, MENU_ORDER } from './locales.mjs';
  * same pages under jsdom. Attributes and text are escaped on the way out, which
  * is the part hand-written HTML gets wrong quietly.
  */
-export const langMenu = (locale, locales, ui, hrefFor) =>
+export const langMenu = (
+  locale: string,
+  locales: string[],
+  ui: Pick<UiStrings, 'langAria'>,
+  hrefFor: (locale: string) => string,
+): string =>
   View('r-popover')
     .attrs({
       class: 'lang-menu',
@@ -113,6 +119,6 @@ export const langMenu = (locale, locales, ui, hrefFor) =>
     )
     .serialize();
 
-export function routeFor(locale, slug) {
+export function routeFor(locale: string, slug: string): string {
   return `${LOCALES[locale].prefix}/${slug}`;
 }

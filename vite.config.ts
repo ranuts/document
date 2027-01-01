@@ -3,7 +3,7 @@ import path, { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { workspaceSourceAliases } from './bin/workspace-aliases.ts';
-import { PAGES, generate as generatePages } from './bin/build-pages.mjs';
+import { PAGES, generate as generatePages } from './bin/build-pages.ts';
 import { generate as generateLlmsFull } from './bin/llms-full.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -143,7 +143,7 @@ const modelWorkerCsp = (): Plugin => {
 };
 
 // Render the markdown-sourced pages (/help, /changelog, ... see
-// bin/build-pages.mjs) into publicDir before Vite copies it. The outputs are
+// bin/build-pages.ts) into publicDir before Vite copies it. The outputs are
 // gitignored: generating at build/dev time means a CHANGELOG or help edit
 // can never leave a stale committed copy behind (two concurrently merged
 // PRs used to be able to). Dev regenerates when a source markdown changes.

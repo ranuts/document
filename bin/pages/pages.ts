@@ -4,10 +4,34 @@
  */
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ROOT } from './constants.mjs';
-import { LOCALES } from './locales.mjs';
+import { ROOT } from './constants.ts';
+import { LOCALES } from './locales.ts';
 
-export const LANDING_SLUGS = [
+export interface PageMeta {
+  title?: string;
+  description?: string;
+  ogDescription?: string;
+  appDescription?: string;
+  eyebrow?: string;
+  breadcrumb?: string;
+  h1?: string;
+  lead?: string;
+  cta?: string;
+  ctaHref?: string;
+  howTo?: string;
+  notice?: string;
+  parent?: { href: string; name: string };
+}
+
+export interface PageDefinition {
+  slug: string;
+  kind?: 'landing' | 'doc';
+  sources: Record<string, string>;
+  meta?: Record<string, PageMeta>;
+  stripFirstHeading?: boolean;
+}
+
+export const LANDING_SLUGS: string[] = [
   'ai-document-assistant',
   'offline-document-editor',
   // en + zh only, on purpose: this one targets people searching for ONLYOFFICE
@@ -34,7 +58,7 @@ export const LANDING_SLUGS = [
   'convert/csv-to-xlsx',
 ];
 
-export const PAGES = [
+export const PAGES: PageDefinition[] = [
   // Entity pages. Not keyword landing pages -- these exist so a reader (and a
   // rater) can answer "who is responsible for this site and how do I reach
   // them", which the Quality Rater Guidelines expect most sites to answer
@@ -229,7 +253,7 @@ export const PAGES = [
   // not at eight -- every fix had to be applied 2n times, and adding a locale
   // meant writing 18 more files by hand. The copy now lives in content/<locale>/,
   // and everything around it comes from this shell like /help does.
-  ...LANDING_SLUGS.map((slug) => ({
+  ...LANDING_SLUGS.map((slug): PageDefinition => ({
     slug,
     kind: 'landing',
     sources: Object.fromEntries(
@@ -239,5 +263,3 @@ export const PAGES = [
     ),
   })),
 ];
-
-// ---------------------------------------------------------------------------

@@ -4,16 +4,26 @@
  * the structured data).
  */
 import { Marked } from 'marked';
-import { ORIGIN } from './constants.mjs';
+import { ORIGIN } from './constants.ts';
 
-export const escapeHtml = (s) =>
+export interface PageHeading {
+  id: string;
+  text: string;
+}
+
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+export const escapeHtml = (s: unknown): string =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Minimal frontmatter: `---\nkey: value\n---` with scalar values only. */
-export function parseFrontmatter(md) {
+export function parseFrontmatter(md: string): { data: Record<string, string>; body: string } {
   const m = md.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
   if (!m) return { data: {}, body: md };
-  const data = {};
+  const data: Record<string, string> = {};
   for (const line of m[1].split(/\r?\n/)) {
     const i = line.indexOf(':');
     if (i < 0) continue;
@@ -25,7 +35,7 @@ export function parseFrontmatter(md) {
   return { data, body: md.slice(m[0].length) };
 }
 
-export const slugify = (text) =>
+export const slugify = (text: unknown): string =>
   String(text)
     .toLowerCase()
     .replace(/<[^>]+>/g, '')
@@ -34,10 +44,13 @@ export const slugify = (text) =>
     .replace(/^-+|-+$/g, '') || 'section';
 
 /** Render markdown to HTML with heading ids (for a table of contents / deep links). */
-export function renderMarkdown(md, { stripFirstHeading = false } = {}) {
+export function renderMarkdown(
+  md: string,
+  { stripFirstHeading = false }: { stripFirstHeading?: boolean } = {},
+): { html: string; headings: PageHeading[] } {
   const marked = new Marked({ gfm: true, breaks: false });
-  const used = new Map();
-  const headings = [];
+  const used = new Map<string, number>();
+  const headings: PageHeading[] = [];
   let first = true;
   marked.use({
     renderer: {
@@ -64,13 +77,13 @@ export function renderMarkdown(md, { stripFirstHeading = false } = {}) {
       },
     },
   });
-  const html = marked.parse(md);
+  const html = marked.parse(md) as string;
   return { html, headings };
 }
 
 /** Inline markdown only (no <p> wrapper): used for the lead paragraph. */
-export function renderInline(md) {
-  return new Marked({ gfm: true, breaks: false }).parseInline(md).trim();
+export function renderInline(md: string): string {
+  return (new Marked({ gfm: true, breaks: false }).parseInline(md) as string).trim();
 }
 
 /**
@@ -80,7 +93,7 @@ export function renderInline(md) {
  * section is found by its content -- the first question-shaped h3 -- rather
  * than by a magic heading string, so it works in every language.
  */
-export function wrapFaqSection(html) {
+export function wrapFaqSection(html: string): string {
   const first = html.search(/<h3 id="[^"]*">[^<]*[?？]<\/h3>/);
   if (first < 0) return html;
   const start = html.lastIndexOf('<h2', first);
@@ -95,11 +108,11 @@ export function wrapFaqSection(html) {
  * and it must read as the page reads: marked escapes an apostrophe to &#39;,
  * which would otherwise reach Google's parser literally.
  */
-export function textOf(html) {
+export function textOf(html: string): string {
   return html
     .replace(/<[^>]+>/g, '')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCharCode(parseInt(code, 16)))
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -110,17 +123,17 @@ export function textOf(html) {
 }
 
 /** The first ordered list on the page: the "how it works" steps. Feeds HowTo. */
-export function extractSteps(html) {
+export function extractSteps(html: string): string[] {
   const list = /<ol>([\s\S]*?)<\/ol>/.exec(html);
   if (!list) return [];
   return [...list[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1]));
 }
 
 /** FAQ pairs: an h3 ending in ?/？ followed by a paragraph. Feeds FAQPage JSON-LD. */
-export function extractFaq(html) {
-  const out = [];
+export function extractFaq(html: string): FaqItem[] {
+  const out: FaqItem[] = [];
   const re = /<h3 id="[^"]*">([^<]*[?？])<\/h3>\s*<p>([\s\S]*?)<\/p>/g;
-  let m;
+  let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
     out.push({ q: textOf(m[1]), a: textOf(m[2]) });
   }

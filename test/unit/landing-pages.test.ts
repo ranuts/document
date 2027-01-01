@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MAX_AGE_MS } from '../../lib/history/types';
-import { LOCALES, MENU_ORDER, generate } from '../../bin/build-pages.mjs';
+import { LOCALES, MENU_ORDER, generate } from '../../bin/build-pages.ts';
 
 /**
  * SEO landing-page contract. The static pages under public/ (and their
@@ -556,7 +556,7 @@ describe('homepage content data', () => {
 
 /**
  * Two shell rules that only the homepage template ever broke, because it is a
- * separate renderer from the satellite pages (bin/pages/render-home.mjs vs
+ * separate renderer from the satellite pages (bin/pages/render-home.ts vs
  * render-page.mjs) and nothing compared the two.
  */
 describe('page shell', () => {

@@ -84,7 +84,7 @@ header.bar nav a:hover {
   background: var(--ran-color-bg-hover);
 }
 /* ---------- language switcher ----------
-   A disclosure button over a list of links (see bin/build-pages.mjs for why
+   A disclosure button over a list of links (see bin/build-pages.ts for why
    links rather than a listbox). The trigger is shaped exactly like the nav
    links beside it, because it is one more item in the same bar -- the previous
    <r-select> was a bordered form field standing in a row of bare links, and its
@@ -546,7 +546,7 @@ footer .theme-switch {
   margin-top: var(--ran-space-4);
 }
 
-/* ---------- generated markdown pages (/help, /changelog; bin/build-pages.mjs) ----------
+/* ---------- generated markdown pages (/help, /changelog; bin/build-pages.ts) ----------
    Same column and type as the satellites; these rules only add what markdown
    emits that the hand-written pages never did: h3 sections, code, tables,
    quotes, a small table of contents. All values from the token layer. */

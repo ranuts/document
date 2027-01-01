@@ -39,10 +39,10 @@ dist-e2e-*/
 test-results-*/
 .wrangler/
 
-# Pages rendered from markdown at build/dev time by bin/build-pages.mjs (vite
+# Pages rendered from markdown at build/dev time by bin/build-pages.ts (vite
 # plugin `generated-pages`); sources live in content/, docs/, CHANGELOG.md.
 # The landing pages are generated from content/<locale>/**.md by
-# bin/build-pages.mjs, same as /help and the changelog below.
+# bin/build-pages.ts, same as /help and the changelog below.
 public/about.html
 public/zh-CN/about.html
 public/ja/about.html

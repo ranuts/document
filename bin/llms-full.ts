@@ -8,7 +8,7 @@
  * the whole site in one request and answer from it instead of guessing.
  *
  * Generated at build/dev time from the pages themselves rather than committed,
- * for the same reason the markdown-sourced pages are (see bin/build-pages.mjs):
+ * for the same reason the markdown-sourced pages are (see bin/build-pages.ts):
  * a committed copy is a copy that can go stale, and a stale one here is worse
  * than none -- it is wrong text presented as authoritative. The output is
  * gitignored and produced by the `generated-pages` vite plugin.
@@ -19,7 +19,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOCALES } from './build-pages.mjs';
+import { LOCALES } from './build-pages.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = resolve(ROOT, 'public');

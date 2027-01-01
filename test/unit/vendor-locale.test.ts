@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LOCALES } from '../../bin/build-pages.mjs';
+import { LOCALES } from '../../bin/build-pages.ts';
 import { fill } from '../../bin/locale-fill.ts';
 
 /**

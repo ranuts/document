@@ -2,8 +2,8 @@
  * The JSON-LD entity graph: the three things this site is about, named once
  * and referred to by `@id` from every page.
  */
-import { AUTHOR, ORIGIN, REPO, SITE_NAME } from './constants.mjs';
-import { LOCALES } from './locales.mjs';
+import { AUTHOR, ORIGIN, REPO, SITE_NAME } from './constants.ts';
+import { LOCALES } from './locales.ts';
 
 /**
  * Stable identities for the three things this site is about.
@@ -26,7 +26,7 @@ export const ID = {
 };
 
 /** The site identity is shared by every page, without promotional publisher branding. */
-export const siteEntities = () => [
+export const siteEntities = (): Record<string, unknown>[] => [
   {
     '@type': 'WebSite',
     '@id': ID.site,
@@ -47,7 +47,7 @@ export const siteEntities = () => [
  * The editor itself. One entity, `url` always the site root -- a per-page url
  * here would make each translation look like a separate product.
  */
-export const appEntity = (extra = {}) => ({
+export const appEntity = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
   '@type': 'WebApplication',
   '@id': ID.app,
   name: SITE_NAME,
@@ -74,10 +74,15 @@ export const appEntity = (extra = {}) => ({
  * nothing is silently dropped by the consumer, which puts the page back to
  * describing an anonymous application. So: named, not detailed.
  */
-export const appStub = () => ({ '@type': 'WebApplication', '@id': ID.app, name: SITE_NAME, url: ORIGIN + '/' });
+export const appStub = (): Record<string, unknown> => ({
+  '@type': 'WebApplication',
+  '@id': ID.app,
+  name: SITE_NAME,
+  url: ORIGIN + '/',
+});
 
 /** The repository behind it, named so the node merges instead of repeating. */
-export const sourceEntity = () => ({
+export const sourceEntity = (): Record<string, unknown> => ({
   '@type': 'SoftwareSourceCode',
   '@id': ID.source,
   name: SITE_NAME,
