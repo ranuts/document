@@ -533,17 +533,10 @@ describe('.github/workflows/nightly-corpus.yml', () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts['lint:ts']).toBe('node bin/archive-quality.ts lint && pnpm run tsc');
+    expect(pkg.scripts['lint:ts']).toBe('oxlint --deny-warnings && pnpm run tsc');
     expect(pkg.scripts.tsc).toBe("pnpm --recursive --filter '@ranuts/*' build && tsc --noEmit");
-    const archiveGate = readFileSync(resolve(ROOT, 'bin/archive-quality.ts'), 'utf8');
-    expect(archiveGate).toContain("'oxlint'");
-    expect(archiveGate).toContain("'--deny-warnings'");
-    expect(archiveGate).toContain('verifyArchive(root, manifest)');
-    const archive = JSON.parse(readFileSync(resolve(ROOT, 'docs/evaluations/archive-integrity.json'), 'utf8')) as {
-      files: { path: string }[];
-    };
-    expect(archive.files.length).toBeGreaterThan(0);
-    for (const { path } of archive.files) expect(path).toMatch(/^docs\/evaluations\/[\w.-]+\.(json|mjs|md)$/);
+    const evaluationsPointer = readFileSync(resolve(ROOT, 'docs/evaluations/README.md'), 'utf8');
+    expect(evaluationsPointer).toContain('ranuts/document-evaluations');
 
     // public/ used to be ignored wholesale, which took our own deploy-coupled
     // scripts out of the lint along with the vendored trees: sw.js alone is
