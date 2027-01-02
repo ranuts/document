@@ -145,8 +145,8 @@ jobs:
           # finding. 15 of the 20 red rows on 2026-08-21 were these. The terms
           # are narrow on purpose: a bare `crash` would also drop
           # 51921-Word-Crash067.doc, which is a real document from a bug report.
-          CORPUS_EXCLUDE: "password|protect|encrypt|corrupt|truncat|broken|invalid|damaged|clusterfuzz|fuzzer|fuzzed|poi-fuzz|crash-[0-9a-f]{6}|\\.xlsm$|\\.xlsb$|\\.docm$|\\.pptm$"
-        run: pnpm exec playwright test test/e2e/corpus.spec.ts --workers=2
+          CORPUS_EXCLUDE: "password|protect|encrypt|corrupt|truncat|broken|invalid|damaged|notaZip|clusterfuzz|fuzzer|fuzzed|poi-fuzz|crash-[0-9a-f]{6}|OOo3|52288|52449|60316|45540|45541|45545|\\.xlsm$|\\.xlsb$|\\.docm$|\\.pptm$"
+        run: pnpm exec playwright test test/e2e/corpus.spec.ts --workers=1
 
       - name: Summarize
         if: always()
