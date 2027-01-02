@@ -58,7 +58,7 @@ const DEEP_PDF_MAX_KB = Number(process.env.DEEP_PDF_MAX_KB) || 16_384;
 function pdfSaveTimeoutMs(sizeKB: number): number {
   return Math.min(900_000, Math.max(180_000, Math.ceil(sizeKB * 50)));
 }
-const SUPPORTED = new Set(['.docx', '.doc', '.xlsx', '.xls', '.pptx', '.ppt', '.csv']);
+const SUPPORTED = new Set(['.docx', '.doc', '.xlsx', '.xls', '.pptx', '.ppt', '.csv', '.odt', '.ods', '.odp', '.rtf']);
 const MAX_BYTES = 60 * 1024 * 1024;
 
 /**
@@ -82,6 +82,10 @@ const SAVE_TARGET: Record<string, string> = {
   '.pptx': 'PPTX',
   '.ppt': 'PPTX',
   '.csv': 'CSV',
+  '.odt': 'ODT',
+  '.ods': 'ODS',
+  '.odp': 'ODP',
+  '.rtf': 'DOCX',
 };
 
 function collectCorpus(root: string): string[] {
@@ -349,7 +353,9 @@ test.describe('real-document corpus matrix', () => {
       //      keyboard edit (L1 only -- the edit itself changes content, e.g. a
       //      double-click in a slide selects a word that the typed "QA"
       //      replaces, which is not a save defect).
-      const targetCode = { DOCX: 65, XLSX: 257, PPTX: 129, CSV: 257 }[SAVE_TARGET[ext]] as number;
+      const targetCode = { DOCX: 65, XLSX: 257, PPTX: 129, CSV: 257, ODT: 67, ODS: 259, ODP: 131 }[
+        SAVE_TARGET[ext]
+      ] as number;
       const runSave = (withChecks: boolean, code: number = targetCode, timeoutMs: number = 180_000) =>
         page.evaluate(
           async ({ code, spreadsheet, ooxmlText, withChecks, timeoutMs }) => {
@@ -538,7 +544,7 @@ test.describe('real-document corpus matrix', () => {
           const editorFrame = page.frameLocator('iframe').frameLocator('iframe[name="frameEditor"]');
           const sdk = editorFrame.locator('#editor_sdk');
           await sdk.waitFor({ state: 'visible', timeout: 15_000 });
-          if (ext === '.pptx' || ext === '.ppt') {
+          if (ext === '.pptx' || ext === '.ppt' || ext === '.odp') {
             await sdk.dblclick({ position: { x: 400, y: 300 }, timeout: 10_000 });
           } else {
             await sdk.click({ position: { x: 400, y: 300 }, timeout: 10_000 });
@@ -580,19 +586,29 @@ test.describe('real-document corpus matrix', () => {
               await post('document:open-buffer', { fileName, buffer: bytes.buffer, readonly: true });
             },
             name.replace(
-              /\.(doc|xls|ppt|csv)$/i,
-              (m) => ({ '.doc': '.docx', '.xls': '.xlsx', '.ppt': '.pptx', '.csv': '.xlsx' })[m.toLowerCase()] || m,
+              /\.(doc|xls|ppt|csv|rtf)$/i,
+              (m) =>
+                ({ '.doc': '.docx', '.xls': '.xlsx', '.ppt': '.pptx', '.csv': '.xlsx', '.rtf': '.docx' })[
+                  m.toLowerCase()
+                ] || m,
             ),
           );
           await sdk.waitFor({ state: 'visible', timeout: 60_000 });
           await settleEditor(page);
           const shotB = await sdk.screenshot();
           const d = await pixelDiff(page, shotA, shotB);
-          // Legacy binary inputs (.doc/.ppt/.xls) come back as OOXML: the
-          // re-render legitimately differs a little (line spacing/autofit
-          // after conversion, verified by eye on POI .ppt samples), so their
-          // threshold is looser and the row says so.
-          const legacy = ext === '.doc' || ext === '.ppt' || ext === '.xls';
+          // Legacy binary and ODF/RTF inputs round-trip through x2t's internal
+          // format: the re-render legitimately differs slightly (line spacing /
+          // font metrics / autofit after conversion), so their threshold is
+          // looser and the row says so.
+          const legacy =
+            ext === '.doc' ||
+            ext === '.ppt' ||
+            ext === '.xls' ||
+            ext === '.odt' ||
+            ext === '.ods' ||
+            ext === '.odp' ||
+            ext === '.rtf';
           const threshold = legacy ? 10 : 0.5;
           const visualOk = d.sizeSame && d.differingPct < threshold;
           row.visual = visualOk

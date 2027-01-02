@@ -70,7 +70,9 @@ jobs:
           find tika-src -type f \( -name '*.odt' -o -name '*.ods' -o -name '*.odp' -o -name '*.rtf' \) -exec cp {} corpus/odf/ \;
           git clone --depth 1 --filter=blob:none --sparse https://github.com/apache/poi.git poi-src
           git -C poi-src sparse-checkout set test-data/document test-data/spreadsheet test-data/slideshow
-          find poi-src/test-data -maxdepth 2 -type f \( -name '*.docx' -o -name '*.xlsx' -o -name '*.pptx' \) | sort | head -n 30 | xargs -I{} cp {} corpus/poi/
+          for ext in docx xlsx pptx; do
+            find poi-src/test-data -maxdepth 2 -type f -name "*.${ext}" | sort | head -n 6 | xargs -I{} cp {} corpus/poi/
+          done
           echo "ODF/RTF files: $(find corpus/odf -type f | wc -l)"
           echo "POI Office files: $(find corpus/poi -type f | wc -l)"
 
@@ -80,7 +82,11 @@ jobs:
           CORPUS_LIMIT: "60"
           CORPUS_VISUAL: "1"
           CORPUS_DEEP: "1"
-          CORPUS_EXCLUDE: "password|protect|encrypt|corrupt|truncat|broken|invalid|damaged|clusterfuzz|fuzzer|fuzzed|poi-fuzz|crash-[0-9a-f]{6}|OOo3|\\.xlsm$|\\.xlsb$|\\.docm$|\\.pptm$"
+          # Exclude encrypted/corrupt/fuzzer fixtures, OOo3 StarMath recursive
+          # parser bug (tracked in changelog Leftovers), and POI mailMergeSource
+          # fixtures (52288/52449/60316) that intentionally trip the OOXML
+          # external file:// security guard.
+          CORPUS_EXCLUDE: "password|protect|encrypt|corrupt|truncat|broken|invalid|damaged|clusterfuzz|fuzzer|fuzzed|poi-fuzz|crash-[0-9a-f]{6}|OOo3|52288|52449|60316|\\.xlsm$|\\.xlsb$|\\.docm$|\\.pptm$"
         run: pnpm exec playwright test test/e2e/corpus.spec.ts --workers=2
 
       - name: Summarize
