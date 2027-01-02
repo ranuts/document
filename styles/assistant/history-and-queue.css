@@ -1,0 +1,415 @@
+/* Conversation browsing shares one text spine; data management stays secondary. */
+.agent-conversations {
+  min-width: 0;
+  padding-bottom: var(--ran-space-4);
+}
+.agent-history-heading {
+  margin: 0 0 var(--ran-space-4);
+  font-size: var(--ran-text-heading-4);
+  font-weight: var(--ran-text-heading-weight);
+  letter-spacing: var(--ran-text-heading-tracking);
+}
+.agent-history-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ran-space-2);
+  box-sizing: border-box;
+  min-height: var(--ran-size-7);
+  padding: var(--ran-space-1) var(--ran-space-2);
+  border: 1px solid var(--ran-color-border);
+  border-radius: var(--ran-radius-sm);
+  color: var(--ran-color-text-secondary);
+  background: var(--ran-color-bg);
+}
+.agent-history-search-row > span {
+  display: flex;
+  flex-shrink: 0;
+}
+.agent-history-search {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ran-color-text);
+  font: inherit;
+  font-size: var(--ran-text-label-2);
+  line-height: var(--ran-line-height);
+}
+.agent-history-search:focus {
+  outline: none;
+}
+.agent-history-search-row:focus-within {
+  border-color: var(--ran-color-primary);
+  box-shadow: 0 0 0 1px var(--ran-color-primary);
+}
+.agent-conversation-list {
+  margin: var(--ran-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-conversation-group {
+  margin: var(--ran-space-4) 0 var(--ran-space-2);
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  font-weight: var(--ran-text-label-weight);
+}
+.agent-conversation-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-block: var(--ran-space-1);
+  margin-inline: calc(-1 * var(--ran-space-3));
+  border-radius: var(--ran-radius-sm);
+}
+/* Hover is transient, the current conversation is persistent state. They must
+   not share a fill, and the persistent one has to be the stronger of the two --
+   otherwise "you are here" reads as "the pointer is here" (DESIGN.md §11). */
+.agent-conversation-row:hover {
+  background: var(--ran-color-bg-hover);
+}
+.agent-conversation-row:has([aria-current='true']) {
+  background: var(--ran-color-bg-active);
+}
+.agent-conversation-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ran-space-1);
+  min-width: 0;
+  padding: var(--ran-space-3);
+  border: 0;
+  border-radius: var(--ran-radius-sm);
+  color: var(--ran-color-text);
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.agent-conversation-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ran-text-label-1);
+  font-weight: var(--ran-text-label-weight);
+}
+.agent-conversation-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ran-space-2);
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text-secondary);
+}
+.agent-conversation-current {
+  font-weight: var(--ran-text-label-weight);
+}
+.agent-conversation-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--ran-size-7);
+  height: var(--ran-size-7);
+  margin-inline-end: var(--ran-space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ran-radius-sm);
+  color: var(--ran-color-text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+.agent-conversation-delete:hover {
+  color: var(--ran-color-danger);
+  background: var(--ran-color-bg-active);
+}
+.agent-conversation-open:focus-visible,
+.agent-conversation-delete:focus-visible,
+.agent-history-management > summary:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+.agent-history-empty {
+  margin: var(--ran-space-8) 0;
+  text-align: center;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-1);
+}
+.agent-history-empty[hidden] {
+  display: none;
+}
+/* Contextual document tasks share the transcript and composer's leading edge. */
+.agent-task-entry {
+  font-weight: 400;
+  letter-spacing: 0;
+  font-size: var(--ran-text-label-2);
+  width: 100%;
+  min-width: 0;
+}
+.agent-task-scope {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ran-color-text-secondary);
+  overflow-wrap: anywhere;
+  font-size: var(--ran-text-label-3);
+  line-height: 1.5;
+}
+.agent-task-list {
+  display: grid;
+  gap: var(--ran-space-1);
+  margin-top: var(--ran-space-3);
+}
+.agent-panel .agent-task-action {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  min-height: var(--ran-size-7);
+  padding: var(--ran-space-2) var(--ran-space-3);
+  border: 1px solid var(--ran-color-border);
+  border-radius: var(--ran-radius-sm);
+  background: var(--ran-color-bg-elevated);
+  color: var(--ran-color-text);
+  font: inherit;
+  cursor: pointer;
+  /* Palette properties must not transition: they also fade when the theme
+     flips, each surface at its own duration while the page snaps (DESIGN.md §5).
+     A repeated hover does not need motion, so the default is none; the hook
+     stays for a host that wants one. */
+  --agent-task-action-transition: none;
+  transition: var(--agent-task-action-transition);
+}
+.agent-panel .agent-task-action:hover {
+  background: var(--ran-color-bg-muted);
+}
+.agent-panel .agent-task-action:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 3px;
+}
+.agent-task-help,
+.agent-staged-guidance {
+  margin: var(--ran-space-3) 0 0;
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+  color: var(--ran-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.agent-staged-guidance {
+  margin: 0;
+}
+
+.agent-conversation-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-2);
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.agent-conversation-snippet[hidden],
+.agent-conversation-current[hidden],
+.agent-history-more[hidden] {
+  display: none;
+}
+.agent-history-more {
+  display: block;
+  min-height: var(--app-control-height);
+  box-sizing: border-box;
+  margin: var(--ran-space-4) auto 0;
+  padding: var(--ran-space-1) var(--ran-space-3);
+  border: 1px solid var(--ran-color-border);
+  border-radius: var(--ran-radius-sm);
+  background: transparent;
+  color: var(--ran-color-text);
+  font: inherit;
+  font-size: var(--ran-text-label-2);
+  cursor: pointer;
+}
+.agent-history-more:hover {
+  background: var(--ran-color-bg-hover);
+}
+.agent-history-more:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+
+.agent-history-search-status {
+  min-height: 1.5em;
+  margin: var(--ran-space-1) 0 0;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.5;
+}
+.agent-history-search-status + .agent-conversation-list {
+  margin-top: var(--ran-space-1);
+}
+
+/* Pending requests stay outside history and leave space for the composer. */
+.agent-request-queue {
+  min-width: 0;
+  margin-bottom: var(--ran-space-2);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text);
+}
+.agent-request-queue[hidden],
+.agent-request-queue [hidden] {
+  display: none;
+}
+.agent-queue-heading,
+.agent-queue-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ran-space-2);
+}
+.agent-queue-heading {
+  justify-content: space-between;
+  padding-inline: var(--ran-space-1);
+}
+.agent-queue-title {
+  color: var(--ran-color-text-secondary);
+}
+.agent-queue-list {
+  max-height: min(28vh, 200px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin: var(--ran-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: request;
+}
+.agent-queue-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  counter-increment: request;
+}
+.agent-queue-entry + .agent-queue-entry {
+  border-top: 1px solid var(--ran-color-border);
+}
+.agent-queue-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.agent-request-queue button {
+  max-width: 100%;
+  min-height: var(--ran-size-7);
+  padding: var(--ran-space-1) var(--ran-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--ran-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.agent-request-queue button:hover:enabled {
+  background: var(--ran-color-bg-hover);
+}
+.agent-request-queue .agent-queue-edit {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ran-space-2);
+  text-align: start;
+  min-width: 0;
+}
+.agent-queue-edit::before {
+  content: counter(request) '.';
+  color: var(--ran-color-text-secondary);
+}
+.agent-request-queue .agent-queue-more {
+  min-width: var(--ran-size-7);
+  font-size: var(--ran-text-heading-3);
+}
+.agent-request-queue .agent-queue-resume {
+  color: var(--ran-color-text);
+  font-weight: var(--ran-text-label-weight);
+}
+.agent-request-queue button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.agent-request-queue button:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: -2px;
+}
+.agent-queue-actions {
+  grid-column: 1 / -1;
+  padding: 0 var(--ran-space-1) var(--ran-space-1);
+}
+.agent-queue-actions button {
+  color: var(--ran-color-text-secondary);
+}
+.agent-queue-actions button:hover:enabled {
+  color: var(--ran-color-text);
+  background: var(--ran-color-bg-hover);
+}
+.agent-queue-state,
+.agent-queue-recovery {
+  grid-column: 1 / -1;
+  padding-inline: var(--ran-space-2);
+  color: var(--ran-color-text-secondary);
+}
+.agent-queue-feedback {
+  display: block;
+  color: var(--ran-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.agent-queue-feedback:empty {
+  display: none;
+}
+@media (pointer: coarse) {
+  .agent-request-queue button {
+    min-width: var(--app-control-touch);
+    min-height: var(--app-control-touch);
+  }
+}
+
+/* Literal search matches remain readable on selected rows and in either theme. */
+.agent-search-match {
+  color: inherit;
+  background: color-mix(in srgb, var(--ran-color-primary) 18%, transparent);
+  border-radius: var(--ran-radius-sm);
+  font-weight: 600;
+  padding: 0;
+}
+
+/* The composer owns progress while a request is active; the queue keeps its original text. */
+.cui-root[data-activity] .agent-queue-state {
+  display: none;
+}
+
+/* The queue summary stays reachable without exposing every pending draft. */
+.agent-request-queue .agent-queue-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ran-space-2);
+  min-width: 0;
+  padding-inline: 0;
+  text-align: start;
+}
+.agent-queue-toggle::before {
+  content: '›';
+  color: var(--ran-color-text-secondary);
+  transform: rotate(0deg);
+}
+.agent-queue-toggle[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}

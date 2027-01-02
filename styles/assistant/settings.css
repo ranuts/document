@@ -1,0 +1,300 @@
+/* Settings share one field rhythm across native and ranui controls. */
+.agent-settings-field,
+.agent-task-model-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--ran-space-2);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+  color: var(--ran-color-text-secondary);
+}
+.agent-settings-field:has(> [hidden]) {
+  display: none;
+}
+.agent-panel-endpoint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ran-space-4);
+}
+.agent-panel-settings r-input,
+.agent-panel-settings r-select {
+  width: 100%;
+  min-width: 0;
+  --ran-input-border-radius: var(--ran-radius-sm);
+  --ran-input-min-height: var(--ran-size-7);
+  --ran-input-content-min-height: calc(var(--ran-size-7) - 2px);
+  --ran-input-content-font-size: var(--ran-text-label-2);
+  --ran-input-content-padding: 0 var(--ran-space-3);
+  --ran-select-border-radius: var(--ran-radius-sm);
+  --ran-select-height: var(--ran-size-7);
+  --ran-select-font-size: var(--ran-text-label-2);
+}
+.agent-panel-settings r-button {
+  --ran-btn-padding: 0;
+  --ran-btn-box-shadow: none;
+  --ran-btn-surface-background: transparent;
+}
+.agent-panel-settings r-button::part(content) {
+  box-sizing: border-box;
+  min-height: var(--ran-size-7);
+  display: flex;
+  align-items: center;
+  font-size: var(--ran-text-label-3);
+  padding: var(--ran-space-1) var(--ran-space-3);
+  border-color: transparent;
+  background: transparent;
+  color: var(--ran-btn-color, var(--ran-color-text));
+}
+.agent-panel-settings r-button:not([disabled]):hover::part(content) {
+  background: var(--ran-color-bg-hover);
+}
+.agent-panel-settings r-button:not([disabled]):active::part(content) {
+  background: var(--ran-color-bg-active);
+}
+.agent-panel-settings .agent-panel-load::part(content),
+.agent-panel-settings .agent-panel-endpoint-connect::part(content) {
+  border-color: var(--ran-color-primary);
+  background: var(--ran-color-primary);
+  color: var(--ran-color-primary-text);
+}
+.agent-panel-settings :is(.agent-panel-load, .agent-panel-endpoint-connect):not([disabled]):hover::part(content) {
+  background: var(--ran-color-primary-hover);
+}
+.agent-panel-settings :is(.agent-panel-load, .agent-panel-endpoint-connect):not([disabled]):active::part(content) {
+  background: var(--ran-color-primary-active);
+}
+.agent-panel-settings r-button[disabled]::part(content) {
+  border-color: transparent;
+  color: var(--ran-color-text-disabled);
+  background: transparent;
+}
+.agent-panel-endpoint-connect {
+  align-self: flex-start;
+}
+.agent-panel-endpoint-model-field {
+  display: flex;
+  align-items: center;
+  gap: var(--ran-space-2);
+}
+.agent-panel-endpoint-model-field > :not(r-button) {
+  flex: 1 1 auto;
+}
+.agent-panel-endpoint-model-field > [hidden] {
+  display: none;
+}
+.agent-panel-settings .agent-panel-endpoint-model-fetch {
+  flex: none;
+}
+.agent-panel-settings .agent-panel-endpoint-model-fetch::part(content) {
+  border: 1px solid var(--ran-color-border);
+  border-radius: var(--ran-radius-sm);
+  white-space: nowrap;
+}
+.agent-panel-endpoint-status:empty {
+  display: none;
+}
+.agent-use-card .agent-model-memory {
+  margin: var(--ran-space-3) 0 0;
+  font-size: var(--ran-text-label-3);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ran-space-3) / 2);
+}
+.agent-model-memory:empty {
+  display: none;
+}
+.agent-panel-local-writing-label {
+  color: var(--ran-color-text-secondary);
+  line-height: 1.75;
+  font-size: var(--ran-text-label-3);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ran-space-2);
+}
+.agent-panel-local-writing {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin: var(--ran-space-1) 0 0;
+  accent-color: var(--ran-color-primary);
+}
+.agent-panel-header button[aria-expanded='true']:not(.agent-panel-title) {
+  background: var(--ran-color-bg-muted);
+  color: var(--ran-color-text);
+}
+.agent-panel-settings > .agent-panel-note {
+  margin: calc(-1 * var(--ran-space-2)) 0 0;
+}
+
+/* Compact model settings: one source and one active configuration. */
+.agent-source-picker {
+  width: 100%;
+}
+.agent-model-choice {
+  min-width: 0;
+  flex: 1;
+}
+.agent-model-caption {
+  display: none;
+}
+.agent-model-choice r-select {
+  width: 100%;
+}
+.agent-model-cache {
+  min-width: 0;
+}
+.agent-model-cache > summary {
+  cursor: pointer;
+  min-height: var(--ran-size-7);
+  display: flex;
+  align-items: center;
+  font-size: var(--ran-text-label-2);
+  color: var(--ran-color-text-secondary);
+}
+.agent-model-cache-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ran-space-2);
+}
+.agent-model-cache-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ran-space-2);
+  padding-block: var(--ran-space-2);
+}
+.agent-model-cache-row > span {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ran-text-label-2);
+}
+.agent-cache-delete:not([disabled]) {
+  --ran-btn-color: var(--app-danger-fill);
+}
+.agent-release-memory {
+  align-self: flex-start;
+  margin-top: 0;
+}
+.agent-preferences {
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+}
+.agent-preferences .agent-settings-icon {
+  display: none;
+}
+.agent-preferences > summary {
+  min-height: var(--ran-size-7);
+}
+.agent-preferences[open] > summary {
+  margin-bottom: var(--ran-space-4);
+}
+.agent-panel :is(button, summary, r-select, r-input, r-button):focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+.agent-quote-context {
+  min-width: 0;
+  margin-bottom: var(--ran-space-3);
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+}
+.agent-quote-context[hidden] {
+  display: none;
+}
+.agent-selection-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ran-space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: var(--ran-space-1) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.agent-selection-toggle:hover {
+  color: var(--ran-color-text);
+}
+.agent-selection-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-selection-chevron {
+  flex: 0 0 auto;
+  transition: transform var(--ran-motion-duration-base) cubic-bezier(0.22, 1, 0.36, 1);
+}
+.agent-quote-context[data-open='true'] .agent-selection-chevron {
+  transform: rotate(180deg);
+}
+/* Adapted card resize: intrinsic grid tracks reverse from the current height. */
+.agent-selection-reveal {
+  --resize-dur: var(--ran-motion-duration-base);
+  --resize-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--resize-dur) var(--resize-ease),
+    visibility 0s linear var(--resize-dur);
+  will-change: grid-template-rows;
+}
+.agent-quote-context[data-open='true'] .agent-selection-reveal {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.agent-selection-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+.agent-quoted-text {
+  min-width: 0;
+  max-height: 160px;
+  margin: 0;
+  padding: var(--ran-space-2) 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-selection-reveal,
+  .agent-selection-chevron {
+    transition: none !important;
+  }
+}
+
+.agent-panel-model-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ran-space-3);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.agent-model-memory {
+  margin: var(--ran-space-2) 0 0;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+}
+.agent-service-section {
+  border: 0;
+  padding: 0;
+}
+
+.agent-panel-load,
+.agent-release-memory {
+  box-shadow: none;
+  align-self: flex-start;
+  width: fit-content;
+}

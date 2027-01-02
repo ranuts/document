@@ -1,0 +1,304 @@
+/* A narrow toolbar keeps a real language label when Stop joins Send.
+   Use the select's public spacing hooks rather than losing its text lane. */
+@container agent-panel (max-width: 360px) {
+  /* Keep the title readable when five touch targets no longer fit beside it.
+     A separate row preserves both a text-sized hover area and full targets. */
+  .agent-runtime-panel .agent-panel-header {
+    display: grid;
+    grid-template-columns: repeat(5, var(--app-control-touch));
+    justify-content: space-between;
+  }
+  .agent-runtime-panel .agent-panel-header .agent-panel-title {
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-width: calc(100% + var(--agent-title-inset));
+    margin-inline-end: 0;
+  }
+  .agent-panel .cui-composer-bar,
+  .agent-panel .cui-actions {
+    gap: var(--ran-space-1);
+  }
+  .agent-panel .cui-composer .agent-sources-toggle {
+    padding-inline: var(--ran-space-1);
+  }
+  .agent-speech-language {
+    --ran-select-padding: 0 var(--ran-space-1);
+    --ran-select-item-left: 0;
+    --ran-select-item-right: var(--ran-size-1);
+    --ran-select-icon-inset-inline-end: 0;
+    --ran-select-font-weight: var(--ran-text-copy-weight);
+  }
+}
+.agent-sources-view [hidden] {
+  display: none;
+}
+.agent-sources-view [role='status']:empty {
+  display: none;
+}
+.agent-model-choice[hidden],
+.agent-offline-hint[hidden] {
+  display: none;
+}
+.agent-offline-hint {
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text-secondary);
+  line-height: 1.6;
+}
+
+.agent-result-choice {
+  padding: var(--ran-space-2) 0;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+}
+.agent-result-choice[hidden] {
+  display: none;
+}
+.agent-result-choice p {
+  margin: 0 0 var(--ran-space-1);
+}
+.agent-result-choice-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.agent-result-choice button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: var(--ran-space-1) var(--ran-space-2);
+  min-height: var(--ran-size-7);
+  cursor: pointer;
+  font: inherit;
+}
+.agent-result-choice button[data-action='replace'] {
+  color: var(--ran-color-text);
+  font-weight: 500;
+}
+.agent-result-choice button:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+
+/* Source disclosure stays flat; citations open captured text without a network read. */
+.agent-source-preview {
+  min-width: 0;
+  flex: 1;
+}
+.agent-source-preview summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.agent-source-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: var(--ran-color-text-secondary);
+  max-height: 16rem;
+  overflow: auto;
+  margin: var(--ran-space-2) 0;
+}
+.agent-source-preview small {
+  color: var(--ran-color-text-secondary);
+}
+/* An inline citation marker is superscript-scale, not a button inset: its
+   optical padding has to scale with the glyph, so it is one named local token
+   rather than a spacing step (DESIGN.md §11, optical corrections). */
+.agent-source-citation {
+  --agent-citation-inset: 0.15em;
+  display: inline;
+  border: 0;
+  padding: 0 var(--agent-citation-inset);
+  background: none;
+  color: var(--ran-color-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.agent-source-citation:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+.cui-bubble .agent-source-preview pre {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+/* Revision is a quiet disclosure on the artifact canvas, not another card. */
+.agent-artifact-workflow {
+  margin-block: var(--ran-space-3);
+  min-width: 0;
+}
+.agent-artifact-workflow form:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ran-space-2);
+  margin-block: var(--ran-space-2);
+}
+.agent-artifact-workflow form input {
+  flex: 1 1 160px;
+  min-width: 0;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  padding-inline: 0;
+}
+.agent-artifact-workflow > p {
+  color: var(--ran-color-text-secondary);
+  font-size: 0.875em;
+  margin-block: var(--ran-space-2);
+  overflow-wrap: anywhere;
+}
+.agent-artifact-workflow > p:empty {
+  display: none;
+}
+.agent-artifact-diff {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 16em;
+  overflow: auto;
+  line-height: 1.6;
+  padding-block: var(--ran-space-2);
+}
+.agent-artifact-diff del {
+  color: var(--ran-color-text-secondary);
+}
+.agent-artifact-diff ins {
+  background: color-mix(in srgb, var(--ran-color-primary) 12%, transparent);
+  text-decoration: none;
+}
+
+.agent-artifact-scope {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ran-color-text-secondary);
+  font-size: 0.875em;
+}
+
+/* Structured results share the flat local workspace; only the data viewport scrolls. */
+.agent-artifact-data-preview {
+  overflow-x: auto;
+  max-width: 100%;
+  font-size: var(--ran-text-label-3);
+}
+.agent-artifact-data-preview > p {
+  color: var(--ran-color-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-artifact-data-preview table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.agent-artifact-data-preview th,
+.agent-artifact-data-preview td {
+  padding: calc(var(--ran-space-3) / 2) var(--ran-space-2);
+  border-bottom: 1px solid var(--ran-color-border);
+  text-align: start;
+  min-width: 80px;
+  max-width: 220px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.agent-artifact-presentation details > button,
+.agent-artifact-data-preview > button {
+  margin-inline-end: var(--ran-space-2);
+}
+.agent-artifact-presentation summary {
+  color: var(--ran-color-text-secondary);
+  cursor: pointer;
+  padding-block: var(--ran-space-2);
+}
+
+.agent-artifact-editor textarea.agent-artifact-cell {
+  border: 0;
+  border-radius: 0;
+  min-height: 2em;
+  resize: none;
+  max-height: 8em;
+  padding: calc(var(--ran-space-1) / 2);
+  font: inherit;
+}
+.agent-artifact-data-preview > textarea.agent-artifact-cell {
+  min-height: 3em;
+}
+.agent-artifact-editor > details > textarea {
+  font-family: monospace;
+  font-size: var(--ran-text-label-3);
+}
+.agent-artifact-editor > details > summary {
+  cursor: pointer;
+  color: var(--ran-color-text-secondary);
+  padding-block: var(--ran-space-2);
+}
+
+.agent-plan-undo-feedback {
+  display: block;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.agent-plan-undo-feedback:empty {
+  display: none;
+}
+.agent-task-receipt {
+  margin-block: var(--ran-space-2);
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+}
+.agent-task-receipt summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.agent-task-receipt ul {
+  padding-inline-start: var(--ran-space-4);
+  margin-block: var(--ran-space-2);
+}
+
+/* Expand actual targets, preserving hidden controls and the flat desktop toolbar. */
+@media (pointer: coarse) {
+  .agent-panel :is(.agent-speech-mic, .agent-speech-cancel, .agent-speech-privacy button) {
+    width: var(--app-control-touch);
+    height: var(--app-control-touch);
+  }
+  .agent-panel .agent-speech-language {
+    --ran-select-height: var(--app-control-touch);
+    --ran-select-min-height: var(--app-control-touch);
+  }
+  .agent-panel .agent-plan-buttons r-button::part(content),
+  .agent-panel :is(.agent-selection-toggle, .agent-history-more),
+  .agent-panel .cui-message-actions button {
+    min-height: var(--app-control-touch);
+  }
+  .agent-panel .cui-message-actions .cui-copy {
+    width: var(--app-control-touch);
+    flex-basis: var(--app-control-touch);
+  }
+}
+
+@media (pointer: coarse) {
+  .agent-panel .agent-panel-header button {
+    min-width: var(--app-control-touch);
+    min-height: var(--app-control-touch);
+  }
+  .agent-panel .agent-panel-header button:not(.agent-panel-title) {
+    flex-basis: var(--app-control-touch);
+  }
+  .agent-panel .cui-composer .agent-sources-toggle,
+  .agent-panel .cui-empty-actions .agent-configure {
+    min-height: var(--app-control-touch);
+  }
+  .agent-speech-cancel[hidden] {
+    display: none;
+  }
+  .agent-speech[data-feedback='true'] .agent-speech-feedback > [role='status'] {
+    inset-inline-start: calc(var(--app-control-touch) + var(--ran-space-1));
+    inset-inline-end: calc(var(--app-control-touch) * 2 + var(--ran-space-1) * 2);
+    height: var(--app-control-touch);
+    line-height: var(--app-control-touch);
+  }
+}

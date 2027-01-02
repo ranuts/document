@@ -1,0 +1,296 @@
+/* One fixed voice toolbar across idle, permission, listening and finishing.
+   Status and cancellation own lanes so no state resizes the composer. */
+.agent-speech {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ran-space-1);
+}
+.agent-speech-mic,
+.agent-speech-cancel,
+.agent-speech-privacy button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: var(--ran-size-7);
+  height: var(--ran-size-7);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ran-radius-sm);
+  background: transparent;
+  color: var(--ran-color-text-secondary);
+  cursor: pointer;
+}
+.agent-speech-mic:hover:enabled,
+.agent-speech-mic[aria-pressed='true'],
+.agent-speech-cancel:hover:enabled,
+.agent-speech-privacy button:hover:enabled,
+.agent-speech-privacy[open] button {
+  background: var(--ran-color-bg-muted);
+  color: var(--ran-color-text);
+}
+.agent-speech-mic svg:last-child,
+.agent-speech-mic[aria-pressed='true'] svg:first-child {
+  display: none;
+}
+.agent-speech-mic[aria-pressed='true'] svg:last-child {
+  display: block;
+}
+/* One lane for the language label: it yields before it can cover Stop/Send,
+   so it is declared once, with the select's public hooks. */
+.agent-speech-language {
+  flex: 1 1 96px;
+  width: auto;
+  min-width: 0;
+  max-width: 96px;
+  --ran-select-background-color: transparent;
+  --ran-select-border: 1px solid transparent;
+  --ran-select-hover-border: 1px solid transparent;
+  --ran-select-height: var(--ran-size-7);
+  --ran-select-min-height: var(--ran-size-7);
+  --ran-select-font-size: var(--ran-text-label-3);
+  --ran-select-color: var(--ran-color-text-secondary);
+  --ran-select-item-hover-color: var(--ran-color-text);
+  --ran-select-search-focus-color: var(--ran-color-text);
+}
+.agent-speech-feedback {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  height: var(--ran-size-7);
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.5;
+}
+.agent-speech-feedback > [role='status'] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* While dictating, the fixed language lane displays the live state instead.
+   Its disabled selector keeps its bounds, and the trailing controls stay put. */
+/* Give live dictation priority over the secondary source picker. */
+.agent-panel .cui-actions:has(.agent-speech[data-feedback='true']) .agent-sources-toggle {
+  display: none;
+}
+.agent-speech[data-feedback='true'] .agent-speech-language {
+  visibility: hidden;
+}
+.agent-speech[data-feedback='true'] .agent-speech-feedback > [role='status'] {
+  position: absolute;
+  inset-inline-start: calc(var(--ran-size-7) + var(--ran-space-1));
+  inset-inline-end: calc(var(--ran-size-7) * 2 + var(--ran-space-1) * 2);
+  height: var(--ran-size-7);
+  line-height: var(--ran-size-7);
+}
+.agent-speech-feedback[hidden],
+.agent-speech-cancel[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+.agent-speech-privacy {
+  flex: 0 0 auto;
+  --ran-popover-host-display: block;
+  --ran-popover-content-padding: var(--ran-space-3);
+}
+/* Match the select portal layer above the assistant panel (see r-dropdown above). */
+.agent-speech-popover {
+  --ran-dropdown-host-z-index: 100000;
+}
+.agent-speech-hint {
+  box-sizing: border-box;
+  width: min(256px, calc(100vw - 64px));
+  margin: 0;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+}
+.agent-speech button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.agent-speech :is(button, r-select):focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+
+.agent-plan-buttons[hidden],
+.agent-plan-preview [hidden] {
+  display: none;
+}
+.agent-plan-preview[data-state='verified'],
+.agent-plan-preview[data-state='sent'],
+.agent-plan-preview[data-state='undone'] {
+  padding: var(--ran-space-2) 0;
+  border: 0;
+  background: transparent;
+}
+.agent-plan-preview[data-state='verified'] .agent-plan-status,
+.agent-plan-preview[data-state='sent'] .agent-plan-status,
+.agent-plan-preview[data-state='undone'] .agent-plan-status {
+  color: var(--ran-color-text);
+  font-size: var(--ran-text-label-2);
+  font-weight: var(--ran-text-label-weight);
+}
+.agent-plan-undo {
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+}
+.agent-plan-comparison {
+  max-height: 280px;
+  overflow: auto;
+  border-radius: 0;
+  background: transparent;
+  padding: var(--ran-space-1) 0;
+}
+.agent-plan-comparison table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+}
+.agent-plan-comparison caption {
+  text-align: start;
+  padding-bottom: var(--ran-space-2);
+  color: var(--ran-color-text-secondary);
+}
+.agent-plan-comparison th,
+.agent-plan-comparison td {
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--ran-color-border);
+  padding: calc(var(--ran-space-3) / 2);
+  overflow-wrap: anywhere;
+}
+.agent-plan-comparison code {
+  white-space: pre-wrap;
+}
+.agent-plan-diff,
+.agent-plan-record pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: var(--ran-text-label-2);
+  line-height: 1.7;
+  margin: 0;
+}
+.agent-plan-diff del,
+.agent-plan-diff ins {
+  display: block;
+  padding: var(--ran-space-1) 0 var(--ran-space-1) var(--ran-space-3);
+  margin-block: var(--ran-space-1);
+  border-radius: 0;
+  border-inline-start: 2px solid var(--ran-color-border-hover);
+  text-decoration: none;
+}
+.agent-plan-diff del {
+  background: transparent;
+  color: var(--ran-color-text-secondary);
+}
+.agent-plan-diff ins {
+  background: transparent;
+  color: var(--ran-color-text);
+  font-weight: var(--ran-text-copy-weight);
+}
+.agent-plan-record summary {
+  cursor: pointer;
+  padding: calc(var(--ran-space-3) / 2) 0;
+  font-size: var(--ran-text-label-3);
+}
+.agent-plan-draft {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  border: 1px solid var(--ran-color-border);
+  border-radius: var(--ran-radius-sm);
+  background: var(--ran-color-bg-elevated);
+  color: var(--ran-color-text);
+  font: inherit;
+  line-height: 1.6;
+  padding: calc(var(--ran-space-4) / 2 + var(--ran-space-1) / 2);
+  margin-bottom: var(--ran-space-2);
+}
+.agent-refinement-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ran-space-2);
+  padding: calc(var(--ran-space-3) / 2) 0;
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text-secondary);
+}
+.agent-refinement-context[hidden] {
+  display: none;
+}
+.agent-refinement-context button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.agent-plan-preview:focus-visible,
+.agent-plan-preview :is(summary, textarea, r-button):focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+
+.agent-prepare-action {
+  border: 0;
+  background: transparent;
+  color: var(--ran-color-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: var(--ran-size-7);
+  padding: 0;
+  cursor: pointer;
+}
+.agent-prepare-action[hidden] {
+  display: none;
+}
+.agent-custom-sources h3 {
+  font-size: var(--ran-text-label-2);
+  font-weight: 500;
+  margin: 0 0 var(--ran-space-3);
+}
+
+.agent-model-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ran-space-2);
+}
+
+/* Listening is an actual state, not simulated microphone activity. */
+.agent-speech[data-state='listening'] .agent-speech-mic {
+  color: var(--ran-color-text);
+  background: var(--ran-color-bg-muted);
+}
+.agent-speech-processing svg {
+  display: none !important;
+}
+.agent-speech-processing::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: agent-speech-spin 1s linear infinite;
+}
+@keyframes agent-speech-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-speech-processing::before {
+    animation: none;
+  }
+}

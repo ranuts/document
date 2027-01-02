@@ -1,0 +1,486 @@
+/* ── Document assistant ───────────────────────────── */
+/* Dock mode: the editor gives up 360px so the panel sits beside it instead of
+   overlaying the document. DocsAPI REPLACES the #iframe placeholder div with the
+   editor <iframe> (name="frameEditor", no id) inside #app, so target that iframe
+   directly. Narrowing it makes OnlyOffice reflow its content. */
+#app iframe {
+  transition: width var(--ran-motion-duration-base) ease;
+}
+body.agent-docked #app iframe {
+  width: calc(100% - var(--agent-panel-width, 432px)) !important;
+}
+.agent-panel-resizer {
+  position: absolute;
+  left: -4px;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+.agent-panel-resizer:hover,
+.agent-panel-resizer:focus-visible {
+  background: var(--ran-color-border);
+  outline: none;
+}
+.agent-panel-resize-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  cursor: col-resize;
+}
+body.agent-panel-resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+body.agent-panel-resizing #app iframe {
+  transition: none;
+}
+@media (max-width: 480px) {
+  .agent-panel-resizer {
+    display: none;
+  }
+  body.agent-docked #app iframe {
+    width: 100% !important;
+  }
+}
+.agent-panel-hidden {
+  display: none;
+}
+.agent-document-scope {
+  display: inline-flex;
+  max-width: 100%;
+  margin-top: var(--ran-space-2);
+  padding: var(--ran-space-1) var(--ran-space-2);
+  border-radius: var(--ran-radius-sm);
+  background: var(--ran-color-bg-muted);
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.2;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent-document-scope:empty {
+  display: none;
+}
+.agent-panel-clear:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+.agent-panel-clear {
+  flex: 0 0 var(--ran-size-7);
+  width: var(--ran-size-7);
+  height: var(--ran-size-7);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ran-color-border);
+  border-radius: var(--ran-radius-sm);
+  background: var(--ran-color-bg-elevated);
+  color: var(--ran-color-text-secondary);
+  cursor: pointer;
+}
+.agent-panel-clear:hover {
+  background: var(--ran-color-bg-hover);
+  color: var(--ran-color-text);
+}
+/* Box, border, background, colour and cursor come from the shared
+   `.agent-panel-header button` rule, which outranks this class; only the glyph
+   sizing belongs here. */
+.agent-panel-close {
+  font-size: var(--ran-text-heading-3);
+  line-height: 1;
+}
+.agent-panel-close:hover {
+  color: var(--ran-color-text);
+}
+/* Gear button: toggles the settings block. Sits left of the close button. */
+.agent-panel-settings-toggle:hover {
+  color: var(--ran-color-text);
+}
+/* Collapsed by default; the header gear toggles it. */
+.agent-history-options {
+  min-width: 0;
+  margin: 0;
+  padding-top: var(--ran-space-4);
+  border-top: 1px solid var(--ran-color-border-secondary);
+  font-size: var(--ran-text-label-2);
+  line-height: 1.5;
+}
+.agent-history-management > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: var(--ran-size-7);
+  padding: var(--ran-space-1) 0;
+  color: var(--ran-color-text-secondary);
+  font-weight: var(--ran-text-label-weight);
+  cursor: pointer;
+  list-style: none;
+}
+.agent-history-management > summary::-webkit-details-marker {
+  display: none;
+}
+.agent-history-management > summary::after {
+  content: '+';
+  font-size: var(--ran-text-copy-1);
+}
+.agent-history-management[open] > summary::after {
+  content: '−';
+}
+.agent-history-management label {
+  margin-top: var(--ran-space-3);
+}
+.agent-history-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ran-space-2);
+}
+.agent-history-save {
+  flex: 0 0 var(--ran-size-1);
+  width: var(--ran-size-1);
+  height: var(--ran-size-1);
+  margin: var(--ran-space-1) 0 0;
+  accent-color: var(--ran-color-primary);
+}
+.agent-history-status {
+  margin: var(--ran-space-2) 0 var(--ran-space-4);
+  color: var(--ran-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.agent-history-confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ran-space-2);
+}
+.agent-history-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ran-space-4);
+  /* Own 8px of the panel gutter so the visible icon/label columns stay
+     aligned with the checkbox while each button keeps inline padding. */
+  margin-inline-start: calc(-1 * var(--ran-space-2));
+}
+.agent-history-transfer-actions,
+.agent-history-danger-actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--ran-space-2);
+  min-width: 0;
+}
+.agent-history-confirmation {
+  margin-top: var(--ran-space-3);
+}
+.agent-history-confirmation[hidden] {
+  display: none;
+}
+.agent-history-confirmation span {
+  flex-basis: 100%;
+}
+.agent-history-options button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--ran-size-7);
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--ran-space-1) var(--ran-space-3);
+  border: 1px solid var(--ran-color-border);
+  border-radius: var(--ran-radius-sm);
+  background: var(--ran-color-bg-elevated);
+  color: var(--ran-color-text);
+  font: inherit;
+  font-size: var(--ran-text-button-size);
+  font-weight: var(--ran-text-button-weight);
+  line-height: var(--ran-line-height);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.agent-history-options button:enabled:hover {
+  border-color: var(--ran-color-border-hover);
+  background: var(--ran-color-bg-hover);
+}
+.agent-history-options button:enabled:active {
+  border-color: var(--ran-color-border-active);
+  background: var(--ran-color-bg-active);
+}
+/* The pane establishes the region; only each native button owns a surface.
+   A resting control shape must remain visible without pointer discovery. */
+.agent-history-actions button {
+  width: fit-content;
+  min-height: var(--app-control-touch);
+  justify-content: flex-start;
+  gap: var(--ran-space-2);
+  padding: var(--ran-space-3) var(--ran-space-2);
+  border: 0;
+  border-radius: var(--ran-radius-sm);
+  background: var(--ran-color-bg-hover);
+  box-shadow: inset 0 0 0 1px var(--ran-color-border);
+  text-align: start;
+  font-size: var(--ran-text-label-1);
+  font-weight: var(--ran-text-label-weight);
+}
+.agent-history-actions button:enabled:hover {
+  background: var(--ran-color-bg-active);
+}
+.agent-history-actions button:enabled:active {
+  background: color-mix(in srgb, var(--ran-color-bg-active) 96%, var(--ran-color-text));
+}
+.agent-history-actions button svg {
+  flex: 0 0 var(--ran-size-1);
+  width: var(--ran-size-1);
+  height: var(--ran-size-1);
+  color: var(--ran-color-text-secondary);
+}
+.agent-history-action-label {
+  min-width: 0;
+}
+.agent-history-actions button:disabled svg {
+  color: inherit;
+}
+.agent-history-options button:is(.agent-history-delete-current, .agent-history-delete-all):enabled {
+  color: var(--app-danger-hover);
+}
+.agent-history-danger-actions button svg {
+  color: inherit;
+}
+.agent-history-options button:is(.agent-history-delete-current, .agent-history-delete-all):enabled:hover {
+  color: var(--app-danger-active);
+}
+.agent-history-options button:is(.agent-history-delete-current, .agent-history-delete-all):enabled:active {
+  color: var(--app-danger-active);
+}
+.agent-history-options .agent-history-confirm:enabled {
+  color: var(--app-danger-foreground);
+  border-color: var(--app-danger-fill);
+  background: var(--app-danger-fill);
+}
+.agent-history-options .agent-history-confirm:enabled:hover {
+  border-color: var(--app-danger-hover);
+  background: var(--app-danger-hover);
+}
+.agent-history-options .agent-history-confirm:enabled:active {
+  border-color: var(--app-danger-active);
+  background: var(--app-danger-active);
+}
+.agent-history-options button:disabled {
+  color: var(--ran-color-text-disabled);
+  border-color: var(--ran-color-border);
+  background: var(--ran-color-bg-muted);
+  cursor: default;
+}
+.agent-history-options button:focus-visible,
+.agent-history-options input:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+.agent-history-actions button:focus-visible {
+  outline-offset: -2px;
+}
+.agent-panel-key-label {
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text-secondary);
+}
+/* ranui r-input draws its own field — host carries layout only (no border). */
+.agent-panel-key-input,
+.agent-panel-ollama-model {
+  width: 100%;
+  box-sizing: border-box;
+}
+/* The conversation list, input box, and message bubbles now live in the
+   @ranuts/chat-ui ChatView (it injects its own `cui-*` styles). It must flex to
+   fill the panel's remaining height below the header/settings/toolbar. */
+.agent-panel .cui-msg-agent,
+.agent-panel .cui-msg-error,
+.agent-panel .cui-activity {
+  max-width: 72ch;
+}
+.agent-panel .cui-msg-user {
+  max-width: min(88%, 64ch);
+}
+.agent-panel .cui-composer:focus-within {
+  border-color: var(--ran-color-text-secondary);
+  box-shadow: none;
+}
+.agent-panel .cui-message-actions .cui-apply {
+  min-height: var(--ran-size-7);
+  padding: var(--ran-space-1) var(--ran-space-2);
+  border: 1px solid var(--ran-color-border);
+  border-radius: var(--ran-radius-sm);
+  background: var(--ran-color-bg-elevated);
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  font-weight: var(--ran-text-button-weight);
+}
+.agent-panel .cui-message-actions .cui-apply:hover:not(:disabled) {
+  border-color: var(--ran-color-border-hover);
+  background: var(--ran-color-bg-hover);
+  color: var(--ran-color-text);
+}
+.agent-panel .cui-message-actions .cui-apply[data-state='verified'] {
+  border-color: var(--ran-color-success);
+  color: var(--ran-color-success);
+}
+.agent-panel .cui-message-actions .cui-apply:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+.agent-panel .cui-msg-tool .cui-bubble,
+.agent-panel .cui-send:disabled {
+  background: var(--ran-color-bg-muted);
+  color: var(--ran-color-text-secondary);
+}
+.agent-panel .cui-scroll-bottom {
+  color: var(--ran-color-text-secondary);
+}
+.agent-plan-mode {
+  display: flex;
+  align-items: center;
+  gap: var(--ran-space-1);
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+}
+.agent-writing-task,
+.agent-writing-language {
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  padding: var(--ran-space-1) calc(var(--ran-space-1) / 2);
+  background: transparent;
+  color: var(--ran-color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.agent-plan-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ran-space-2);
+  padding: var(--ran-space-3) 0;
+  margin: var(--ran-space-2) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ran-color-text);
+  max-height: none;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.agent-plan-preview[hidden],
+.agent-writing-task[hidden],
+.agent-writing-language[hidden] {
+  display: none;
+}
+.agent-plan-target,
+.agent-plan-status {
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.agent-plan-before,
+.agent-plan-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  margin: 0;
+}
+.agent-plan-buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--ran-space-1) var(--ran-space-2);
+  flex-wrap: wrap;
+}
+.agent-plan-buttons r-button {
+  font-size: var(--ran-text-label-3);
+  --ran-btn-font-size: var(--ran-text-label-3);
+  --ran-btn-padding: var(--ran-space-1) var(--ran-space-2);
+  --ran-btn-font-weight: var(--ran-text-label-weight);
+  --ran-btn-box-shadow: none;
+}
+.agent-panel .agent-plan-buttons r-button::part(content) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: var(--ran-size-7);
+  padding: var(--ran-space-1) var(--ran-space-2);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.5;
+  font-weight: 500;
+}
+.agent-panel .cui-msg-error .cui-bubble {
+  background: transparent;
+  border: 0;
+  border-left: 2px solid var(--ran-color-danger);
+  border-radius: 0;
+  padding: calc(var(--ran-space-1) / 2) 0 calc(var(--ran-space-1) / 2) var(--ran-space-3);
+  color: var(--ran-color-text-secondary);
+}
+
+/* r-select draws its own control — host carries layout only. */
+.agent-panel-provider {
+  width: 100%;
+  box-sizing: border-box;
+}
+.agent-panel-note:empty {
+  display: none;
+}
+.agent-panel-link {
+  color: var(--ran-color-link);
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+.agent-panel-link:hover,
+.agent-panel-link:focus-visible {
+  /* One step up the blue ladder from --ran-color-link. Not --ran-color-primary-hover:
+     since ranui 0.4 that is the near-black #383838, a light-only literal that would
+     leave the hover state invisible in dark mode. */
+  color: var(--ran-blue-900);
+}
+/* (Review / quote / clear moved into ChatView's `.cui-actions` slot above the
+   input; the old top toolbar is gone.) */
+
+/* ranui renders select dropdowns and popovers as body-level <r-dropdown>
+   portals, which the agent panel (z-index 10000) would otherwise cover. Since
+   ranui 0.5.1 the floating controller writes the layer inline as
+   var(--ran-dropdown-host-z-index, var(--ran-z-dropdown, 1100)), so lift it
+   through that property; a plain z-index rule loses to the inline style. */
+r-dropdown[role='listbox'] {
+  --ran-dropdown-host-z-index: 100000;
+}
+
+/* r-select / r-button below render themselves — host carries layout only. */
+.agent-panel-model {
+  flex: 1;
+  min-width: 0;
+}
+.agent-panel-load {
+  box-shadow: none;
+  width: fit-content;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+/* ranui controls in the model row own their internal appearance. */
+
+/* ranui DESIGN.md §5: motion is a preference, not a given. Everything animated here is
+   decoration on a state that is already visible from the layout change, so honouring the
+   setting costs nothing and removes the vestibular trigger. Kept to this file's own
+   selectors — ranui's components carry their own reduced-motion rules. */
+@media (prefers-reduced-motion: reduce) {
+  .loading-mask {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+.agent-panel-gguf-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ran-space-2, 8px);
+  min-width: 0;
+}

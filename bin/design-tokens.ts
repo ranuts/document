@@ -60,14 +60,20 @@ export function auditDesignTokens(
   const foundation = read('public/ran-tokens.css');
   const application = read('public/app-tokens.css');
   const sharedChat = read('packages/chat-ui/src/styles.ts');
+  const allSources = designTokenSources(root);
+  const assistantBundle = allSources
+    .filter((f) => f === 'styles/assistant.css' || f.startsWith('styles/assistant/'))
+    .map(read)
+    .join('\n');
   const errors: TokenAuditError[] = [];
   const inspect = (file: string, source: string) => {
     // Only CSS in HTML participates: text, SVG artwork, meta colours and script
     // strings are not stylesheet consumers.
     const css = authoredStyles(file, source);
+    const isAssistant = file === 'styles/assistant.css' || file.startsWith('styles/assistant/');
     const dependencies = file.endsWith('.html') ? [] : [foundation];
     if (!file.endsWith('.html') && file !== 'packages/chat-ui/src/styles.ts') dependencies.push(application);
-    if (file === 'styles/assistant.css') dependencies.push(sharedChat);
+    if (isAssistant) dependencies.push(sharedChat, assistantBundle);
     if (file.endsWith('.html')) {
       for (const [, path] of source.matchAll(/<link[^>]*href="\/([^"?]+\.css)"/g)) {
         // Font files define @font-face, not application roles.
@@ -76,11 +82,11 @@ export function auditDesignTokens(
     }
     // The resizer writes this geometry onto the host at runtime. It is not a
     // colour/spacing role and has a local fallback before the panel mounts.
-    const external = file === 'styles/assistant.css' ? ['--agent-panel-width'] : [];
+    const external = isAssistant ? ['--agent-panel-width'] : [];
     const missing = unresolvedTokens(css, dependencies, external);
     if (missing.length) errors.push({ file, missing });
   };
-  for (const file of designTokenSources(root)) inspect(file, read(file));
+  for (const file of allSources) inspect(file, read(file));
   for (const page of generated) inspect(`generated/${page.rel}`, page.html);
   return errors;
 }

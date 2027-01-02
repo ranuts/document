@@ -1,0 +1,369 @@
+/* The real file input remains focusable and opens the native picker. */
+.agent-panel-gguf-choose {
+  position: relative;
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--ran-space-2) var(--ran-space-3);
+  border: 1px solid var(--ran-color-border, var(--ran-gray-400));
+  border-radius: var(--ran-radius-sm);
+  color: var(--ran-color-text);
+  cursor: pointer;
+}
+.agent-panel-gguf-choose:focus-within {
+  outline: 2px solid var(--ran-color-primary, var(--ran-gray-1000));
+  outline-offset: 2px;
+}
+.agent-panel-gguf-files {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.agent-panel-gguf-filenames {
+  overflow-wrap: anywhere;
+  color: var(--ran-color-text);
+  font-size: var(--ran-text-label-3);
+}
+.agent-panel-gguf-filenames:empty {
+  display: none;
+}
+
+/* Document assistant: conversation, configuration and review are distinct surfaces. */
+/* Every icon-only control in the header shares one target box. They sit in a
+   single row, so unequal boxes read as misalignment rather than as hierarchy
+   (DESIGN.md §11, "Alignment is structure"). Coarse pointers grow them
+   together via --app-control-touch. */
+.agent-panel-header button,
+.agent-panel-quote {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ran-size-7);
+  height: var(--ran-size-7);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ran-radius-sm);
+  background: transparent;
+  color: var(--ran-color-text-secondary);
+  cursor: pointer;
+}
+.agent-panel-header button:hover,
+.agent-panel-quote:hover {
+  background: var(--ran-color-bg-muted);
+  color: var(--ran-color-text);
+}
+.agent-panel-settings-toggle {
+  /* The title owns flex:1, so the gear already sits against the trailing
+     controls; a margin here would fight the close button beside it. */
+  border: none;
+  background: none;
+  font-size: var(--ran-text-copy-1);
+  line-height: 1;
+  cursor: pointer;
+  margin: 0;
+}
+.agent-panel-header button:focus-visible,
+.agent-panel-quote:focus-visible,
+.agent-writing-task:focus-visible,
+.agent-writing-language:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+.agent-panel-review {
+  display: flex;
+  align-items: center;
+  gap: var(--ran-space-1);
+  color: var(--ran-color-text-secondary);
+  cursor: pointer;
+  font-size: var(--ran-text-label-3);
+}
+.agent-panel-note {
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text-secondary);
+  white-space: pre-line;
+  line-height: 1.6;
+}
+.agent-panel .cui-root {
+  --cui-bg: var(--ran-color-bg-elevated);
+  --cui-text: var(--ran-color-text);
+  --cui-muted: var(--ran-color-text-secondary);
+  --cui-border: var(--ran-color-border);
+  --cui-accent: var(--ran-color-primary);
+  --cui-accent-contrast: var(--ran-color-primary-text);
+  --cui-user-bg: var(--ran-color-bg-active);
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  font-family: inherit;
+}
+.agent-panel .cui-actions {
+  gap: var(--ran-space-2);
+}
+.agent-panel-quote {
+  margin-left: auto;
+}
+.agent-plan-heading {
+  font-size: var(--ran-text-label-1);
+  font-weight: var(--ran-text-heading-weight);
+  line-height: 1.5;
+}
+.agent-plan-proposed-label {
+  margin-top: var(--ran-space-1);
+  font-size: var(--ran-text-label-3);
+  font-weight: var(--ran-text-label-weight);
+  color: var(--ran-color-text-secondary);
+}
+.agent-plan-content,
+.agent-plan-before {
+  font-size: var(--ran-text-label-2);
+  line-height: 1.65;
+}
+.agent-plan-content {
+  padding: var(--ran-space-1) 0;
+  background: transparent;
+  border-radius: 0;
+  max-height: 240px;
+  overflow: auto;
+}
+.agent-plan-original {
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text-secondary);
+}
+.agent-plan-original summary,
+.agent-plan-secondary > summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: var(--ran-space-1) 0;
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+  color: var(--ran-color-text-secondary);
+}
+.agent-plan-secondary {
+  border-top: 1px solid var(--ran-color-border);
+  padding-top: var(--ran-space-1);
+}
+.agent-plan-secondary[open] > .agent-plan-buttons {
+  margin-top: var(--ran-space-1);
+}
+.agent-plan-secondary > summary:hover {
+  color: var(--ran-color-text);
+}
+.agent-plan-original .agent-plan-before {
+  max-height: 160px;
+  overflow: auto;
+  margin-top: var(--ran-space-2);
+}
+@media (max-width: 760px) {
+  body.agent-docked #app iframe {
+    width: 100% !important;
+  }
+}
+.agent-model-status:empty {
+  display: none;
+}
+
+/* A writing surface beside the document: quiet chrome, readable conversation,
+   and task choices that prepare a draft instead of sending on the user's behalf. */
+.agent-model-status {
+  overflow-wrap: anywhere;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  margin: 0 var(--agent-composer-inset) var(--ran-space-3);
+  padding: 0 0 0 calc(var(--agent-composer-inset) / 2);
+  border-left: 2px solid var(--ran-color-primary);
+  line-height: 1.55;
+}
+.agent-panel .cui-messages {
+  padding: var(--ran-space-6) var(--ran-space-4);
+  gap: var(--ran-space-4);
+  line-height: 1.75;
+}
+/* One block per element: the welcome surface used to declare these twice, and
+   the later copy silently won -- the earlier font-size and the flex row were
+   dead code that still read as intent. */
+.agent-panel .cui-empty {
+  width: 100%;
+  max-width: none;
+  margin: auto 0;
+  box-sizing: border-box;
+  padding: var(--ran-space-6) 0;
+  font-size: var(--ran-text-heading-2);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.25;
+}
+.agent-panel .cui-empty-actions {
+  display: block;
+  margin-top: var(--ran-space-3);
+}
+.agent-welcome-hint {
+  /* The actions row is a block, so a flex-basis here would be inert. */
+  margin: 0 0 var(--ran-space-6);
+  font-size: var(--ran-text-label-2);
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0;
+  color: var(--ran-color-text-secondary);
+}
+.agent-panel .cui-empty-actions .agent-configure {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ran-space-3) / 2);
+  margin-top: 0;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  font-weight: 400;
+  text-decoration: none;
+}
+.agent-panel .agent-configure::after {
+  content: '→';
+}
+.agent-panel .cui-empty-actions .agent-configure:hover {
+  color: var(--ran-color-text);
+}
+.agent-panel .cui-message-actions {
+  gap: calc(var(--ran-space-4) / 2 + var(--ran-space-1) / 2);
+  margin-top: calc(var(--ran-space-1) / 2);
+}
+.agent-panel .cui-message-actions button {
+  min-height: var(--ran-size-7);
+}
+.agent-panel .cui-input {
+  min-height: 1.65em;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  line-height: 1.65;
+}
+.agent-panel .cui-composer-bar {
+  margin-top: var(--ran-space-2);
+}
+@media (max-width: 480px) {
+  .agent-panel-header button,
+  .agent-panel-quote,
+  .agent-panel-clear {
+    width: var(--app-control-touch);
+    height: var(--app-control-touch);
+    flex-shrink: 0;
+  }
+  .agent-panel-clear {
+    flex-basis: var(--app-control-touch);
+  }
+  .agent-panel .cui-messages {
+    padding: var(--ran-space-6) var(--ran-space-4);
+  }
+  .agent-panel .cui-footer {
+    padding-bottom: max(var(--ran-space-4), env(safe-area-inset-bottom));
+  }
+}
+
+/* Reserve the composer when a keyboard or short window reduces usable height. */
+@container agent-panel (max-height: 600px) {
+  .agent-panel-header {
+    min-height: 48px;
+    padding: var(--ran-space-2) var(--ran-space-4);
+  }
+  .agent-model-status {
+    margin-bottom: calc(var(--ran-space-3) / 2);
+  }
+  .agent-panel-settings {
+    box-sizing: border-box;
+    max-height: min(35%, max(32px, calc(100dvh - 280px)));
+    padding: var(--ran-space-2);
+  }
+  .agent-panel .cui-root {
+    min-height: 124px;
+  }
+  .agent-panel .cui-messages {
+    padding: 0 var(--ran-space-4);
+  }
+  .agent-panel .cui-footer {
+    padding: var(--ran-space-2) var(--ran-space-4);
+    padding-bottom: max(var(--ran-space-2), env(safe-area-inset-bottom));
+  }
+  .agent-panel .cui-composer {
+    padding: calc(var(--ran-space-4) / 2 + var(--ran-space-1) / 2);
+  }
+  .agent-panel .cui-input {
+    min-height: 1.65em;
+    max-height: 160px;
+  }
+  .agent-panel .cui-composer-bar {
+    margin-top: var(--ran-space-2);
+  }
+}
+
+/* A single compact loading surface beside the existing model status. */
+.agent-runtime-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--ran-space-2);
+  padding: var(--ran-space-3) var(--ran-space-4);
+}
+.agent-runtime-row[hidden],
+.agent-runtime-row [hidden] {
+  display: none !important;
+}
+.agent-runtime-row .agent-model-status {
+  display: block;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.agent-model-progress {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin: 0;
+  grid-column: 1 / -1;
+  accent-color: var(--ran-color-primary);
+}
+.agent-runtime-row r-button {
+  justify-self: end;
+}
+.agent-panel .agent-runtime-row r-button::part(content) {
+  min-height: var(--ran-size-7);
+  padding: var(--ran-space-1) var(--ran-space-2);
+  font-size: var(--ran-text-label-2);
+}
+.agent-panel .agent-runtime-row r-button::part(button) {
+  box-shadow: none;
+}
+.agent-device-section .agent-runtime-row {
+  padding: var(--ran-space-3) 0;
+}
+@media (max-height: 600px) {
+  .agent-runtime-row {
+    padding: var(--ran-space-2) var(--ran-space-4);
+  }
+}
+
+/* Optional GPU sources stay together without occupying the settings home. */
+.agent-model-sources[hidden] {
+  display: none;
+}
+.agent-model-sources summary {
+  cursor: pointer;
+  padding: var(--ran-space-1) 0;
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+}
+.agent-model-sources summary:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 2px;
+}
+.agent-model-sources r-input {
+  display: block;
+  margin-top: var(--ran-space-3);
+}

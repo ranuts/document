@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+
+const readCss = (file: string): string =>
+  readFileSync(file, 'utf8').replace(/@import\s+['"](\.[^'"]+)['"]\s*;/g, (_, rel: string) =>
+    readCss(resolve(dirname(file), rel)),
+  );
 
 /**
  * The rules that replaced Tailwind's preflight.
@@ -17,10 +22,7 @@ import { describe, expect, it } from 'vitest';
  * E2E case opens, which is why the check is cheap and lives here.
  */
 const ROOT = resolve(__dirname, '../..');
-const css =
-  readFileSync(resolve(ROOT, 'styles/base.css'), 'utf8') +
-  '\n' +
-  readFileSync(resolve(ROOT, 'styles/assistant.css'), 'utf8');
+const css = readCss(resolve(ROOT, 'styles/base.css'));
 const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
