@@ -26,6 +26,8 @@ Local reproduction against `public/sdkjs/common/wasm/x2t/x2t.wasm.br` proved tha
 - Updated `X2T_INITIAL_PAGES` (`4533` -> `4539`, 284 MB) in `lib/onlyoffice/wasm-memory.ts` and `test/unit/onlyoffice-wasm-memory.test.ts`.
 - Updated the pinned decompressed `x2t.wasm` SHA-256 and `CHtmlFile2` glue assertion in `test/unit/vendor-contract.test.ts`.
 - Added unit regression test `test/unit/x2t-odt-xml-id.test.ts` executing the shipped `x2t.wasm.br` + `x2t.js` on an in-memory `.odt` containing `<text:p xml:id="p1">` and `<text:list xml:id="list1">`.
+- Enriched E2E ODF fixtures in `test/e2e/lib/odf.ts` with `xml:id` attributes, headings, and lists across `.odt`, `.ods`, and `.odp`, re-enabled the previously skipped `.odp` save -> reopen -> save idempotence test in `test/e2e/odf-formats.spec.ts`, and updated `docs/test-matrix.md`.
+- Added path-triggered `.github/workflows/engine-regression.yml` so any PR touching `x2t.wasm`, `sdkjs`, `web-apps`, `packages/converter`, or `lib/onlyoffice/wasm-memory.ts` automatically runs Firefox + WebKit core engine E2E and a sampled real-world Apache Tika ODF + Apache POI Office corpus.
 
 ## Problems and fixes
 

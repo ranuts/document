@@ -92,54 +92,52 @@ test.describe('OpenDocument formats (real editor)', () => {
       expect(result.savedSize).toBeGreaterThan(0);
     });
 
-    // Minimal ODP after one x2t round-trip fails to reopen with a wasm
-    // signature mismatch; odt/ods reopen cleanly. Cover the reopen path where
-    // it works; odp keeps the native+PDF coverage above.
-    if (doc.ext !== 'odp') {
-      test(`${doc.label}: save then reopen then save stays a zip`, async ({ page }) => {
-        await page.goto('/embed-demo.html');
-        await expect(page.locator('#status')).toHaveText('ready', { timeout: 60_000 });
+    // Re-open idempotence across all three ODF formats (including ODP, which
+    // previously hit libxml2's xmlHashDeallocator indirect-call trap on reopen
+    // before the x2t.wasm fix in #384).
+    test(`${doc.label}: save then reopen then save stays a zip`, async ({ page }) => {
+      await page.goto('/embed-demo.html');
+      await expect(page.locator('#status')).toHaveText('ready', { timeout: 60_000 });
 
-        const result = await page.evaluate(
-          async ([b64, ext]) => {
-            const bin = atob(b64 as string);
-            const bytes = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-            await post('document:open-buffer', {
-              fileName: `idempotent.${ext}`,
-              buffer: bytes.buffer,
-              readonly: false,
-            });
-            const first = await post('document:save', {});
-            const firstBytes = new Uint8Array(await first.file.arrayBuffer());
-            await post('document:open-buffer', {
-              fileName: `idempotent.${ext}`,
-              buffer: firstBytes.buffer,
-              readonly: false,
-            });
-            const second = await post('document:save', {});
-            const secondBytes = new Uint8Array(await second.file.arrayBuffer());
-            const magic = (buf: Uint8Array) => String.fromCharCode(...buf.slice(0, 4));
-            return {
-              firstName: first.file.name as string,
-              secondName: second.file.name as string,
-              firstMagic: magic(firstBytes),
-              secondMagic: magic(secondBytes),
-              firstSize: firstBytes.byteLength,
-              secondSize: secondBytes.byteLength,
-            };
-          },
-          [toBase64(buildOdf(doc)), doc.ext] as const,
-        );
+      const result = await page.evaluate(
+        async ([b64, ext]) => {
+          const bin = atob(b64 as string);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          await post('document:open-buffer', {
+            fileName: `idempotent.${ext}`,
+            buffer: bytes.buffer,
+            readonly: false,
+          });
+          const first = await post('document:save', {});
+          const firstBytes = new Uint8Array(await first.file.arrayBuffer());
+          await post('document:open-buffer', {
+            fileName: `idempotent.${ext}`,
+            buffer: firstBytes.buffer,
+            readonly: false,
+          });
+          const second = await post('document:save', {});
+          const secondBytes = new Uint8Array(await second.file.arrayBuffer());
+          const magic = (buf: Uint8Array) => String.fromCharCode(...buf.slice(0, 4));
+          return {
+            firstName: first.file.name as string,
+            secondName: second.file.name as string,
+            firstMagic: magic(firstBytes),
+            secondMagic: magic(secondBytes),
+            firstSize: firstBytes.byteLength,
+            secondSize: secondBytes.byteLength,
+          };
+        },
+        [toBase64(buildOdf(doc)), doc.ext] as const,
+      );
 
-        expect(result.firstName).toBe(`idempotent.${doc.ext}`);
-        expect(result.secondName).toBe(`idempotent.${doc.ext}`);
-        expect(result.firstMagic).toBe('PK');
-        expect(result.secondMagic).toBe('PK');
-        expect(result.firstSize).toBeGreaterThan(0);
-        expect(result.secondSize).toBeGreaterThan(0);
-      });
-    }
+      expect(result.firstName).toBe(`idempotent.${doc.ext}`);
+      expect(result.secondName).toBe(`idempotent.${doc.ext}`);
+      expect(result.firstMagic).toBe('PK');
+      expect(result.secondMagic).toBe('PK');
+      expect(result.firstSize).toBeGreaterThan(0);
+      expect(result.secondSize).toBeGreaterThan(0);
+    });
   }
 });
 
