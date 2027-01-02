@@ -29,9 +29,9 @@ describe('x2t memory declaration', () => {
     // Neither is a tunable. `initial` cannot go below the module's ~267 MB
     // static/BSS footprint (measured: immutable i32 globals point at
     // 280292472), and `maximum` is a hard ceiling that large documents need.
-    expect(X2T_INITIAL_PAGES).toBe(4533);
+    expect(X2T_INITIAL_PAGES).toBe(4539);
     expect(X2T_MAXIMUM_PAGES).toBe(32768);
-    expect(X2T_INITIAL_MB).toBe(283);
+    expect(X2T_INITIAL_MB).toBe(284);
   });
 });
 

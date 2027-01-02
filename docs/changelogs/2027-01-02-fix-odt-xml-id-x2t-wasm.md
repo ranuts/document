@@ -1,0 +1,48 @@
+# 2027-01-02 — Ship rebuilt `x2t.wasm` fixing ODT `xml:id` `indirect call signature mismatch` (#384)
+
+## Context
+
+Issue [#384](https://github.com/ranuts/document/issues/384) reported two blockers for `.odt` users:
+
+1. Missing `.odt`/`.ods`/`.odp`/`.rtf`/`.txt` in the landing-page file picker (fixed in PR [#386](https://github.com/ranuts/document/pull/386)).
+2. `RuntimeError: indirect call signature mismatch` (V8: `RuntimeError: function signature mismatch`) when opening complex `.odt` files.
+
+Local reproduction against `public/sdkjs/common/wasm/x2t/x2t.wasm.br` proved that **any** `xml:id="..."` attribute on any ODT element (emitted routinely by LibreOffice Writer on paragraphs, headings, lists, and bookmarks) triggered a WASM indirect-call trap during `xmlFreeDoc` cleanup, because `libxml2` in ONLYOFFICE `core/DesktopEditor/xml/libxml2/{valid.c,xmlreader.c}` cast 1-argument destructors (`xmlFreeID`, `xmlFreeElement`, `xmlFreeAttribute`, `xmlFreeNotation`, `xmlFreeRefList`) to the 2-argument `xmlHashDeallocator` function-pointer type (`void (*)(void *, xmlChar *)`).
+
+## Thinking and evaluation
+
+| Option                                                                                                                                                            | Decision     | Reason                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fix `libxml2` `xmlHashDeallocator` wrappers in `ranuts/onlyoffice-x2t-wasm`, rebuild `x2t.wasm` + `x2t.js`, and upstream the PR to `cryptpad/onlyoffice-x2t-wasm` | **Chosen**   | Eliminates the root cause in C/C++ with zero runtime preprocessing overhead and preserves `xml:id` metadata cleanly; benefits the whole upstream ecosystem. |
+| Strip `xml:id` attributes from ODT XML in JS before calling x2t                                                                                                   | **Rejected** | App-layer workaround that adds ZIP repackaging cost, risks mutating document cross-references/bookmarks, and leaves the underlying WASM trap unfixed.       |
+
+## Approach
+
+- Rebuilt `x2t.wasm.br` (6.56 MB, down from 6.58 MB; 36.7 MB uncompressed vs 40.2 MB previously) and `x2t.js` from `ranuts/onlyoffice-x2t-wasm` (`fix/odt-xml-id-and-starmath`, CI run `53158909077`) with:
+  - Proper 2-argument `xmlHashDeallocator` wrappers in `valid.c` (5 wrappers, 7 call sites) and `xmlreader.c` (1 wrapper, 1 call site);
+  - `StarMath2OOXML` sources linked into `OdfFormatLib`'s `core_release` build;
+  - `TextHyphen.cpp` compatibility fix for dynamic `hashtab->size` from upstream `hunspell/hyphen`.
+- Updated `public/sdkjs/common/wasm/x2t/x2t.wasm.br` and `public/sdkjs/common/wasm/x2t/x2t.js`.
+- Updated `X2T_INITIAL_PAGES` (`4533` -> `4539`, 284 MB) in `lib/onlyoffice/wasm-memory.ts` and `test/unit/onlyoffice-wasm-memory.test.ts`.
+- Updated the pinned decompressed `x2t.wasm` SHA-256 and `CHtmlFile2` glue assertion in `test/unit/vendor-contract.test.ts`.
+- Added unit regression test `test/unit/x2t-odt-xml-id.test.ts` executing the shipped `x2t.wasm.br` + `x2t.js` on an in-memory `.odt` containing `<text:p xml:id="p1">` and `<text:list xml:id="list1">`.
+
+## Problems and fixes
+
+- **`x2t.wasm` declared `initial` memory moved from `4533` to `4539` pages (+384 KB)**:
+  - Root cause: linking `StarMath2OOXML` and `HtmlFile2` slightly increased static memory.
+  - Fix: updated `X2T_INITIAL_PAGES` in `lib/onlyoffice/wasm-memory.ts` and `test/unit/onlyoffice-wasm-memory.test.ts` so the user-facing OOM message and memory probe stay exact.
+- **`x2t.js` no longer stubs `_ZN10CHtmlFile2C1Ev`**:
+  - Root cause: the new build links `HtmlFile2` directly.
+  - Fix: updated the assertion in `test/unit/vendor-contract.test.ts`.
+
+## Verification
+
+- Local Node 26 verification across 13 real-world `.odt` fixtures from Apache Tika + `xml-id-list.odt`: 11/11 non-encrypted `xml:id` / styles / embedded `.odt` files passed (`rc=0`, non-empty `out.bin`), including previously crashing `testStyles.odt` (`9769 bytes`) and `xml-id-list.odt` (`1493 bytes`).
+- `node bin/x2t-memory-report.ts`: verified `initial = 4539 pages (283.7 MB)`, `maximum = 32768 pages (2048.0 MB)`.
+- `pnpm run lint:ts` (`oxlint` + `tsc --noEmit`): 0 warnings, 0 errors.
+- `pnpm exec vitest run test/unit/vendor-contract.test.ts test/unit/x2t-odt-xml-id.test.ts test/unit/onlyoffice-wasm-memory.test.ts test/unit/docker-wasm.test.ts test/unit/changelog-index.test.ts`: all passed.
+
+## Leftovers
+
+- One StarMath formula fixture (`testODFwithOOo3.odt`) progressed past the missing-symbol abort into a separate `RuntimeError: memory access out of bounds` inside `StarMath2OOXML`; track and fix in a follow-up `onlyoffice-x2t-wasm` PR.

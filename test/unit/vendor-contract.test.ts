@@ -116,7 +116,7 @@ describe('vendor contract sentinel', () => {
     expect(src).toContain('convertFromBin');
   });
 
-  it('x2t.wasm is the verified 9.4 build (content hash pinned; re-verify every guard on change)', () => {
+  it('x2t.wasm is the verified ranuts build with libxml2 xmlHashDeallocator fix (content hash pinned)', () => {
     // Hash the *decompressed* module, not the container around it. That is the
     // invariant worth pinning -- "these are the vendor's bytes" -- and it
     // survives recompressing, which we have now done twice (zopfli gzip, then
@@ -124,7 +124,7 @@ describe('vendor contract sentinel', () => {
     // have tied provenance to the choice of compressor.
     const wasm = brotliDecompressSync(readFileSync(resolve(ROOT, 'public/sdkjs/common/wasm/x2t/x2t.wasm.br')));
     expect(createHash('sha256').update(wasm).digest('hex')).toBe(
-      '7db02f5c74976a82c3fe630c371a163d5df669a6c84fddc553f03e76f67d3dd2',
+      'e61551cef04548a2e7778096ff1fe4e1ad9f372d14b762f52b37b47c9258a46b',
     );
   });
 
@@ -187,10 +187,9 @@ describe('vendor contract sentinel', () => {
     expect(declared).toEqual({ initial: X2T_INITIAL_PAGES, maximum: X2T_MAXIMUM_PAGES });
   });
 
-  it('x2t.js glue still stubs the HTML importer (isHtmlDocument routing exists because of this)', () => {
-    // If a future wasm build links CHtmlFile2, the SheetJS detour for
-    // HTML-as-xls becomes optional; revisit lib/converter.ts then.
-    expect(read('public/sdkjs/common/wasm/x2t/x2t.js')).toContain('_ZN10CHtmlFile2C1Ev');
+  it('x2t.js glue links CHtmlFile2 directly (no missing-symbol stub)', () => {
+    // Built from ranuts/onlyoffice-x2t-wasm with HtmlFile2 linked in.
+    expect(read('public/sdkjs/common/wasm/x2t/x2t.js')).not.toContain('_ZN10CHtmlFile2C1Ev');
   });
 
   /**
