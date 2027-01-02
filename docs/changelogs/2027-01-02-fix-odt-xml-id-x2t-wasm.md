@@ -40,7 +40,10 @@ Local reproduction against `public/sdkjs/common/wasm/x2t/x2t.wasm.br` proved tha
   - Fix: updated the assertion in `test/unit/vendor-contract.test.ts`.
 - **First `engine-regression.yml` corpus run skipped Tika `.odt`/`.ods`/`.odp`/`.rtf` files and tripped on 3 POI `mailMergeSource` `.docx` files**:
   - Root cause: `test/e2e/corpus.spec.ts` only listed OOXML/legacy Office extensions in `SUPPORTED` / `SAVE_TARGET`, and 3 POI `.docx` files (`52288.docx`, `52449.docx`, `60316.docx`) contain external `file:///` references intentionally rejected by the OOXML security sanitizer.
-  - Fix: added `.odt`/`.ods`/`.odp`/`.rtf` support to `test/e2e/corpus.spec.ts`, balanced POI sampling across `.docx`/`.xlsx`/`.pptx` (6 each) in `engine-regression.yml`, and excluded `52288|52449|60316` in `CORPUS_EXCLUDE`.
+  - Fix: added `.odt`/`.ods`/`.odp`/`.rtf` support to `test/e2e/corpus.spec.ts`, balanced POI sampling across `.docx`/`.xlsx`/`.pptx` in `engine-regression.yml`, excluded `52288|52449|60316`, `notaZip` (`testODTnotaZipFile.odt`), and malformed POI `45540|45541|45545` samples, and switched the sampled corpus run to `--workers=1` to avoid dual-worker WASM OOM in 7 GB CI runners.
+- **`test/e2e/wasm-memory.spec.ts` reported `heapMb = 0` on Emscripten 4.x `x2t.js`**:
+  - Root cause: Emscripten 4.x declares `var HEAPU8` / `var wasmMemory` on the worker global (`self`) rather than attaching `HEAPU8` onto `Module`, while `streaming: true`, `buffered: false`, and `calledRun: true` all passed.
+  - Fix: read `HEAPU8` from `Module.HEAPU8 ?? self.HEAPU8` with fallback to `self.wasmMemory?.buffer.byteLength`.
 
 ## Verification
 
