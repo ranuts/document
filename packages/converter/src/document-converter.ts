@@ -1,5 +1,5 @@
 import { runSpreadsheetWorker } from './spreadsheet-worker';
-import { createObjectURL, isZipContainer, scriptOnLoad } from 'ranuts/utils';
+import { isZipContainer, scriptOnLoad } from 'ranuts/utils';
 import type {
   BinConversionResult,
   ConversionResult,
@@ -8,10 +8,20 @@ import type {
 } from '@ranuts/shared/document-types';
 import { BASE_PATH, DOCUMENT_TYPE_MAP, getDocumentExtension } from '@ranuts/shared/document-utils';
 import { extractDocxMediaUrls } from './docx-zip';
-import { MIME_MAP, hasEditorBinSignature, saveFileToDisk } from './file-meta';
-import { canStreamWasm, fetchWasmResponse, x2tInstantiateError } from './x2t-loading';
+import { hasEditorBinSignature, saveFileToDisk } from './file-meta';
+import { canStreamWasm } from './x2t-loading';
 import { loadFontsForPdf } from './pdf-fonts';
 import { convertCsvToXlsx, convertHtmlTableToXlsx, loadXlsxLibrary } from './spreadsheet';
+import {
+  createConversionParams,
+  createWorkingDirectories,
+  executeConversion,
+  getDocumentType,
+  readMediaFiles,
+  sanitizeFileName,
+  writeMediaFiles,
+} from './x2t-helpers';
+import { installStreamingInstantiate, prepareWasmBinary } from './x2t-runtime';
 
 // The public surface of @ranuts/converter is this module; the pieces above
 // were split out of it on 2026-09-12 and are re-exported so nothing importing
@@ -54,7 +64,6 @@ export class X2TConverter {
   // Supported file type mapping
   private readonly DOCUMENT_TYPE_MAP: Record<string, DocumentType> = DOCUMENT_TYPE_MAP;
 
-  private readonly WORKING_DIRS = ['/working', '/working/media', '/working/fonts', '/working/themes'];
   private readonly SCRIPT_PATH = `${BASE_PATH}wasm/x2t/x2t.js`;
   private readonly WASM_PATH = `${BASE_PATH}wasm/x2t/x2t.wasm.br`;
   private readonly INIT_TIMEOUT = 300000;
@@ -109,87 +118,15 @@ export class X2TConverter {
     }
   }
 
-  /**
-   * Install emscripten's own `Module.instantiateWasm` hook so the module is
-   * compiled straight off the network.
-   *
-   * The hook must not throw synchronously -- `createWasm()` turns that into
-   * `false`, which is fatal -- so every failure is reported by rejecting, with
-   * the `X2T module` prefix a host's open-failure handling can recognise and
-   * the original wording kept after it. Not retried through the buffered path:
-   * the failure most expected here is the browser refusing x2t's heap, and
-   * asking for another 40 MB on an exhausted renderer only makes it worse.
-   */
   private installStreamingInstantiate(): void {
-    const globalScope = window as unknown as {
-      Module?: Record<string, unknown> & { instantiateWasm?: unknown };
-    };
-    if (globalScope.Module?.instantiateWasm) return;
-
-    const wasmPath = this.WASM_PATH;
-    const instantiateWasm = (
-      imports: WebAssembly.Imports,
-      successCallback: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void,
-    ): Record<string, never> => {
-      void (async () => {
-        try {
-          const response = await fetchWasmResponse(wasmPath);
-          if (!response.body) throw new Error('x2t WASM response has no body to stream');
-          // Re-wrapped only to state the Content-Type: the body is already the
-          // decoded module, but instantiateStreaming rejects anything not
-          // labelled application/wasm and we would rather not depend on each
-          // host typing a `.wasm` file correctly.
-          const { instance, module } = await WebAssembly.instantiateStreaming(
-            new Response(response.body, { headers: { 'Content-Type': 'application/wasm' } }),
-            imports,
-          );
-          successCallback(instance, module);
-        } catch (error) {
-          console.error('x2t WASM instantiation failed:', error);
-          const failure = x2tInstantiateError(error);
-          // Settle the pending initialize() before the rethrow: nothing else
-          // ever will (onRuntimeInitialized is never going to fire), so without
-          // this the caller waits out INIT_TIMEOUT for a failure already known.
-          this.wasmInstantiateFailure = failure;
-          this.onWasmInstantiateFailure?.(failure);
-          // Still rethrown: an unhandled rejection carrying the `X2T module`
-          // prefix is what a host's open-failure handling reads.
-          throw failure;
-        }
-      })();
-      return {};
-    };
-
-    globalScope.Module = { ...globalScope.Module, instantiateWasm };
+    installStreamingInstantiate(this.WASM_PATH, (failure) => {
+      this.wasmInstantiateFailure = failure;
+      this.onWasmInstantiateFailure?.(failure);
+    });
   }
 
-  /**
-   * Fallback for engines without streaming instantiation (see loadScript).
-   *
-   * Buffer the module and stash the bytes on `window.Module.wasmBinary`
-   * *before* x2t.js runs. Emscripten checks
-   * `if (Module['wasmBinary']) wasmBinary = Module['wasmBinary']` and then skips
-   * its own fetch/instantiateStreaming entirely.
-   *
-   * This puts the whole 42 MB in the frame at the moment x2t asks for its
-   * 283 MB heap, which is why it is the fallback and not the default.
-   */
   private async prepareWasmBinary(): Promise<void> {
-    const globalScope = window as unknown as {
-      Module?: Record<string, unknown> & { wasmBinary?: ArrayBuffer };
-    };
-    if (globalScope.Module?.wasmBinary) return; // already prepared
-
-    // Fetched through fetchWasmResponse so this path survives the same
-    // transient CDN answers the streaming one does. The response body is
-    // already the decoded module: the host declares the matching
-    // Content-Encoding for this URL and the browser undoes it.
-    const response = await fetchWasmResponse(this.WASM_PATH);
-    const wasmBinary = await response.arrayBuffer();
-
-    // Pre-seed the global Module so x2t.js (which reuses an existing global
-    // Module) picks up the binary. Preserve any properties already set.
-    globalScope.Module = { ...globalScope.Module, wasmBinary };
+    await prepareWasmBinary(this.WASM_PATH);
   }
 
   /**
@@ -274,185 +211,32 @@ export class X2TConverter {
     this.fontsLoaded = true;
   }
 
-  /**
-   * Create working directories
-   */
   private createWorkingDirectories(x2t: EmscriptenModule): void {
-    this.WORKING_DIRS.forEach((dir) => {
-      try {
-        x2t.FS.mkdir(dir);
-      } catch (error) {
-        // Directory may already exist, ignore error
-        console.warn(`Directory ${dir} may already exist:`, error);
-      }
-    });
+    createWorkingDirectories(x2t);
   }
 
-  /**
-   * Get document type
-   */
   private getDocumentType(extension: string): DocumentType {
-    const docType = DOCUMENT_TYPE_MAP[extension.toLowerCase()];
-    if (!docType) {
-      throw new Error(`Unsupported file format: ${extension}`);
-    }
-    return docType;
+    return getDocumentType(extension);
   }
 
-  /**
-   * Sanitize file name
-   */
   private sanitizeFileName(input: string): string {
-    if (typeof input !== 'string' || !input.trim()) {
-      return 'file.bin';
-    }
-
-    const parts = input.split('.');
-    const ext = parts.pop() || 'bin';
-    const name = parts.join('.');
-
-    const illegalChars = /[/?<>\\:*|"]/g;
-    // eslint-disable-next-line no-control-regex
-    const controlChars = /[\x00-\x1f\x80-\x9f]/g;
-    const reservedPattern = /^\.+$/;
-    const unsafeChars = /[&'%!"{}[\]]/g;
-
-    let sanitized = name
-      .replace(illegalChars, '')
-      .replace(controlChars, '')
-      .replace(reservedPattern, '')
-      .replace(unsafeChars, '');
-
-    sanitized = sanitized.trim() || 'file';
-    return `${sanitized.slice(0, 200)}.${ext}`; // Limit length
+    return sanitizeFileName(input);
   }
 
-  /**
-   * Execute document conversion
-   */
   private executeConversion(paramsPath: string): void {
-    if (!this.x2tModule) {
-      throw new Error('X2T module not initialized');
-    }
-
-    const result = this.x2tModule.ccall('main1', 'number', ['string'], [paramsPath]);
-    if (result !== 0) {
-      // Read the params XML for debugging
-      try {
-        const paramsContent = this.x2tModule.FS.readFile(paramsPath, { encoding: 'binary' });
-        // Convert binary to string for logging
-        if (paramsContent instanceof Uint8Array) {
-          const paramsText = new TextDecoder('utf-8').decode(paramsContent);
-          console.error('Conversion failed. Parameters XML:', paramsText);
-        } else {
-          console.error('Conversion failed. Parameters XML:', paramsContent);
-        }
-      } catch (e) {
-        console.error('Conversion failed. Parameters XML:', e);
-        // Ignore if we can't read the params file
-      }
-      const hints: Record<number, string> = {
-        88: 'The file may be in an unsupported format (.doc binary format), password-protected, or corrupted. Try converting to .docx first.',
-        55: 'DRM-protected or encrypted file cannot be opened.',
-        1: 'Invalid or corrupted file.',
-        80: 'x2t could not recognize the input format. An unsigned editor render stream needs an explicit m_nFormatFrom (see hasEditorBinSignature).',
-      };
-      const hint = hints[result] ? ` (${hints[result]})` : '';
-      throw new Error(`Conversion failed with code: ${result}${hint}`);
-    }
+    executeConversion(this.x2tModule, paramsPath);
   }
 
-  /**
-   * Create conversion parameters XML
-   */
   private createConversionParams(fromPath: string, toPath: string, additionalParams = '', noBase64 = false): string {
-    return `<?xml version="1.0" encoding="utf-8"?>
-<TaskQueueDataConvert xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <m_sFileFrom>${fromPath}</m_sFileFrom>
-  <m_sThemeDir>/working/themes</m_sThemeDir>
-  <m_sFileTo>${toPath}</m_sFileTo>
-  <m_bIsNoBase64>${noBase64}</m_bIsNoBase64>
-  ${additionalParams}
-</TaskQueueDataConvert>`;
+    return createConversionParams(fromPath, toPath, additionalParams, noBase64);
   }
 
-  /**
-   * Write media files into x2t's virtual FS before a bin -> document conversion.
-   *
-   * The bin format (the editor's serialized internal state) references inserted
-   * images by relative path (e.g. "media/image1.png") rather than embedding their
-   * bytes inline. On the open/forward direction, x2t itself populates
-   * /working/media/ as a side effect of unzipping the source docx/xlsx/pptx, and
-   * readMediaFiles() above reads that back out. But an image inserted into an
-   * already-open document (paste, or "Insert > Image > From File" -- both go
-   * through the SDK's writeFile event, see handleWriteFile in
-   * lib/onlyoffice-editor.ts) only ever exists as an in-memory blob: URL on our
-   * side; x2t's WASM sandbox has no access to the browser's Blob URL store, so
-   * without this step the bin -> document conversion has no way to find those
-   * bytes and the image comes out blank in the saved file (GitHub #72). Fetching
-   * each URL and writing it into /working/media/ here gives x2t the same files it
-   * would have found had they been present in the original document.
-   */
   private async writeMediaFiles(media?: Record<string, string>): Promise<void> {
-    if (!this.x2tModule || !media) return;
-
-    await Promise.all(
-      Object.entries(media).map(async ([key, url]) => {
-        try {
-          const response = await fetch(url);
-          if (!response.ok) return;
-          const bytes = new Uint8Array(await response.arrayBuffer());
-          const relativePath = key.startsWith('media/') ? key : `media/${key}`;
-          this.x2tModule!.FS.writeFile(`/working/${relativePath}`, bytes);
-        } catch (error) {
-          console.warn(`Failed to write media file ${key}:`, error);
-        }
-      }),
-    );
+    await writeMediaFiles(this.x2tModule, media);
   }
 
-  /**
-   * Read media files
-   */
   private async readMediaFiles(): Promise<Record<string, string>> {
-    if (!this.x2tModule) return {};
-
-    const media: Record<string, string> = {};
-
-    try {
-      const files = this.x2tModule.FS.readdir('/working/media/');
-
-      // Use Promise.all to handle async createObjectURL
-      const mediaPromises = files
-        .filter((file) => file !== '.' && file !== '..')
-        .map(async (file) => {
-          try {
-            const fileData = this.x2tModule!.FS.readFile(`/working/media/${file}`, {
-              encoding: 'binary',
-            }) as BlobPart;
-
-            const ext = file.split('.').pop()?.toLowerCase() ?? '';
-            const mime = MIME_MAP[ext] ?? 'application/octet-stream';
-            const blob = new Blob([fileData], { type: mime });
-            const mediaUrl = await createObjectURL(blob);
-            return { key: `media/${file}`, url: mediaUrl };
-          } catch (error) {
-            console.warn(`Failed to read media file ${file}:`, error);
-            return null;
-          }
-        });
-
-      const results = await Promise.all(mediaPromises);
-      results.forEach((result) => {
-        if (result) {
-          media[result.key] = result.url;
-        }
-      });
-    } catch (error) {
-      console.warn('Failed to read media directory:', error);
-    }
-
-    return media;
+    return readMediaFiles(this.x2tModule);
   }
 
   /**
