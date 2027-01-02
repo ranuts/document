@@ -1,0 +1,2 @@
+# Prevent parallel PRs from conflicting on the append-only changelog index table.
+docs/changelogs/README.md merge=union

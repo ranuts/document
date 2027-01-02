@@ -17,7 +17,9 @@ Several authored source files (`styles/assistant.css`, `lib/agent-plugin/ui/pane
 - Generated `bin/file-size-baseline.json` via `node bin/verify-file-size.ts --write` recording current grandfathered files > 500 lines.
 - Added `test/unit/file-size-ratchet.test.ts` enforcing:
   1. Zero file-size ratchet violations on every `pnpm test` / CI run.
-  2. All 8 first-party hand-written `public/*.js` scripts exist, pass `node --check`, and are not ignored in `.oxlintrc.json`.
+  2. All 7 first-party authored `public/*.js` scripts exist, pass `node --check`, and are not ignored in `.oxlintrc.json`.
+- Added `.gitattributes` with `docs/changelogs/README.md merge=union` so concurrent PRs adding changelog index rows merge cleanly without repeated rebase/CI reruns.
+- Hardened `.github/workflows/nightly-corpus.yml` (`--workers=1` to avoid dual-worker WASM OOM crashes in 7 GB runners, and synced `CORPUS_EXCLUDE` with `engine-regression.yml` to exclude known non-zip / external-`file:///` / malformed POI 4554x fixtures).
 
 ## Problems and fixes
 
