@@ -8,7 +8,6 @@ import { verifyFileSizes } from '../../bin/verify-file-size.ts';
 const ROOT = resolve(__dirname, '../..');
 
 const FIRST_PARTY_PUBLIC_SCRIPTS = [
-  'public/document_editor_service_worker.js',
   'public/history-recent.js',
   'public/landing-prefetch.js',
   'public/lang-switch.js',
