@@ -71,13 +71,19 @@ test.describe('wasm memory held by an open document (real editor)', () => {
     await expect.poll(() => Boolean(x2tWorker()), { timeout: 60_000 }).toBe(true);
 
     const state = await x2tWorker()!.evaluate(() => {
-      const module = (self as unknown as { Module?: Record<string, unknown> }).Module;
-      const heap = module?.HEAPU8 as Uint8Array | undefined;
+      const workerGlobal = self as unknown as {
+        Module?: Record<string, unknown>;
+        HEAPU8?: Uint8Array;
+        wasmMemory?: WebAssembly.Memory;
+      };
+      const module = workerGlobal.Module;
+      const heap = (module?.HEAPU8 as Uint8Array | undefined) ?? workerGlobal.HEAPU8;
+      const heapBytes = heap?.buffer.byteLength ?? workerGlobal.wasmMemory?.buffer.byteLength ?? 0;
       return {
         streaming: typeof module?.instantiateWasm === 'function',
         buffered: Boolean(module?.wasmBinary),
         ran: Boolean(module?.calledRun),
-        heapMb: heap ? Math.round(heap.buffer.byteLength / (1024 * 1024)) : 0,
+        heapMb: heapBytes ? Math.round(heapBytes / (1024 * 1024)) : 0,
       };
     });
 

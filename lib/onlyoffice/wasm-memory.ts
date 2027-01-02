@@ -36,10 +36,10 @@ export const WASM_PAGE_BYTES = 65536;
  * footprint plus slack, and only a different x2t build can change that. See
  * docs/explorations/2026-08-20-x2t-wasm-oom-misclassified.md.
  */
-export const X2T_INITIAL_PAGES = 4533;
+export const X2T_INITIAL_PAGES = 4539;
 /** x2t's declared maximum memory: 32768 pages. */
 export const X2T_MAXIMUM_PAGES = 32768;
-/** 283 -- the number the user sees, kept in one place. */
+/** 284 -- the number the user sees, kept in one place. */
 export const X2T_INITIAL_MB = Math.round((X2T_INITIAL_PAGES * WASM_PAGE_BYTES) / (1024 * 1024));
 
 /**

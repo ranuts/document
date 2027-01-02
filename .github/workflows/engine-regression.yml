@@ -1,0 +1,106 @@
+name: Engine Regression
+
+on:
+  pull_request:
+    paths:
+      - "public/sdkjs/common/wasm/x2t/**"
+      - "public/sdkjs/**"
+      - "public/web-apps/**"
+      - "packages/converter/**"
+      - "lib/onlyoffice/wasm-memory.ts"
+      - ".github/workflows/engine-regression.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cross-browser-engine:
+    name: Engine E2E (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up the toolchain
+        uses: ./.github/actions/setup
+        with:
+          browsers: ${{ matrix.browser }}
+
+      - name: Run core engine & format E2E on ${{ matrix.browser }}
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+        run: |
+          pnpm exec playwright test -c playwright.browsers.config.ts --project=${{ matrix.browser }} --workers=2 \
+            test/e2e/odf-formats.spec.ts \
+            test/e2e/format-parity.spec.ts \
+            test/e2e/resave-idempotence.spec.ts \
+            test/e2e/pdf-roundtrip.spec.ts \
+            test/e2e/open-failure.spec.ts
+
+  odf-and-office-corpus-sample:
+    name: Real-document sample (POI + Tika ODF)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up the toolchain
+        uses: ./.github/actions/setup
+        with:
+          browsers: chromium
+
+      - name: Fetch real-world ODF (Apache Tika) and Office (Apache POI) sample corpus
+        run: |
+          mkdir -p corpus/odf corpus/poi
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/apache/tika.git tika-src
+          git -C tika-src sparse-checkout set tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-miscoffice-module/src/test/resources/test-documents
+          find tika-src -type f \( -name '*.odt' -o -name '*.ods' -o -name '*.odp' -o -name '*.rtf' \) -exec cp {} corpus/odf/ \;
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/apache/poi.git poi-src
+          git -C poi-src sparse-checkout set test-data/document test-data/spreadsheet test-data/slideshow
+          for ext in docx xlsx pptx; do
+            find poi-src/test-data -maxdepth 2 -type f -name "*.${ext}" | sort | head -n 8 | xargs -I{} cp {} corpus/poi/
+          done
+          echo "ODF/RTF files: $(find corpus/odf -type f | wc -l)"
+          echo "POI Office files: $(find corpus/poi -type f | wc -l)"
+
+      - name: Run sampled real-document corpus
+        env:
+          CORPUS_DIR: ${{ github.workspace }}/corpus
+          CORPUS_LIMIT: "60"
+          CORPUS_VISUAL: "1"
+          CORPUS_DEEP: "1"
+          # Exclude encrypted/corrupt/fuzzer fixtures, Tika's deliberate non-zip
+          # negative test (testODTnotaZipFile.odt), OOo3 StarMath recursive
+          # parser bug (tracked in changelog Leftovers), POI mailMergeSource
+          # fixtures (52288/52449/60316) that intentionally trip the OOXML
+          # external file:// security guard, and ancient malformed POI 4554x
+          # regression files.
+          CORPUS_EXCLUDE: "password|protect|encrypt|corrupt|truncat|broken|invalid|damaged|notaZip|clusterfuzz|fuzzer|fuzzed|poi-fuzz|crash-[0-9a-f]{6}|OOo3|52288|52449|60316|45540|45541|45545|\\.xlsm$|\\.xlsb$|\\.docm$|\\.pptm$"
+        run: pnpm exec playwright test test/e2e/corpus.spec.ts --workers=1
+
+      - name: Summarize
+        if: always()
+        run: node bin/corpus-report.ts test-results
+
+      - name: Upload corpus sample report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: engine-regression-corpus
+          path: |
+            test-results/corpus-report.json
+            playwright-report/
+          retention-days: 14
