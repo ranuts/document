@@ -1,0 +1,372 @@
+/* Product surfaces: each view owns the available space. */
+.agent-panel {
+  /* Content, text and navigation have different boxes but named shared rails. */
+  --agent-content-inset: var(--ran-space-4);
+  --agent-title-inset: var(--ran-space-2);
+  --agent-navigation-size: var(--app-control-height);
+  --agent-navigation-inset: calc((var(--agent-navigation-size) - var(--ran-size-1)) / 2);
+  /* Status lines beside the composer (model state, readiness, write
+     destination) line up with the composer's *text*, not its edge: footer
+     padding plus the composer's own padding. Three rules must agree, so the
+     sum is named once here instead of repeated as arithmetic (DESIGN.md §11,
+     "When a value must equal another value, name it"). */
+  --agent-composer-inset: calc(var(--ran-space-4) + var(--ran-space-1));
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  max-width: 100vw;
+  height: 100dvh;
+  container: agent-panel / size;
+  box-sizing: border-box;
+  background: var(--ran-color-bg-elevated);
+  border-left: 1px solid var(--ran-color-border);
+  font-size: var(--ran-text-copy-2);
+  width: min(var(--agent-panel-width, 432px), 100vw);
+  box-shadow: none;
+}
+.agent-panel [hidden] {
+  display: none !important;
+}
+.agent-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--ran-color-border);
+  box-sizing: border-box;
+  min-height: 56px;
+  flex: 0 0 auto;
+  padding: var(--ran-space-2) var(--agent-content-inset);
+  gap: calc(var(--ran-space-1) / 2);
+}
+.agent-panel-header .agent-panel-title {
+  display: block;
+  flex: 0 1 auto;
+  width: auto;
+  justify-content: flex-start;
+  text-align: left;
+  font-family: inherit;
+  font-weight: var(--ran-text-heading-weight);
+  font-size: var(--ran-text-copy-2);
+  letter-spacing: -0.02em;
+  min-width: 0;
+  /* Extend the hit area into the gutter; text stays on the content rail.
+     Trailing free space belongs to layout, never to the title's hover fill. */
+  padding-inline: var(--agent-title-inset);
+  margin-inline-start: calc(-1 * var(--agent-title-inset));
+  margin-inline-end: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ran-color-text);
+  background: transparent;
+}
+.agent-panel-settings {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  flex: 1 1 auto;
+  max-height: none;
+  padding: var(--agent-content-inset);
+  gap: var(--ran-space-4);
+  border-bottom: 0;
+  scrollbar-width: thin;
+}
+.agent-panel-settings-hidden {
+  display: none;
+}
+.agent-panel[data-view='settings'] > .agent-runtime-row,
+.agent-panel[data-view='history'] > .agent-runtime-row {
+  display: none;
+}
+.agent-panel-settings h2 {
+  margin: 0;
+  font-size: var(--ran-text-heading-3);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.3;
+}
+.agent-use-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.agent-use-card h3,
+.agent-use-card summary {
+  font-size: var(--ran-text-copy-2);
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.agent-use-card p {
+  color: var(--ran-color-text-secondary);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.65;
+  margin: var(--ran-space-3) 0 var(--ran-space-4);
+}
+.agent-use-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ran-space-3);
+  list-style: none;
+  cursor: pointer;
+}
+.agent-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.agent-disclosure > summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.agent-disclosure[open] > summary::after {
+  transform: rotate(225deg);
+}
+.agent-use-card .agent-panel-endpoint {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.agent-disclosure > summary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  list-style: none;
+  box-sizing: border-box;
+  min-height: var(--ran-size-7);
+  padding: var(--ran-space-1) 0;
+  font-weight: var(--ran-text-label-weight);
+}
+.agent-preferences > :not(summary) {
+  margin-top: var(--ran-space-4);
+}
+.agent-history-view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--agent-content-inset);
+}
+.agent-welcome {
+  padding: var(--ran-space-6) var(--agent-content-inset);
+  overflow: auto;
+}
+.agent-welcome h2 {
+  font-size: var(--ran-text-heading-3);
+  line-height: 1.4;
+  letter-spacing: -0.04em;
+  margin: 0 0 var(--ran-space-4);
+}
+.agent-welcome > p {
+  font-size: var(--ran-text-label-2);
+  line-height: 1.85;
+  color: var(--ran-color-text-secondary);
+}
+.agent-enable-row {
+  display: flex;
+  gap: var(--ran-space-4);
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--ran-color-border);
+  padding: calc(var(--ran-space-4) + var(--ran-space-1) / 2) 0 0;
+  margin-top: 0;
+  font-size: var(--ran-text-label-3);
+}
+.agent-enable-switch {
+  --agent-switch-track-width: calc(var(--ran-size-3) * 2);
+  --agent-switch-track-height: var(--ran-size-4);
+  --agent-switch-thumb-size: var(--ran-size-2);
+  --agent-switch-inset: calc((var(--agent-switch-track-height) - var(--agent-switch-thumb-size)) / 2);
+  position: relative;
+  width: calc(var(--ran-size-7) + var(--ran-size-1));
+  height: var(--ran-size-7);
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: var(--ran-radius-full);
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.agent-enable-switch::before {
+  content: '';
+  display: block;
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  inset-inline-start: calc((100% - var(--agent-switch-track-width)) / 2 + var(--agent-switch-inset));
+  translate: 0 -50%;
+  width: var(--agent-switch-thumb-size);
+  height: var(--agent-switch-thumb-size);
+  border-radius: 50%;
+  background: var(--ran-color-bg-elevated);
+  transition: transform var(--ran-motion-duration-base);
+}
+.agent-enable-switch::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 50%;
+  translate: -50% -50%;
+  width: var(--agent-switch-track-width);
+  height: var(--agent-switch-track-height);
+  border-radius: inherit;
+  background: var(--ran-color-text-disabled);
+}
+.agent-enable-switch[aria-checked='true']::after {
+  background: var(--ran-color-primary);
+}
+.agent-enable-switch[aria-checked='true']::before {
+  transform: translateX(
+    calc(var(--agent-switch-track-width) - var(--agent-switch-thumb-size) - var(--agent-switch-inset) * 2)
+  );
+}
+.agent-enable-switch:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.agent-enable-switch:focus-visible,
+.agent-use-card summary:focus-visible,
+.agent-preferences summary:focus-visible {
+  outline: 2px solid var(--ran-color-primary);
+  outline-offset: 4px;
+}
+.agent-entry-note {
+  font-size: var(--ran-text-label-3);
+  color: var(--ran-color-text-secondary);
+  line-height: 1.8;
+  margin: 0;
+}
+.agent-readiness {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  order: 3;
+  gap: var(--ran-space-2);
+  padding: 0 var(--agent-composer-inset) var(--ran-space-3);
+  margin: 0;
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+  color: var(--ran-color-text-secondary);
+}
+.agent-readiness[hidden] {
+  display: none;
+}
+.agent-panel .cui-footer {
+  border-top: 0;
+  padding: var(--ran-space-3) var(--ran-space-4) var(--ran-space-4);
+}
+.agent-panel .cui-composer {
+  border-color: var(--ran-color-border);
+  background: var(--ran-color-bg-elevated);
+  border-radius: var(--ran-radius-md);
+  padding: var(--ran-space-3);
+}
+.agent-panel .cui-msg-user .cui-bubble {
+  padding: var(--ran-space-3) var(--ran-space-4);
+  /* Radius comes from the ladder; 3px (radius-sm/2) was a fifth step that
+     existed nowhere else in the product (DESIGN.md §4). */
+  border-radius: var(--ran-radius-md) var(--ran-radius-md) var(--ran-radius-sm) var(--ran-radius-md);
+  background: var(--ran-color-bg-muted);
+}
+.agent-panel .cui-send,
+.agent-panel .cui-stop {
+  border-radius: var(--ran-radius-sm);
+  width: var(--ran-size-7);
+  height: var(--ran-size-7);
+}
+@media (pointer: coarse) {
+  .agent-panel .cui-send,
+  .agent-panel .cui-stop {
+    width: var(--app-control-touch);
+    height: var(--app-control-touch);
+  }
+}
+.agent-panel .agent-document-scope {
+  margin: 0;
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .agent-panel {
+    width: 100vw;
+  }
+  .agent-panel-resizer {
+    display: none !important;
+  }
+  body.agent-docked #app iframe {
+    width: 100% !important;
+  }
+}
+@media (max-width: 480px) {
+  .agent-panel-header {
+    padding: var(--ran-space-2) var(--ran-space-4);
+  }
+  /* No per-width button geometry: the shared 32px target stays, and the
+     coarse-pointer block grows every header control to --app-control-touch
+     together. A 34x40 box here made the row ragged against the 44px clear
+     button beside it. */
+  .agent-panel-settings,
+  .agent-history-view {
+    padding: var(--ran-space-4);
+  }
+  .agent-panel-header .agent-panel-title {
+    flex: 0 1 auto;
+    width: auto;
+    font-size: var(--ran-text-copy-2);
+  }
+  .agent-panel .cui-footer {
+    padding: var(--ran-space-3) var(--ran-space-4) max(var(--ran-space-3), env(safe-area-inset-bottom));
+  }
+}
+@container agent-panel (max-height:600px) {
+  .agent-panel-settings {
+    max-height: none;
+    padding: var(--ran-space-4);
+  }
+  .agent-panel-header {
+    min-height: 48px;
+  }
+  .agent-readiness {
+    padding-bottom: calc(var(--ran-space-3) / 2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-enable-switch::before {
+    transition: none;
+  }
+}
+
+.agent-panel-write-destination {
+  flex: 0 0 auto;
+  order: 4;
+  padding: 0 var(--agent-composer-inset) var(--ran-space-3);
+  font-size: var(--ran-text-label-3);
+  line-height: 1.6;
+  color: var(--ran-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Hidden panels must not intercept the editor even after shared surface rules. */
+.agent-panel.agent-panel-hidden {
+  display: none;
+}
+.agent-panel-settings h2:focus {
+  outline: none;
+}
+.agent-quote-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+}

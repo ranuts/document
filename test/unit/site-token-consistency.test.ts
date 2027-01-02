@@ -1,8 +1,13 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
 const read = (file: string) => readFileSync(file, 'utf8');
+const readCss = (file: string): string =>
+  readFileSync(file, 'utf8').replace(/@import\s+['"](\.[^'"]+)['"]\s*;/g, (_, rel: string) =>
+    readCss(resolve(dirname(file), rel)),
+  );
 it('uses the supported modal heading API', () => {
   expect(read('lib/confirm-dialog.ts')).toContain(".attr('heading', options.title)");
 });
@@ -20,7 +25,7 @@ it('does not leave fallback-masked or removed design roles in first-party surfac
   }
 });
 it('gates queue hover feedback on the enabled state', () => {
-  expect(read('styles/assistant.css')).not.toMatch(/\.agent-(?:request-queue|queue-actions) button:hover\s*\{/);
+  expect(readCss('styles/assistant.css')).not.toMatch(/\.agent-(?:request-queue|queue-actions) button:hover\s*\{/);
 });
 it('defines native destructive action states without a literal foreground', () => {
   const css = read('styles/confirm-dialog.css');

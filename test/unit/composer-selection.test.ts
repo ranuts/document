@@ -1,7 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createComposerSelection } from '../../lib/agent-plugin/ui/composer-selection';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+
+const readCss = (file: string): string =>
+  readFileSync(file, 'utf8').replace(/@import\s+['"](\.[^'"]+)['"]\s*;/g, (_, rel: string) =>
+    readCss(resolve(dirname(file), rel)),
+  );
 afterEach(() => document.body.replaceChildren());
 it('uses a native keyboard disclosure with a right-hand decorative chevron and synchronized accessibility state', () => {
   const view = createComposerSelection();
@@ -41,7 +46,7 @@ it('reverses repeated toggles without timers or replacing selected text and pres
   timer.mockRestore();
 });
 it('animates both size directions through CSS with clipped content and a reduced-motion guard', () => {
-  const css = readFileSync(resolve(__dirname, '../../styles/assistant.css'), 'utf8');
+  const css = readCss(resolve(__dirname, '../../styles/assistant.css'));
   expect(css).toMatch(/\.agent-selection-reveal\s*\{[^}]*grid-template-rows:\s*0fr/s);
   expect(css).toMatch(/data-open=['"]true['"]\][^{]*\.agent-selection-reveal\s*\{[^}]*grid-template-rows:\s*1fr/s);
   expect(css).toMatch(/transition:[^;}]*grid-template-rows/s);
