@@ -1,4 +1,4 @@
-import { ButtonBuilder, Div, Li, Span, View } from '@alixex/ranview';
+import { ButtonBuilder, Div, Span, View } from '@alixex/ranview';
 import { throttle } from 'ranuts/utils';
 import { ensureChatUiStyles } from './styles';
 import { renderMarkdown } from './markdown';
@@ -7,11 +7,17 @@ import { ICON_DOWN, ICON_SEND, ICON_STOP } from './icons';
 import {
   appendToolActivityRow,
   buildMessageActions,
-  updateCopyButton,
   updateResultPresentation,
-  updateSaveButton,
   type MessageActionsHost,
 } from './message-renderer';
+import { applyChatViewLabels } from './chat-labels';
+import {
+  attachHistoryExpansion,
+  findHistoryScrollAnchor,
+  findPriorHistoryRequest,
+  findRestoredAnswer,
+  mergeAdjacentActivityDetails,
+} from './chat-history';
 import { captureChatNavigation, isElementPresentedInViewport, restoreChatNavigation } from './navigation';
 import type {
   ChatNavigationSnapshot,
@@ -381,44 +387,25 @@ export class ChatView {
   }
 
   private restoredAnswer(documentOnly: boolean): string {
-    for (let index = this.restoredHistory.length - 1; index >= 0; index--) {
-      const message = this.restoredHistory[index];
-      if (message.role === 'agent' && !message.interrupted && (!documentOnly || message.documentArtifact))
-        return message.text;
-    }
-    return '';
+    return findRestoredAnswer(this.restoredHistory, documentOnly);
   }
 
   private priorHistoryRequest(before: number): string {
-    for (let index = before - 1; index >= 0; index--)
-      if (this.restoredHistory[index].role === 'user') return this.restoredHistory[index].text;
-    return '';
+    return findPriorHistoryRequest(this.restoredHistory, before);
   }
 
   private addHistoryExpansion(row: HTMLElement, bubble: HTMLElement, message: ChatMessage, markdown: boolean): void {
     const owner = this.historyRevision;
-    const expand = ButtonBuilder()
-      .class('cui-history-expand')
-      .attr('type', 'button')
-      .text(this.labels.expandMessage ?? 'Show full message')
-      .build();
-    expand.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (this.disposed || owner !== this.historyRevision || !this.messagesEl.contains(row)) return;
-      const ownedFocus = document.activeElement === expand;
-      if (markdown) {
-        try {
-          renderMarkdown(bubble, message.text);
-          this.options.presentMessage?.(bubble, message.metadata);
-        } catch {
-          bubble.textContent = message.text;
-        }
-      } else bubble.textContent = message.text;
-      expand.remove();
-      if (ownedFocus) this.messagesEl.focus({ preventScroll: true });
+    attachHistoryExpansion({
+      row,
+      bubble,
+      message,
+      markdown,
+      label: this.labels.expandMessage ?? 'Show full message',
+      messagesEl: this.messagesEl,
+      isCurrent: () => !this.disposed && owner === this.historyRevision,
+      presentMessage: this.options.presentMessage,
     });
-    row.append(expand);
   }
 
   private prependHistoryWindow(): void {
@@ -431,17 +418,7 @@ export class ChatView {
       if (message.role === 'user') request = message.text;
       this.renderMessage(message, fragment, request, true);
     }
-    const previous = fragment.lastElementChild;
-    const next = this.earlierButton?.nextElementSibling;
-    if (previous?.matches('details.cui-activity') && next?.matches('details.cui-activity')) {
-      const priorItems = previous.querySelector('ul')!;
-      const summaryItem = Li().build();
-      summaryItem.append(...Array.from(previous.querySelector('summary')!.childNodes));
-      priorItems.append(summaryItem);
-      next.querySelector('ul')!.prepend(...Array.from(priorItems.children));
-      this.resizeObserver?.unobserve(previous);
-      previous.remove();
-    }
+    mergeAdjacentActivityDetails(fragment, this.earlierButton, this.resizeObserver);
     this.earlierButton?.after(...Array.from(fragment.children));
     this.historyStart = start;
     if (this.earlierButton) this.earlierButton.hidden = !start;
@@ -450,18 +427,7 @@ export class ChatView {
   private loadEarlierHistory(): void {
     if (!this.historyStart || this.disposed) return;
     if (this.nativeScrollTarget !== undefined) this.readerScrollIntent();
-    const bounds = this.messagesEl.getBoundingClientRect();
-    const candidates = [
-      ...this.messagesEl.querySelectorAll<HTMLElement>('.cui-bubble, .cui-activity summary, .cui-activity li'),
-      ...Array.from(this.messagesEl.children).filter((node) => node !== this.earlierButton),
-    ];
-    const anchor =
-      candidates.find((node) => {
-        const rect = node.getBoundingClientRect();
-        return rect.bottom > bounds.top && rect.top < bounds.bottom;
-      }) ??
-      candidates[0] ??
-      this.earlierButton?.nextElementSibling;
+    const anchor = findHistoryScrollAnchor(this.messagesEl, this.earlierButton);
     const top = anchor?.getBoundingClientRect().top ?? 0;
     const focused = document.activeElement;
     this.following = false;
@@ -801,38 +767,20 @@ export class ChatView {
   /** Update labels (e.g. on a language change) and re-apply them live. */
   setLabels(labels: ChatViewLabels): void {
     this.labels = labels;
-    this.messagesEl.setAttribute('aria-label', labels.conversation?.trim() || 'Conversation');
-    this.input.placeholder = labels.placeholder ?? '';
-    this.input.setAttribute('aria-label', labels.placeholder ?? 'Message');
-    this.scrollBtn.setAttribute('aria-label', labels.scrollLatest ?? 'Scroll to latest');
+    applyChatViewLabels(
+      {
+        messagesEl: this.messagesEl,
+        input: this.input,
+        scrollBtn: this.scrollBtn,
+        emptyEl: this.emptyEl,
+        emptyTitle: this.emptyTitle,
+        earlierButton: this.earlierButton,
+        actionLabels: this.actionLabels,
+      },
+      labels,
+    );
     this.updateActivity();
-    if (this.earlierButton) this.earlierButton.textContent = labels.loadEarlier ?? 'Load earlier messages';
-    for (const button of this.messagesEl.querySelectorAll<HTMLButtonElement>('.cui-history-expand'))
-      button.textContent = labels.expandMessage ?? 'Show full message';
-    for (const button of this.messagesEl.querySelectorAll<HTMLButtonElement>('.cui-copy'))
-      updateCopyButton(button, labels);
-    for (const button of this.messagesEl.querySelectorAll<HTMLElement>('.cui-apply, .cui-apply-status')) {
-      const state = button.dataset.state;
-      button.title = labels.applyTip ?? 'Insert at the cursor or replace the selected text';
-      button.textContent =
-        state === 'verified'
-          ? (labels.applied ?? 'Written')
-          : state === 'pending'
-            ? (labels.applying ?? 'Writing…')
-            : state === 'failed' || state === 'sent'
-              ? (labels.checkDocument ?? 'Check document')
-              : (labels.applyMessage ?? 'Write to document');
-    }
-    for (const button of this.messagesEl.querySelectorAll<HTMLButtonElement>('.cui-follow-up'))
-      button.textContent = this.actionLabels.get(button)?.() ?? button.textContent;
-    for (const button of this.messagesEl.querySelectorAll<HTMLButtonElement>('.cui-save'))
-      updateSaveButton(button, labels);
-    for (const button of this.messagesEl.querySelectorAll('.cui-restore'))
-      button.textContent = labels.restore ?? 'Restore request';
-    for (const header of this.messagesEl.querySelectorAll<HTMLElement>('.cui-result-header'))
-      updateResultPresentation(header.parentElement!, labels);
     this.updateSendState();
-    if (this.emptyEl.parentElement) this.emptyTitle.textContent = labels.empty ?? '';
   }
 
   private async submit(): Promise<void> {
